@@ -176,11 +176,8 @@ public class QueryBuilderSerializer extends AbstractSerializer
 		{
 			try
 			{
-				clazz = Class.forName(jso.getString("javaClass"));
-			}
-			catch (ClassNotFoundException e)
-			{
-				throw new UnmarshallException(e.getMessage(), e);
+				// the hint is chosen by the sender of the json, only classes that are on the allowlist may be created
+				clazz = JSONClassAllowList.loadAllowedClass(jso.getString("javaClass"));
 			}
 			catch (JSONException e)
 			{
