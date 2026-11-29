@@ -217,7 +217,8 @@ public final class QueryCompositeJoin implements ISQLTableJoin
 					return flatten(((QueryCompositeJoin)join).getJoins());
 				}
 				List<ISQLJoin> flattened = new ArrayList<ISQLJoin>();
-				for (int j = start; j < i - 1; j++)
+				// copy all joins before the composite join
+				for (int j = start; j < i; j++)
 				{
 					flattened.add(joins.get(j));
 				}

@@ -61,6 +61,13 @@ public class TableExpression implements ITableReference
 	}
 
 	@Override
+	public int hashCode()
+	{
+		// must match equals: equal table expressions wrap an equal table
+		return Objects.hashCode(table);
+	}
+
+	@Override
 	public String toString()
 	{
 		return table.toString();
