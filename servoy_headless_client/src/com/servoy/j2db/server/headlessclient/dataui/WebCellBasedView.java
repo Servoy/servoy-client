@@ -119,7 +119,6 @@ import com.servoy.j2db.ui.runtime.HasRuntimeReadOnly;
 import com.servoy.j2db.ui.runtime.IRuntimeComponent;
 import com.servoy.j2db.ui.scripting.AbstractRuntimeBaseComponent;
 import com.servoy.j2db.ui.scripting.RuntimePortal;
-import com.servoy.j2db.util.AppendingStringBuffer;
 import com.servoy.j2db.util.ComponentFactoryHelper;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.IDestroyable;
@@ -2368,135 +2367,6 @@ public class WebCellBasedView extends Component implements IView, IPortalCompone
 		if (currentData == null) return null;
 		if (!hasOnRender() && (bgColorScript != null || hasOddEvenSelected()) && indexToUpdate != null)
 		{
-			int firstRow = table.isPageableMode() ? table.getCurrentPage() * table.getRowsPerPage() : table.getStartIndex();
-			int lastRow = firstRow + table.getViewSize() - 1;
-			int[] newSelectedIndexes = getSelectedIndexes();
-
-			AppendingStringBuffer sab = new AppendingStringBuffer();
-			for (int rowIdx : indexToUpdate)
-			{
-				ArrayList<String> bgRuntimeColorjsArray = new ArrayList<String>();
-				ArrayList<String> fgRuntimeColorjsArray = new ArrayList<String>();
-				ArrayList<String> fstyleJsAray = new ArrayList<String>();
-				ArrayList<String> fweightJsAray = new ArrayList<String>();
-				ArrayList<String> fsizeJsAray = new ArrayList<String>();
-				ArrayList<String> ffamilyJsAray = new ArrayList<String>();
-				ArrayList<String> bstyleJsAray = new ArrayList<String>();
-				ArrayList<String> bwidthJsAray = new ArrayList<String>();
-				ArrayList<String> bcolorJsAray = new ArrayList<String>();
-
-				if (rowIdx >= firstRow && rowIdx <= lastRow)
-				{
-					Component selectedListItem = table.get(Integer.toString(rowIdx));
-					if (selectedListItem != null)
-					{
-						String selectedId = selectedListItem.getMarkupId();
-						boolean isSelected = Arrays.binarySearch(newSelectedIndexes, rowIdx) >= 0;
-
-						// IF ONLY SELCTED STYLE RULE is defined then apply runtimeComonent style properties
-						if (bgColorScript == null && !isSelected && (getRowOddStyle().getAttributeCount() == 0) && (getRowEvenStyle().getAttributeCount() == 0))
-						{
-
-							Iterable< ? extends Component> it = Utils.iterate(selectedListItem.iterator());
-							Component cellContents;
-							for (Component c : it)
-							{
-								if (c instanceof CellContainer)
-								{
-									CellContainer cell = (CellContainer)c;
-									cellContents = cell.iterator().next();
-								}
-								else
-								{
-									cellContents = c;
-								}
-
-								if (cellContents instanceof IScriptableProvider)
-								{
-
-									IScriptable scriptableComponent = ((IScriptableProvider)cellContents).getScriptObject();
-									if (scriptableComponent instanceof IRuntimeComponent)
-									{
-										IRuntimeComponent runtimeComponent = (IRuntimeComponent)scriptableComponent;
-										//bgcolor
-										bgRuntimeColorjsArray.add(runtimeComponent.getBgcolor());
-										//fgcolor
-										fgRuntimeColorjsArray.add(runtimeComponent.getFgcolor());
-
-										// font style
-										String fontStyle = runtimeComponent.getFont();
-										StringBuilder fstyle = new StringBuilder(""), fweight = new StringBuilder(""), fsize = new StringBuilder(""), //$NON-NLS-1$//$NON-NLS-2$//$NON-NLS-3$
-											ffamily = new StringBuilder(""); //$NON-NLS-1$
-										splitFontStyle(fontStyle, fstyle, fweight, fsize, ffamily);
-										fstyleJsAray.add(fstyle.toString());
-										fweightJsAray.add(fweight.toString());
-										fsizeJsAray.add(fsize.toString());
-										ffamilyJsAray.add(ffamily.toString());
-
-										// border style
-										String borderStyle = runtimeComponent.getBorder();
-										StringBuilder bstyle = new StringBuilder(""), bwidth = new StringBuilder(""), bcolor = new StringBuilder(""); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-										splitBorderStyle(borderStyle, bstyle, bwidth, bcolor);
-										bstyleJsAray.add(bstyle.toString());
-										bwidthJsAray.add(bwidth.toString());
-										bcolorJsAray.add(bcolor.toString());
-									}
-								}
-							}
-						}
-
-
-						String selectedColor = null, selectedFgColor = null, selectedFont = null, selectedBorder = null;
-						if (!isListViewMode())
-							selectedColor = (selectedColor == null ? "" : selectedColor.toString()); //$NON-NLS-1$
-						selectedFgColor = (selectedFgColor == null) ? "" : selectedFgColor.toString(); //$NON-NLS-1$
-
-						// font styles
-						StringBuilder fstyle = new StringBuilder(""), fweight = new StringBuilder(""), fsize = new StringBuilder(""), //$NON-NLS-1$//$NON-NLS-2$//$NON-NLS-3$
-							ffamily = new StringBuilder(""); //$NON-NLS-1$
-						splitFontStyle(selectedFont, fstyle, fweight, fsize, ffamily);
-						//border styles
-						StringBuilder bstyle = new StringBuilder(""), bwidth = new StringBuilder(""), bcolor = new StringBuilder(""); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-						splitBorderStyle(selectedBorder, bstyle, bwidth, bcolor);
-
-						if (bgColorScript == null && !isSelected && (getRowOddStyle().getAttributeCount() == 0) &&
-							(getRowEvenStyle().getAttributeCount() == 0) && !isListViewMode())
-						{
-							//backgroundcolor and color are sent as final inline string
-							sab.append("Servoy.TableView.setRowStyle('"). //$NON-NLS-1$
-								append(selectedId).append("', "). //$NON-NLS-1$
-								append(toJsArrayString(bgRuntimeColorjsArray, "background-color:")).append(","). //$NON-NLS-1$
-								append(toJsArrayString(fgRuntimeColorjsArray, "color:")).append(","). //$NON-NLS-1$
-								append(toJsArrayString(fstyleJsAray, "")).append(", "). //$NON-NLS-1$
-								append(toJsArrayString(fweightJsAray, "")).append(", "). //$NON-NLS-1$
-								append(toJsArrayString(fsizeJsAray, "")).append(", "). //$NON-NLS-1$
-								append(toJsArrayString(ffamilyJsAray, "")).append(", "). //$NON-NLS-1$
-								append(toJsArrayString(bstyleJsAray, "")).append(", "). //$NON-NLS-1$
-								append(toJsArrayString(bwidthJsAray, "")).append(","). //$NON-NLS-1$
-								append(toJsArrayString(bcolorJsAray, "")).append(","). //$NON-NLS-1$
-								append(isListViewMode()).append(");\n"); //$NON-NLS-1$
-						}
-						else
-						{
-							sab.append("Servoy.TableView.setRowStyle('"). //$NON-NLS-1$
-								append(selectedId).append("', '"). //$NON-NLS-1$
-								append(selectedColor).append("', '"). //$NON-NLS-1$
-								append(selectedFgColor).append("', '"). //$NON-NLS-1$
-								append(fstyle).append("', '"). //$NON-NLS-1$
-								append(fweight).append("', '"). //$NON-NLS-1$
-								append(fsize).append("', '"). //$NON-NLS-1$
-								append(ffamily).append("', '"). //$NON-NLS-1$
-								append(bstyle).append("', '"). //$NON-NLS-1$
-								append(bwidth).append("', '"). //$NON-NLS-1$
-								append(bcolor).append("', "). //$NON-NLS-1$
-								append(isListViewMode()).append(");\n"); //$NON-NLS-1$
-						}
-					}
-				}
-			}
-
-			String rowSelectionScript = sab.toString();
-			if (rowSelectionScript.length() > 0) return rowSelectionScript;
 		}
 		return null;
 	}
@@ -2511,9 +2381,6 @@ public class WebCellBasedView extends Component implements IView, IPortalCompone
 			String sWidth = (String)((IProviderStylePropertyChanges)resizedComponent).getStylePropertyChanges().getChanges().get("width"); //$NON-NLS-1$
 			if (sWidth != null)
 			{
-				resizedComponent = null;
-				return new AppendingStringBuffer("Servoy.TableView.setTableColumnWidth('").append(tableId).append("', '").append(classId).append("', ").append(
-					Integer.parseInt(sWidth.substring(0, sWidth.length() - 2))).append(")").toString();
 			}
 		}
 
