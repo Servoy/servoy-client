@@ -241,21 +241,12 @@ public class NativeObjectSerializer extends AbstractSerializer
 				{
 					throw new UnmarshallException("JSONException: " + e.getMessage(), e); //$NON-NLS-1$
 				}
-				try
+				if (Undefined.class.getName().equals(classHint))
 				{
-					if (Undefined.class.getName().equals(classHint))
-					{
-						return Undefined.instance;
-					}
-					else
-					{
-						clazz = Class.forName(classHint);
-					}
+					return Undefined.instance;
 				}
-				catch (ClassNotFoundException ex)
-				{
-					throw new UnmarshallException("cannot find class for " + classHint); //$NON-NLS-1$
-				}
+				// the hint is chosen by the sender of the json, only classes that are on the allowlist may be created
+				clazz = JSONClassAllowList.loadAllowedClass(classHint);
 			}
 			unmarshalled = ser.unmarshall(state, clazz, jsonValue);
 		}
