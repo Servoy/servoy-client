@@ -152,6 +152,47 @@ public class HtmlUtilsTest
 	}
 
 	@Test
+	public void escapeMarkupEscapesTheMarkupCharacters()
+	{
+		assertEquals("&lt;b&gt;a &amp; b&lt;/b&gt;", HtmlUtils.escapeMarkup("<b>a & b</b>", false, false).toString());
+		assertNull(HtmlUtils.escapeMarkup(null, false, false));
+	}
+
+	@Test
+	public void escapeMarkupKeepsANumericEntityAsIs()
+	{
+		// an ampersand followed by '#' is taken as an existing entity and not escaped again
+		assertEquals("&#169; &amp; more", HtmlUtils.escapeMarkup("&#169; & more", false, false).toString());
+	}
+
+	@Test
+	public void escapeMarkupCanEscapeSpacesAndTabs()
+	{
+		assertEquals("a&nbsp;b&nbsp;&nbsp;&nbsp;&nbsp;c", HtmlUtils.escapeMarkup("a b\tc", true, false).toString());
+		assertEquals("a b\tc", HtmlUtils.escapeMarkup("a b\tc", false, false).toString(), "without escapeSpaces they are kept");
+	}
+
+	@Test
+	public void escapeMarkupCanConvertNonAsciiToNumericEntities()
+	{
+		String converted = HtmlUtils.escapeMarkup("caf\u00e9", false, true).toString();
+
+		assertEquals("caf&#233;", converted);
+		assertEquals("caf\u00e9", HtmlUtils.escapeMarkup("caf\u00e9", false, false).toString(), "kept as is without the conversion");
+		assertEquals("caf\u00e9", HtmlUtils.unescape(converted), "and unescape reads it back");
+	}
+
+	@Test
+	public void validFontFamilyValueQuotesNamesWithSpecialCharacters()
+	{
+		assertEquals("Arial", HtmlUtils.getValidFontFamilyValue("Arial"));
+		assertEquals("\"Times New Roman\", serif", HtmlUtils.getValidFontFamilyValue("Times New Roman,serif"));
+		assertEquals("'Already Quoted', \"Also quoted\", sans-serif", HtmlUtils.getValidFontFamilyValue(" 'Already Quoted' , \"Also quoted\", sans-serif"));
+		assertEquals("Font_1, my-font", HtmlUtils.getValidFontFamilyValue("Font_1,my-font"), "letters, digits, underscore and dash need no quotes");
+		assertEquals("", HtmlUtils.getValidFontFamilyValue(""));
+	}
+
+	@Test
 	public void unescapeReversesEscapeMarkup()
 	{
 		String code = "var s = \"<b>\" + 'x' & y;";
