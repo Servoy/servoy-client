@@ -75,7 +75,7 @@ public class StaticSingletonMap implements Map<String, Object>
 	@Override
 	public Object remove(Object key)
 	{
-		return remove(key);
+		return instance.remove(key);
 	}
 
 	@Override
