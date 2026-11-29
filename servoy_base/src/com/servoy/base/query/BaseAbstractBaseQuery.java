@@ -134,6 +134,7 @@ public class BaseAbstractBaseQuery
 			{
 				hash = 31 * hash + arrays_hashCode(element);
 			}
+			return hash;
 		}
 		else if (value instanceof Object[])
 		{

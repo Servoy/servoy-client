@@ -288,14 +288,14 @@ public abstract class BaseAndOrCondition<C extends IBaseSQLCondition> implements
 
 		if (conditions != null)
 		{
-			boolean first = true;
+			boolean firstEntry = true;
 			for (Entry<String, List<C>> entry : conditions.entrySet())
 			{
-				if (first)
+				if (!firstEntry)
 				{
-					first = false;
 					sb.append(", ");
 				}
+				firstEntry = false;
 				if (entry.getKey() != null)
 				{
 					sb.append(entry.getKey()).append(": ");
@@ -305,14 +305,14 @@ public abstract class BaseAndOrCondition<C extends IBaseSQLCondition> implements
 					sb.append("[");
 				}
 
-				first = true;
+				boolean firstCondition = true;
 				for (C c : entry.getValue())
 				{
-					if (first)
+					if (!firstCondition)
 					{
-						first = false;
 						sb.append(", ");
 					}
+					firstCondition = false;
 					sb.append(c);
 				}
 
