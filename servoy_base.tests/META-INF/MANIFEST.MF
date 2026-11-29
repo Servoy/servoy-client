@@ -8,20 +8,11 @@ Fragment-Host: servoy_base
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Require-Bundle: junit-jupiter-api,
  junit-jupiter-engine,
- junit-jupiter-params,
- org.hamcrest,
- org.apache.logging.log4j.core,
- org.apache.logging.log4j.api
+ junit-jupiter-params
 Automatic-Module-Name: servoy_base.tests
 Import-Package: org.junit.jupiter.api;version="[6.0.0,7.0.0)",
- org.junit.jupiter.api.extension;version="[6.0.0,7.0.0)",
  org.junit.jupiter.api.function;version="[6.0.0,7.0.0)",
  org.junit.jupiter.params;version="[6.0.0,7.0.0)",
  org.junit.jupiter.params.provider;version="[6.0.0,7.0.0)",
  org.junit.platform.commons;version="[6.0.0,7.0.0)",
- org.junit.platform.commons.annotation;version="[6.0.0,7.0.0)",
- org.mockito,
- org.mockito.junit.jupiter,
- org.mockito.invocation,
- org.mockito.stubbing,
- org.apache.commons.codec.binary
+ org.junit.platform.commons.annotation;version="[6.0.0,7.0.0)"

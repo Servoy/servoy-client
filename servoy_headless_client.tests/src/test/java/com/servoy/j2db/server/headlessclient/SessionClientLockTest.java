@@ -515,8 +515,10 @@ class SessionClientLockTest
 			allWaiting.await(2, TimeUnit.SECONDS);
 			Thread.sleep(50);
 
-			executing.unlock();
+			// discard before releasing the lock: unlocking first lets the waiting threads take the lock one after the other
+			// before the discard reaches them, so on a slower machine more than one callback executes (race)
 			discardWaitingInvocations();
+			executing.unlock();
 
 			for (Thread t : trackedThreads)
 			{

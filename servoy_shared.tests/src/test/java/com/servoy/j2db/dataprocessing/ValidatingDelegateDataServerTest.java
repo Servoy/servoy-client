@@ -19,11 +19,8 @@ package com.servoy.j2db.dataprocessing;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;
-import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.servoy.base.query.BaseQueryTable;
 import com.servoy.j2db.IServiceProvider;
@@ -38,12 +35,11 @@ import com.servoy.j2db.util.DataSourceUtils;
  * @author rgansevles
  *
  */
-@ExtendWith(MockitoExtension.class)
 public class ValidatingDelegateDataServerTest
 {
-	@Mock
+	// plain Mockito.mock instead of the MockitoExtension: mockito-junit-jupiter only accepts JUnit 5 ([5.13,6)),
+	// which conflicts with the JUnit 6 wiring of this fragment in the OSGi test runtime
 	private IDataServer dataserverMock;
-	@Mock
 	private IServiceProvider serviceProviderMock;
 
 	private ValidatingDelegateDataServer validatingDelegateDataServer;
@@ -51,6 +47,8 @@ public class ValidatingDelegateDataServerTest
 	@BeforeEach
 	public void setup()
 	{
+		dataserverMock = Mockito.mock(IDataServer.class);
+		serviceProviderMock = Mockito.mock(IServiceProvider.class);
 		System.err.println("setting up" + dataserverMock + serviceProviderMock);
 		validatingDelegateDataServer = new ValidatingDelegateDataServer(dataserverMock, serviceProviderMock);
 	}

@@ -21,7 +21,5 @@ Import-Package: org.junit.jupiter.api;version="[6.0.0,7.0.0)",
  org.junit.platform.commons;version="[6.0.0,7.0.0)",
  org.junit.platform.commons.annotation;version="[6.0.0,7.0.0)",
  org.mockito,
- org.mockito.junit.jupiter,
  org.mockito.invocation,
- org.mockito.stubbing,
- org.apache.commons.codec.binary
+ org.mockito.stubbing
