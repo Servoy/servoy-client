@@ -187,16 +187,17 @@ public class JSONSerializerWrapper implements IQueryBuilderFactoryProvider
 					}
 					if (o instanceof JSONObject)
 					{
-						String className = "(unknown)";
+						String className;
 						try
 						{
 							className = ((JSONObject)o).getString("javaClass");
-							return Class.forName(className);
 						}
-						catch (Exception e)
+						catch (JSONException e)
 						{
-							throw new UnmarshallException("Class specified in javaClass hint not found: " + className, e);
+							throw new UnmarshallException("Could not read the javaClass hint", e);
 						}
+						// the hint is chosen by the sender of the json, only classes that are on the allowlist may be created, see JSONClassAllowList
+						return JSONClassAllowList.loadAllowedClass(className);
 					}
 					if (o instanceof JSONArray)
 					{
