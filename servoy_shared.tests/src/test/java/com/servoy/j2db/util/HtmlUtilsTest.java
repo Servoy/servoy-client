@@ -118,4 +118,45 @@ public class HtmlUtilsTest
 				" Text fields:\n      #c      (case insensitive condition)\n      = x     (equals a space and 'x')\n      ^=      (is null or empty)\n      %x%     (contains 'x')\n      %x_y%   (contains 'x' followed by any char and 'y')\n      \\%      (contains char '%')\n      \\_      (contains char '_')"));
 	}
 
+	@Test
+	public void unescapeDecodesTheCommonEntities()
+	{
+		assertEquals("if (a < b && c > d) x = \"y\" + 'z';",
+			HtmlUtils.unescape("if (a &lt; b &amp;&amp; c &gt; d) x = &quot;y&quot; + &#039;z&#039;;"));
+		assertNull(HtmlUtils.unescape(null));
+		assertEquals("", HtmlUtils.unescape(""));
+		assertEquals("plain text", HtmlUtils.unescape("plain text"));
+	}
+
+	@Test
+	public void unescapeDecodesAnEscapedEntityOnlyOnce()
+	{
+		// regression: &amp; was replaced before the other entities, so an escaped entity was decoded twice
+		assertEquals("&quot;", HtmlUtils.unescape("&amp;quot;"));
+		assertEquals("&nbsp;", HtmlUtils.unescape("&amp;nbsp;"));
+		assertEquals("&lt;", HtmlUtils.unescape("&amp;lt;"));
+		assertEquals("&amp;", HtmlUtils.unescape("&amp;amp;"));
+	}
+
+	@Test
+	public void unescapeTurnsNonBreakingSpacesIntoNormalSpaces()
+	{
+		assertEquals("a b    c", HtmlUtils.unescape("a&nbsp;b&nbsp;&nbsp;&nbsp;&nbsp;c"));
+	}
+
+	@Test
+	public void unescapeDecodesNumericAndOtherNamedEntities()
+	{
+		assertEquals("'''", HtmlUtils.unescape("&#39;&#x27;&#039;"));
+		assertEquals("\u00e9\u20ac\u00a9", HtmlUtils.unescape("&eacute;&euro;&copy;"));
+	}
+
+	@Test
+	public void unescapeReversesEscapeMarkup()
+	{
+		String code = "var s = \"<b>\" + 'x' & y;";
+
+		assertEquals(code, HtmlUtils.unescape(HtmlUtils.escapeMarkup(code, false, false).toString()));
+		assertEquals(code, HtmlUtils.unescape(HtmlUtils.escapeMarkup(code, true, false).toString()), "escaped spaces come back as spaces");
+	}
 }

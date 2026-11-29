@@ -19,6 +19,8 @@ package com.servoy.j2db.util;
 import java.util.StringTokenizer;
 import java.util.regex.Pattern;
 
+import org.apache.commons.text.StringEscapeUtils;
+
 
 public class HtmlUtils
 {
@@ -310,20 +312,19 @@ public class HtmlUtils
 		}
 	}
 
-	/*
-	 * raw unescape
+	/**
+	 * Unescape html entities, for example to turn escaped sample code back into code.
+	 * <p>
+	 * All entities are decoded in one pass, so an escaped entity like {@code &amp;quot;} becomes {@code &quot;} and is not decoded twice.
+	 * A non-breaking space ({@code &nbsp;}) becomes a normal space, because the result is used as plain text/code.
 	 */
 	public static String unescape(String s)
 	{
-		String result = s;
-		result = result.replaceAll("&lt;", "<"); //$NON-NLS-1$ //$NON-NLS-2$
-		result = result.replaceAll("&gt;", ">"); //$NON-NLS-1$ //$NON-NLS-2$
-		result = result.replaceAll("&amp;", "&"); //$NON-NLS-1$ //$NON-NLS-2$
-		result = result.replaceAll("&nbsp;", " "); //$NON-NLS-1$ //$NON-NLS-2$
-		result = result.replaceAll("&nbsp;&nbsp;&nbsp;&nbsp;", "\t"); //$NON-NLS-1$ //$NON-NLS-2$
-		result = result.replaceAll("&quot;", "\""); //$NON-NLS-1$//$NON-NLS-2$
-		result = result.replaceAll("&#039;", "\'"); //$NON-NLS-1$ //$NON-NLS-2$
-		return result;
+		if (s == null)
+		{
+			return null;
+		}
+		return StringEscapeUtils.unescapeHtml4(s).replace('\u00A0', ' ');
 	}
 
 	public static String getValidFontFamilyValue(String cssValue)
