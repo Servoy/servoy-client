@@ -68,6 +68,9 @@
 				<module>servoy_ngclient</module>
 				<module>servoy_mcp</module>
 				<module>servoy_mcp_tests</module>
+				<module>servoy_shared.tests</module>
+				<module>servoy_base.tests</module>
+				<module>servoy_headless_client.tests</module>
 				<module>servoy_ngclient.tests</module>
 				<module>servoy_debug</module>
 			</modules>

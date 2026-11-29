@@ -1,0 +1,121 @@
+package com.servoy.j2db.util;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class HtmlUtilsTest
+{
+	@Test
+	public void testHtmlContent()
+	{
+		assertTrue(HtmlUtils.hasUsefulHtmlContent("<html>blabla"));
+		assertTrue(HtmlUtils.hasUsefulHtmlContent("<html><body>blabla"));
+		assertTrue(HtmlUtils.hasUsefulHtmlContent("<html><body>blabla</body>"));
+		assertTrue(HtmlUtils.hasUsefulHtmlContent("<html><body>blabla</body></html>"));
+		assertTrue(HtmlUtils.hasUsefulHtmlContent("<html><head></head><body>blabla</body></html>"));
+		assertTrue(HtmlUtils.hasUsefulHtmlContent("<HTML><head></HEAD><body>blabla</BOdy></htML>"));
+		assertTrue(HtmlUtils.hasUsefulHtmlContent("<html><head><body><b>This</b> is the <font color=\"red\">tooltip!</font><body></html>"));
+
+		assertFalse(HtmlUtils.hasUsefulHtmlContent("<HTML   ><head  ></  HEAD  ><body align=\"left\"   ></  	  BOdy></   htML>"));
+		assertFalse(HtmlUtils.hasUsefulHtmlContent(null));
+		assertFalse(HtmlUtils.hasUsefulHtmlContent(""));
+		assertFalse(HtmlUtils.hasUsefulHtmlContent("<html>"));
+		assertFalse(HtmlUtils.hasUsefulHtmlContent("<html><body></body>"));
+		assertFalse(HtmlUtils.hasUsefulHtmlContent("<html> </body>   </  html>"));
+		assertFalse(HtmlUtils.hasUsefulHtmlContent(
+			"<html lang=\"en-US\" xml=\"#DEFAULT\" xmlns=\"http://www.w3.org/1999/xhtml\"> <head> <title align=\"right\"> Some title </title> </head> <body>"));
+	}
+
+	@Test
+	public void testEqualsIgnoreWhitespaceAndCase()
+	{
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase(null, null));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("abc", null));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase(null, "abc"));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("", null));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase(null, ""));
+
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase("", ""));
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase(" ", ""));
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase("", " "));
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase("    ", "            "));
+
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase("abc", "abc"));
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase(" abc", "abc"));
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase("abc", "abc "));
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase("abc  \t", "abc \n"));
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase("a  bc", "abc"));
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase("aBc", "a bc"));
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase("abc", "a Bc"));
+
+		assertTrue(HtmlUtils.equalsIgnoreWhitespaceAndCase("abc", "ab \t\r\nc"));
+
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("abc", "abcd"));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("abc", "abc d"));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("abc ", "abcd"));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase(" abc ", "abcd"));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("abcd", "abc"));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("abc d", "abc"));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("abcd", "abc "));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("abcd", " abc "));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("xabc", "yabc"));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("abcx", "abcy"));
+
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("abc", "abCd"));
+		assertFalse(HtmlUtils.equalsIgnoreWhitespaceAndCase("abC", "abcd"));
+	}
+
+//	public void testPattern()
+//	{
+//		Pattern wantsMonospacedFontHintPattern = Pattern.compile(".*^( *\\S+)+ {2,}\\S+.*", Pattern.DOTALL | Pattern.MULTILINE); //$NON-NLS-1$
+//
+//		assertFalse(wantsMonospacedFontHintPattern.matcher("a\n   b\n   c").matches());
+//		assertTrue(wantsMonospacedFontHintPattern.matcher("a\n   b  D\n   c").matches());
+//		assertTrue(wantsMonospacedFontHintPattern.matcher("A bc.\nX y  zz\n.").matches());
+//	}
+
+	@Test
+	public void testDescriptionMagic()
+	{
+		// STUFF that is seen as pure HTML, no change needed
+		assertEquals("One two three", HtmlUtils.applyDescriptionMagic("One two three"));
+		assertEquals("One two  three.", HtmlUtils.applyDescriptionMagic("One two  three."));
+
+		// just one paragraph split on multiple lines should ignore new lines (see it as html)
+		assertEquals("One two three. Five\nsix seven.", HtmlUtils.applyDescriptionMagic("One two three. Five\nsix seven."));
+		assertEquals("One two three\nfour five six seven.", HtmlUtils.applyDescriptionMagic("One two three\nfour five six seven."));
+
+		// has HTML tags already
+		assertEquals("One <b>two</b> three\nfour five six seven.\n\nEight nine ten.",
+			HtmlUtils.applyDescriptionMagic("One <b>two</b> three\nfour five six seven.\n\nEight nine ten."));
+
+		// STUFF that is seen as pure text, keep indents and new lines in HTML result
+		// things that we assume want monospaced font
+		assertEquals("<pre text>One two:\n  - three 3\n  - four  4</pre>", HtmlUtils.applyDescriptionMagic("One two:\n  - three 3\n  - four  4"));
+		assertEquals("<pre text>One two: hmm  0\n  - three 3\n  - four 4</pre>", HtmlUtils.applyDescriptionMagic("One two: hmm  0\n  - three 3\n  - four 4"));
+		assertEquals("<pre text>One two: hmm  0\n- three 3\n- four 4</pre>", HtmlUtils.applyDescriptionMagic("One two: hmm  0\n- three 3\n- four 4"));
+
+		// things we assume don't need monospaced font
+		assertEquals("One two:<br/>&nbsp;&nbsp;- three<br/>&nbsp;&nbsp;- four", HtmlUtils.applyDescriptionMagic("One two:\n  - three\n  - four"));
+		assertEquals("One two:<br/>&nbsp;&nbsp;&nbsp;- three<br/>&nbsp;&nbsp;- four", HtmlUtils.applyDescriptionMagic("One two:\n   - three\n  - four"));
+		assertEquals("One two:<br/>&nbsp;- three<br/>&nbsp;&nbsp;- four", HtmlUtils.applyDescriptionMagic("One two:\n - three\n  - four"));
+		assertEquals("One two<br/>&nbsp;&nbsp;&nbsp;&nbsp;- three<br/>&nbsp;&nbsp;&nbsp;&nbsp;- four",
+			HtmlUtils.applyDescriptionMagic("One two\n\t- three\n\t- four"));
+		assertEquals("One two three<br/>four five six seven.<br/><br/>Eight nine ten.",
+			HtmlUtils.applyDescriptionMagic("One two three\nfour five six seven.\n\nEight nine ten."));
+
+		// it seems to be on purpose a newline after a dot; so probably plain text formatting is expected...
+		assertEquals("One two three<br/>four five six seven.<br/>Eight nine ten.",
+			HtmlUtils.applyDescriptionMagic("One two three\nfour five six seven.\nEight nine ten."));
+	}
+
+	@Test
+	public void testDescriptionMagicOnAMonospacedIndententWannabe()
+	{
+		assertEquals(
+			"<pre text> Text fields:\n      #c      (case insensitive condition)\n      = x     (equals a space and 'x')\n      ^=      (is null or empty)\n      %x%     (contains 'x')\n      %x_y%   (contains 'x' followed by any char and 'y')\n      \\%      (contains char '%')\n      \\_      (contains char '_')</pre>",
+			HtmlUtils.applyDescriptionMagic(
+				" Text fields:\n      #c      (case insensitive condition)\n      = x     (equals a space and 'x')\n      ^=      (is null or empty)\n      %x%     (contains 'x')\n      %x_y%   (contains 'x' followed by any char and 'y')\n      \\%      (contains char '%')\n      \\_      (contains char '_')"));
+	}
+
+}
