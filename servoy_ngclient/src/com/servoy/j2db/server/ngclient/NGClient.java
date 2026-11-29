@@ -2,6 +2,7 @@ package com.servoy.j2db.server.ngclient;
 
 import static com.servoy.j2db.util.UUID.randomUUID;
 
+import java.time.ZoneOffset;
 import java.awt.Dimension;
 import java.awt.print.PageFormat;
 import java.io.File;
@@ -116,7 +117,6 @@ import com.servoy.j2db.server.shared.PerformanceTimingAggregate;
 import com.servoy.j2db.server.shared.WebCredentials;
 import com.servoy.j2db.ui.ItemFactory;
 import com.servoy.j2db.util.Ad;
-import com.servoy.j2db.util.AppendingStringBuffer;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.IGetLastAccessed;
 import com.servoy.j2db.util.IGetStatusLine;
@@ -443,119 +443,37 @@ public class NGClient extends AbstractApplication
 					}
 					else
 					{
-						String utc = jsonObject.optString("utcOffset");
-						if (utc != null)
+						// fallback when the browser does not give a time zone id: the browser sends the offset of
+						// 1 January (utcOffset) and of 1 July (utcDstOffset) in hours, maybe fractional like 5.75
+						timeZone = getTimeZoneForUtcOffset(jsonObject.optString("utcOffset"));
+						if (timeZone != null)
 						{
-							// apparently it is platform dependent on whether you get the
-							// offset in a decimal form or not. This parses the decimal
-							// form of the UTC offset, taking into account several
-							// possibilities
-							// such as getting the format in +2.5 or -1.2
-
-							int dotPos = utc.indexOf('.');
-							if (dotPos >= 0)
+							TimeZone dstTimeZone = getTimeZoneForUtcOffset(jsonObject.optString("utcDstOffset"));
+							// if the dstTimezone (1 July) has a different offset then
+							// the real time zone (1 January) try to combine the 2.
+							if (dstTimeZone != null && dstTimeZone.getRawOffset() != timeZone.getRawOffset())
 							{
-								String hours = utc.substring(0, dotPos);
-								String hourPart = utc.substring(dotPos + 1);
-
-								if (hours.startsWith("+"))
+								int dstSaving = dstTimeZone.getRawOffset() - timeZone.getRawOffset();
+								String[] availableIDs = TimeZone.getAvailableIDs(timeZone.getRawOffset());
+								for (String availableID : availableIDs)
 								{
-									hours = hours.substring(1);
+									TimeZone zone = TimeZone.getTimeZone(availableID);
+									if (zone.getDSTSavings() == dstSaving)
+									{
+										// this is a best guess... still the start and end of the DST should
+										// be needed to know to be completely correct, or better yet
+										// not just the GMT offset but the TimeZone ID should be transfered
+										// from the browser.
+										timeZone = zone;
+										break;
+									}
 								}
-								int offsetHours = Integer.parseInt(hours);
-								int offsetMins = (int)(Double.parseDouble(hourPart) * 6);
-
-								// construct a GMT timezone offset string from the retrieved
-								// offset which can be parsed by the TimeZone class.
-
-								AppendingStringBuffer sb = new AppendingStringBuffer("GMT");
-								sb.append(offsetHours > 0 ? "+" : "-");
-								sb.append(Math.abs(offsetHours));
-								sb.append(":");
-								if (offsetMins < 10)
-								{
-									sb.append("0");
-								}
-								sb.append(offsetMins);
-								timeZone = TimeZone.getTimeZone(sb.toString());
 							}
-							else
+							// if the timezone is really just the default of the server just use that one.
+							TimeZone dftZone = TimeZone.getDefault();
+							if (timeZone.getRawOffset() == dftZone.getRawOffset() && timeZone.getDSTSavings() == dftZone.getDSTSavings())
 							{
-								int offset = Integer.parseInt(utc);
-								if (offset < 0)
-								{
-									utc = utc.substring(1);
-								}
-								timeZone = TimeZone.getTimeZone("GMT" + ((offset > 0) ? "+" : "-") + utc);
-							}
-
-							String dstOffset = jsonObject.optString("utcDstOffset");
-							if (timeZone != null && dstOffset != null)
-							{
-								TimeZone dstTimeZone = null;
-								dotPos = dstOffset.indexOf('.');
-								if (dotPos >= 0)
-								{
-									String hours = dstOffset.substring(0, dotPos);
-									String hourPart = dstOffset.substring(dotPos + 1);
-
-									if (hours.startsWith("+"))
-									{
-										hours = hours.substring(1);
-									}
-									int offsetHours = Integer.parseInt(hours);
-									int offsetMins = (int)(Double.parseDouble(hourPart) * 6);
-
-									// construct a GMT timezone offset string from the
-									// retrieved
-									// offset which can be parsed by the TimeZone class.
-
-									AppendingStringBuffer sb = new AppendingStringBuffer("GMT");
-									sb.append(offsetHours > 0 ? "+" : "-");
-									sb.append(Math.abs(offsetHours));
-									sb.append(":");
-									if (offsetMins < 10)
-									{
-										sb.append("0");
-									}
-									sb.append(offsetMins);
-									dstTimeZone = TimeZone.getTimeZone(sb.toString());
-								}
-								else
-								{
-									int offset = Integer.parseInt(dstOffset);
-									if (offset < 0)
-									{
-										dstOffset = dstOffset.substring(1);
-									}
-									dstTimeZone = TimeZone.getTimeZone("GMT" + ((offset > 0) ? "+" : "-") + dstOffset);
-								}
-								// if the dstTimezone (1 July) has a different offset then
-								// the real time zone (1 January) try to combine the 2.
-								if (dstTimeZone != null && dstTimeZone.getRawOffset() != timeZone.getRawOffset())
-								{
-									int dstSaving = dstTimeZone.getRawOffset() - timeZone.getRawOffset();
-									String[] availableIDs = TimeZone.getAvailableIDs(timeZone.getRawOffset());
-									for (String availableID : availableIDs)
-									{
-										TimeZone zone = TimeZone.getTimeZone(availableID);
-										if (zone.getDSTSavings() == dstSaving)
-										{
-											// this is a best guess... still the start and end of the DST should
-											// be needed to know to be completely correct, or better yet
-											// not just the GMT offset but the TimeZone ID should be transfered
-											// from the browser.
-											timeZone = zone;
-											break;
-										}
-									}
-								}
-								// if the timezone is really just the default of the server just use that one.
-								TimeZone dftZone = TimeZone.getDefault();
-								if (timeZone.getRawOffset() == dftZone.getRawOffset() && timeZone.getDSTSavings() == dftZone.getDSTSavings())
-								{
-									timeZone = dftZone;
-								}
+								timeZone = dftZone;
 							}
 						}
 					}
@@ -593,6 +511,30 @@ public class NGClient extends AbstractApplication
 			{
 				Debug.error(e);
 			}
+		}
+	}
+
+	/**
+	 * Get a fixed offset time zone for a utc offset in (possibly fractional) hours as sent by the browser, like "1", "-3.5" or "5.75".
+	 *
+	 * @return the time zone, or null when the offset is missing or invalid
+	 */
+	static TimeZone getTimeZoneForUtcOffset(String utcOffsetHours)
+	{
+		if (utcOffsetHours == null || utcOffsetHours.isBlank())
+		{
+			return null;
+		}
+		try
+		{
+			int offsetSeconds = (int)Math.round(Double.parseDouble(utcOffsetHours.trim()) * 3600);
+			return TimeZone.getTimeZone(ZoneOffset.ofTotalSeconds(offsetSeconds));
+		}
+		catch (RuntimeException e)
+		{
+			// NumberFormatException or DateTimeException for an offset beyond +/- 18 hours
+			Debug.warn("Invalid utc offset from the browser: " + utcOffsetHours);
+			return null;
 		}
 	}
 
