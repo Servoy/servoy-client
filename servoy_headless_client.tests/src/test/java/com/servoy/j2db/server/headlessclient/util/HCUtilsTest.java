@@ -22,7 +22,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.servoy.j2db.util.HtmlUtils;
 
@@ -33,10 +36,10 @@ import jakarta.servlet.http.HttpServletRequest;
  * @author rgansevles
  *
  */
+@ExtendWith(MockitoExtension.class)
 public class HCUtilsTest
 {
-	// plain Mockito.mock instead of the MockitoExtension: mockito-junit-jupiter only accepts JUnit 5 ([5.13,6)),
-	// which conflicts with the JUnit 6 wiring of this fragment in the OSGi test runtime
+	@Mock
 	private HttpServletRequest request;
 
 	/**
@@ -47,7 +50,6 @@ public class HCUtilsTest
 	@BeforeEach
 	public void stubForwardingDefaults()
 	{
-		request = Mockito.mock(HttpServletRequest.class);
 		Mockito.lenient().when(request.getHeader("X-Forwarded-Host")).thenReturn(null);
 		Mockito.lenient().when(request.getHeader("X-Forwarded-Proto")).thenReturn(null);
 		Mockito.lenient().when(request.getHeader("X-Forwarded-Scheme")).thenReturn(null);
