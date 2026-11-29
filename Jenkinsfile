@@ -170,8 +170,9 @@ pipeline {
         always {
             script {
                 if (!params.WIPE_WORKSPACE) {
-                    // Specifieke testpaden voor servoy-client uit de oude configuratie
-                    junit allowEmptyResults: true, testResults: 'servoy_ngclient/target/TEST*.xml,servoy_ngclient.tests/target/surefire-reports/*.xml'
+                    // The surefire reports of every test module (*.tests and *_tests, the same set the coverage merge reads).
+                    // The build runs with maven.test.failure.ignore, so this step is what marks a build with failing tests UNSTABLE.
+                    junit allowEmptyResults: true, testResults: 'servoy_ngclient/target/TEST*.xml,*.tests/target/surefire-reports/*.xml,*_tests/target/surefire-reports/*.xml'
 
                     // Java (JaCoCo) code coverage, one jacoco.xml per production bundle written by the
                     // 'Coverage Report' stage, aggregated here into a single Java coverage trend.

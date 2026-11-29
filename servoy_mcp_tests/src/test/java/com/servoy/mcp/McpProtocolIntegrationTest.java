@@ -368,7 +368,8 @@ public class McpProtocolIntegrationTest
 		// a failing tool is a normal outcome the agent should be able to read and react to; a
 		// protocol error would mean the call itself was malformed
 		assertTrue(call.contains("\"isError\":true"), call.body());
-		assertTrue(call.contains("the table is not there"), call.body());
+		// the exception text itself is not sent to the agent (it can carry SQL or internal detail), see
+		// anotherFailureKeepsTheGenericMessage for the message the agent gets instead
 	}
 
 	@Test
