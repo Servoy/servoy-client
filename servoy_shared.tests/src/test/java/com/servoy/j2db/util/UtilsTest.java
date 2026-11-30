@@ -588,9 +588,9 @@ public class UtilsTest
 		String generated = UUID.randomUUID().toString();
 		assertEquals(generated.toUpperCase(), generated, "a generated uuid must render uppercase");
 
-		// a uuid read back from the database as bytes (e.g. an HSQL uuid-array element) renders lowercase
+		// a uuid built from bytes renders uppercase, like in 2026.09
 		UUID fromBytes = new UUID(UUID.randomUUID().toBytes());
-		assertEquals(fromBytes.toString().toLowerCase(), fromBytes.toString(), "a byte-built uuid must render lowercase");
+		assertEquals(fromBytes.toString().toUpperCase(), fromBytes.toString(), "a byte-built uuid must render uppercase");
 
 		// fromString keeps the casing it was given, in both directions
 		String lower = "f81d4fae-7dec-11d0-a765-00a0c91e6bf6";
@@ -604,10 +604,8 @@ public class UtilsTest
 	}
 
 	/**
-	 * A generated uuid and the same uuid rebuilt from its bytes hold the same value but render in a different casing:
-	 * the generated one uppercase, the byte-built one lowercase. That asymmetry is deliberate (the byte form carries no
-	 * casing, so a value read from the database renders canonical lowercase), and it is exactly why a uuid must never
-	 * be compared as a string without normalising first.
+	 * A generated uuid and the same uuid rebuilt from its bytes hold the same value and both render uppercase (2026.09
+	 * behavior); only an explicit asLowerCase() renders lowercase.
 	 */
 	@Test
 	public void testUUIDCasingSurvivesAByteRoundTrip()
@@ -620,10 +618,9 @@ public class UtilsTest
 		assertEquals(generated.hashCode(), rebuilt.hashCode());
 		assertArrayEquals(generated.toBytes(), rebuilt.toBytes());
 
-		// different rendering
+		// same rendering
 		assertEquals(generated.toString().toUpperCase(), generated.toString());
-		assertEquals(rebuilt.toString().toLowerCase(), rebuilt.toString());
-		assertEquals(generated.toString(), rebuilt.toString().toUpperCase());
+		assertEquals(generated.toString(), rebuilt.toString());
 
 		// a generated uuid is a version 4 (random) uuid, and generating twice gives two different values
 		assertEquals(4, generated.version());
@@ -656,7 +653,7 @@ public class UtilsTest
 
 	/**
 	 * Utils.getAsUUID is the conversion used throughout the product (scripting, column conversion, dialects). It keeps
-	 * the casing of a string it is given, and renders a byte array as canonical lowercase.
+	 * the casing of a string it is given, and renders a byte array uppercase (as in 2026.09).
 	 */
 	@Test
 	public void testGetAsUUIDCasing()
@@ -669,7 +666,7 @@ public class UtilsTest
 		assertEquals(Utils.getAsUUID(lower, false), Utils.getAsUUID(upper, false));
 
 		UUID fromBytes = Utils.getAsUUID(Utils.getAsUUID(upper, false).toBytes(), false);
-		assertEquals(lower, fromBytes.toString(), "a uuid built from bytes renders canonical lowercase");
+		assertEquals(upper, fromBytes.toString(), "a uuid built from bytes renders uppercase");
 
 		// a generated uuid passed through getAsUUID is returned as-is, so it keeps its uppercase rendering
 		UUID generated = UUID.randomUUID();

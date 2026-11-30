@@ -78,13 +78,7 @@ public final class UUID implements Serializable, Comparable<UUID>, IJavaScriptTy
 			lsb = (lsb << 8) | (data[i] & 0xff);
 		this.mostSignificantBits = msb;
 		this.leastSignificantBits = lsb;
-		// A UUID's byte form carries no casing. Determine the lowerCase flag the same way fromString(String) does:
-		// from the canonical rendering. digits() renders via Long.toHexString (always lowercase), so the canonical
-		// form is all lowercase and the flag is true. This keeps a byte-built UUID (e.g. an HSQL uuid-array element)
-		// lowercase; the uppercase convention for native-uuid columns is applied at the DB-read layer (dialect
-		// resultsetGet), not here.
-		String canonical = renderCanonical(msb, lsb);
-		this.lowerCase = canonical.toLowerCase().equals(canonical);
+		// A UUID's byte form carries no casing, so a byte-built UUID renders UPPERCASE (the default, same as in 2026.09).
 	}
 
 	/**
@@ -127,12 +121,8 @@ public final class UUID implements Serializable, Comparable<UUID>, IJavaScriptTy
 		randomBytes[6] |= 0x40; /* set to version 4 */
 		randomBytes[8] &= 0x3f; /* clear variant */
 		randomBytes[8] |= 0x80; /* set to IETF variant */
-		// A generated uuid renders UPPERCASE: that is the Servoy convention for stored uuids (see SVY-10002/SVY-9666,
-		// commit ccb5c516d) and what the dialects write and read back for native uuid columns. UUID(byte[]) itself
-		// keeps the canonical lowercase casing for values read from the database (e.g. an HSQL uuid-array element),
-		// so the casing is set explicitly here instead of inheriting it from that constructor.
-		UUID generated = new UUID(randomBytes);
-		return new UUID(generated.getMostSignificantBits(), generated.getLeastSignificantBits(), false);
+		// A generated uuid renders UPPERCASE: that is the Servoy convention for stored uuids (see SVY-10002/SVY-9666, commit ccb5c516d)
+		return new UUID(randomBytes);
 	}
 
 	/**
