@@ -65,6 +65,9 @@ public class JSONClassAllowListTest
 		assertTrue(JSONClassAllowList.isAllowed("java.util.ArrayList"));
 		assertTrue(JSONClassAllowList.isAllowed("java.util.HashMap"));
 		assertTrue(JSONClassAllowList.isAllowed("com.servoy.j2db.querybuilder.impl.QBSelect"));
+		assertTrue(JSONClassAllowList.isAllowed("com.servoy.j2db.util.UUID"));
+		assertTrue(JSONClassAllowList.isAllowed("com.servoy.j2db.dataprocessing.DataSetWithIndex"));
+		assertTrue(JSONClassAllowList.isAllowed("com.servoy.j2db.dataprocessing.BufferedDataSet"));
 		assertTrue(JSONClassAllowList.isAllowed("[B"));
 		assertTrue(JSONClassAllowList.isAllowed("[Ljava.lang.Object;"));
 		assertTrue(JSONClassAllowList.isAllowed("[[Ljava.util.Date;"));
@@ -85,7 +88,9 @@ public class JSONClassAllowListTest
 	{
 		UnmarshallException e1 = assertThrows(UnmarshallException.class, () -> JSONClassAllowList.loadAllowedClass("does.not.Exist"));
 		UnmarshallException e2 = assertThrows(UnmarshallException.class, () -> JSONClassAllowList.loadAllowedClass(NotAllowedBean.class.getName()));
-		assertEquals(e1.getMessage(), e2.getMessage());
+		// same message for a class that does not exist and for a class that is not allowed, only the (sender supplied) name differs
+		assertEquals("Class does.not.Exist specified in javaClass hint is not available", e1.getMessage());
+		assertEquals("Class " + NotAllowedBean.class.getName() + " specified in javaClass hint is not available", e2.getMessage());
 	}
 
 	@Test
@@ -149,6 +154,16 @@ public class JSONClassAllowListTest
 		java.util.Map<String, Object> map = new java.util.HashMap<>();
 		map.put("k", "v");
 		assertNotNull(converter.convertFromJSON(converter.convertToJSON(map)));
+
+		// the types that the serialize plugin and the headless client pass around
+		com.servoy.j2db.util.UUID uuid = com.servoy.j2db.util.UUID.randomUUID();
+		assertEquals(uuid, converter.convertFromJSON(converter.convertToJSON(uuid)));
+
+		com.servoy.j2db.dataprocessing.BufferedDataSet bds = new com.servoy.j2db.dataprocessing.BufferedDataSet();
+		bds.addRow(new Object[] { "a", Integer.valueOf(1), date });
+		Object dsBack = converter.convertFromJSON(converter.convertToJSON(new com.servoy.j2db.dataprocessing.JSDataSet(bds)));
+		assertNotNull(dsBack);
+		assertNotNull(converter.convertFromJSON(converter.convertToJSON(bds)));
 
 		Object[] array = new Object[] { "bytes", new byte[] { 1, 2, 3 }, date };
 		Object[] arrayBack = (Object[])converter.convertFromJSON(converter.convertToJSON(array));
