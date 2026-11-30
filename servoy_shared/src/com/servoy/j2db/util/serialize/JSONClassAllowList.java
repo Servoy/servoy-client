@@ -48,12 +48,14 @@ import org.mozilla.javascript.NativeObject;
 import org.mozilla.javascript.Undefined;
 
 import com.servoy.j2db.dataprocessing.BufferedDataSet;
+import com.servoy.j2db.dataprocessing.DataSetWithIndex;
 import com.servoy.j2db.dataprocessing.JSDataSet;
 import com.servoy.j2db.querybuilder.impl.QBSelect;
 import com.servoy.j2db.scripting.JSMap;
 import com.servoy.j2db.scripting.ServoyNativeArray;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.Settings;
+import com.servoy.j2db.util.UUID;
 
 /**
  * Allowlist for the java classes that may be created from a <code>javaClass</code> hint in JSON that is deserialized
@@ -88,7 +90,7 @@ public final class JSONClassAllowList
 		List.class, AbstractList.class, ArrayList.class, LinkedList.class, Vector.class, Map.class, AbstractMap.class, HashMap.class, LinkedHashMap.class,
 		TreeMap.class, Set.class, AbstractSet.class, HashSet.class, LinkedHashSet.class, TreeSet.class, Dictionary.class, Hashtable.class,
 		// javascript and Servoy types
-		NativeObject.class, NativeArray.class, ServoyNativeArray.class, Undefined.class, JSMap.class, QBSelect.class, JSDataSet.class, BufferedDataSet.class)
+		NativeObject.class, NativeArray.class, ServoyNativeArray.class, Undefined.class, JSMap.class, QBSelect.class, UUID.class, JSDataSet.class, BufferedDataSet.class, DataSetWithIndex.class)
 		.map(Class::getName).collect(Collectors.toUnmodifiableSet());
 
 	// cache of the last parsed property value
@@ -147,7 +149,7 @@ public final class JSONClassAllowList
 		if (!isAllowed(className))
 		{
 			logRejected(className);
-			throw new UnmarshallException(HINT_ERROR_MESSAGE);
+			throw new UnmarshallException(hintErrorMessage(className));
 		}
 		try
 		{
@@ -155,11 +157,18 @@ public final class JSONClassAllowList
 		}
 		catch (ClassNotFoundException | LinkageError e)
 		{
-			throw new UnmarshallException(HINT_ERROR_MESSAGE, e);
+			throw new UnmarshallException(hintErrorMessage(className), e);
 		}
 	}
 
-	private static final String HINT_ERROR_MESSAGE = "Class specified in javaClass hint is not available";
+	/**
+	 * The message is the same for a class that is not allowed and for a class that does not exist, so it does not tell the sender anything about the classpath.
+	 * It does contain the class name (cleaned, it came from the sender) so that an administrator can see what has to be allowed.
+	 */
+	private static String hintErrorMessage(String className)
+	{
+		return "Class " + sanitizeForLog(className) + " specified in javaClass hint is not available";
+	}
 
 	private static void logRejected(String className)
 	{
