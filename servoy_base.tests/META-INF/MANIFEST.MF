@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: Unit tests for servoy_base bundle
 Bundle-SymbolicName: servoy_base.tests
-Bundle-Version: 2026.12.0.qualifier
+Bundle-Version: 2027.3.0.qualifier
 Bundle-Vendor: Servoy
 Fragment-Host: servoy_base
 Bundle-RequiredExecutionEnvironment: JavaSE-21
