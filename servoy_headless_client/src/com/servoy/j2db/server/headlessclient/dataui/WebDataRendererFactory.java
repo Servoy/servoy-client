@@ -35,7 +35,6 @@ import com.servoy.j2db.IFormUIInternal;
 import com.servoy.j2db.IScriptExecuter;
 import com.servoy.j2db.component.ComponentFactory;
 import com.servoy.j2db.dataprocessing.IDisplay;
-import com.servoy.j2db.dataui.IServoyAwareBean;
 import com.servoy.j2db.persistence.Field;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.GraphicalComponent;
@@ -190,16 +189,6 @@ public class WebDataRendererFactory implements IDataRendererFactory<Component>
 						if (newComp instanceof IDisplay)
 						{
 							panel.addDisplayComponent(obj, (IDisplay)newComp);
-						}
-						else if (newComp instanceof WebImageBeanHolder)
-						{
-							WebImageBeanHolder wiBeanHolder = (WebImageBeanHolder)newComp;
-							Object bean = wiBeanHolder.getDelegate();
-							if (bean instanceof IServoyAwareBean)
-							{
-								IServoyAwareBean ourBean = (IServoyAwareBean)bean;
-								panel.addDisplayComponent(obj, ourBean);
-							}
 						}
 						((IComponent)comp).setLocation(new Point((l.x /* +insets.left */), (l.y - start)));
 

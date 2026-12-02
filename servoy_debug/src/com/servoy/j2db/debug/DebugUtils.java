@@ -45,7 +45,6 @@ import com.servoy.j2db.IFormController;
 import com.servoy.j2db.component.ComponentFactory;
 import com.servoy.j2db.dataprocessing.FoundSetManager;
 import com.servoy.j2db.dataprocessing.IFoundSetInternal;
-import com.servoy.j2db.debug.DebugJ2DBClient.DebugSwingFormMananger;
 import com.servoy.j2db.persistence.Field;
 import com.servoy.j2db.persistence.FlattenedForm;
 import com.servoy.j2db.persistence.Form;
@@ -390,12 +389,6 @@ public class DebugUtils
 				else if (persist.getParent() instanceof TableNode)
 				{
 					clientState.getFoundSetManager().reloadFoundsetMethod(((TableNode)persist.getParent()).getDataSource(), (IScriptProvider)persist);
-				}
-
-				if (clientState instanceof DebugJ2DBClient)
-				{
-					//					((DebugJ2DBClient)clientState).clearUserWindows();  no need for this as window API was refactored and it allows users to clean up dialogs
-					((DebugSwingFormMananger)((DebugJ2DBClient)clientState).getFormManager()).fillScriptMenu();
 				}
 			}
 			else if (persist instanceof ScriptVariable)

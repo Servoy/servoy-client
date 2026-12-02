@@ -65,7 +65,6 @@ import com.servoy.j2db.IFormController;
 import com.servoy.j2db.IFormUIInternal;
 import com.servoy.j2db.INGClientApplication;
 import com.servoy.j2db.IRefreshValueList;
-import com.servoy.j2db.ISmartClientApplication;
 import com.servoy.j2db.RuntimeWindowManager;
 import com.servoy.j2db.component.ComponentFactory;
 import com.servoy.j2db.dataprocessing.BufferedDataSet;
@@ -107,7 +106,6 @@ import com.servoy.j2db.util.ServoyException;
 import com.servoy.j2db.util.TimezoneUtils;
 import com.servoy.j2db.util.UUID;
 import com.servoy.j2db.util.Utils;
-import com.servoy.j2db.util.gui.SnapShot;
 
 /**
  * <p>The <code>application</code> class is a core utility in Servoy, enabling robust management of
@@ -1169,10 +1167,7 @@ public class JSApplication implements IReturnedTypesProvider, IJSApplication
 	@ServoyClientSupport(ng = false, mc = false, wc = false, sc = true)
 	public void js_setToolbarVisible(String name, boolean visible)
 	{
-		if (application instanceof ISmartClientApplication)
-		{
-			((ISmartClientApplication)application).getToolbarPanel().setToolbarVisible(name, visible);
-		}
+		// smart client only, not supported anymore
 	}
 
 	/**
@@ -2009,11 +2004,7 @@ public class JSApplication implements IReturnedTypesProvider, IJSApplication
 	@ServoyClientSupport(ng = true, mc = false, wc = false, sc = true)
 	public void js_beep()
 	{
-		if (application instanceof ISmartClientApplication)
-		{
-			((ISmartClientApplication)application).beep();
-		}
-		else if (application instanceof INGClientApplication)
+		if (application instanceof INGClientApplication)
 		{
 			((INGClientApplication)application).beep();
 		}
@@ -2189,12 +2180,7 @@ public class JSApplication implements IReturnedTypesProvider, IJSApplication
 	@ServoyClientSupport(ng = true, mc = false, wc = false, sc = true)
 	public void js_setClipboardContent(Object string)
 	{
-		if (application instanceof ISmartClientApplication && string instanceof String)
-		{
-			((ISmartClientApplication)application).setClipboardContent((String)string);
-
-		}
-		else if (application instanceof INGClientApplication && string instanceof String)
+		if (application instanceof INGClientApplication && string instanceof String)
 		{
 
 			((INGClientApplication)application).setClipboardContent((String)string);
@@ -2211,12 +2197,7 @@ public class JSApplication implements IReturnedTypesProvider, IJSApplication
 	@ServoyClientSupport(ng = true, mc = false, wc = false, sc = true)
 	public String js_getClipboardString()
 	{
-		if (application instanceof ISmartClientApplication)
-		{
-			return ((ISmartClientApplication)application).getClipboardString();
-
-		}
-		else if (application instanceof INGClientApplication)
+		if (application instanceof INGClientApplication)
 		{
 
 			return ((INGClientApplication)application).getClipboardContent();
@@ -3100,10 +3081,6 @@ public class JSApplication implements IReturnedTypesProvider, IJSApplication
 	@ServoyClientSupport(ng = false, mc = false, wc = false, sc = true)
 	public Date js_showCalendar(Date selectedDate, String dateFormat)
 	{
-		if (application instanceof ISmartClientApplication)
-		{
-			return ((ISmartClientApplication)application).showCalendar(dateFormat, selectedDate);
-		}
 		return null;
 	}
 
@@ -3132,11 +3109,6 @@ public class JSApplication implements IReturnedTypesProvider, IJSApplication
 	@ServoyClientSupport(ng = false, mc = false, wc = false, sc = true)
 	public String js_showColorChooser(String colorString)
 	{
-		if (application instanceof ISmartClientApplication)
-		{
-			return ((ISmartClientApplication)application).showColorChooser(colorString);
-		}
-
 		return null;
 	}
 
@@ -3167,11 +3139,6 @@ public class JSApplication implements IReturnedTypesProvider, IJSApplication
 	@ServoyClientSupport(ng = false, mc = false, wc = false, sc = true)
 	public String js_showFontChooser(String defaultFont)
 	{
-		if (application instanceof ISmartClientApplication)
-		{
-			return ((ISmartClientApplication)application).showFontChooser(defaultFont);
-		}
-
 		return null;
 	}
 
@@ -3217,29 +3184,7 @@ public class JSApplication implements IReturnedTypesProvider, IJSApplication
 	@ServoyClientSupport(ng = false, mc = false, wc = false, sc = true)
 	public String js_showI18NDialog(String keyToSelect, String languageToSelect)
 	{
-		if (application instanceof ISmartClientApplication)
-		{
-			return ((ISmartClientApplication)application).showI18NDialog(keyToSelect, languageToSelect);
-		}
 		return null;
-	}
-
-	/**
-	 * @deprecated As of release 3.0, replaced by {@link plugins.images#getImage(Object)}.
-	 */
-	@Deprecated
-	public byte[] js_createThumbnailJPGImage(Object obj, int width, int height)
-	{
-		return js_createJPGImage(obj, width, height);
-	}
-
-	/**
-	 * @deprecated As of release 3.0, replaced by {@link plugins.images#getImage(Object)}.
-	 */
-	@Deprecated
-	public byte[] js_createJPGImage(Object obj, int width, int height)
-	{
-		return SnapShot.createJPGImage(((ISmartClientApplication)application).getMainApplicationFrame(), obj, width, height);
 	}
 
 	/**
@@ -3318,10 +3263,7 @@ public class JSApplication implements IReturnedTypesProvider, IJSApplication
 	@ServoyClientSupport(ng = false, mc = false, wc = false, sc = true)
 	public void js_setNumpadEnterAsFocusNextEnabled(boolean enabled)
 	{
-		if (application instanceof ISmartClientApplication)
-		{
-			((ISmartClientApplication)application).setNumpadEnterAsFocusNextEnabled(enabled);
-		}
+		// smart client only, not supported anymore
 	}
 
 	/**

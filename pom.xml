@@ -63,7 +63,6 @@
 			<modules>
 				<module>servoy_base</module>
 				<module>servoy_shared</module>
-				<module>servoy_smart_client</module>
 				<module>servoy_headless_client</module>
 				<module>servoy_ngclient</module>
 				<module>servoy_mcp</module>
@@ -77,7 +76,7 @@
 		</profile>
 		<!-- JaCoCo report step, run after a build that executed the tests (target/jacoco.exec in each test module):
 		       mvn -Pplugins,coverage-report org.jacoco:jacoco-maven-plugin:merge org.jacoco:jacoco-maven-plugin:report \
-		           -pl servoy_base,servoy_shared,servoy_smart_client,servoy_headless_client,servoy_ngclient,servoy_mcp,servoy_debug
+		           -pl servoy_base,servoy_shared,servoy_headless_client,servoy_ngclient,servoy_mcp,servoy_debug
 		     (-Pplugins is required: activating any profile of this pom deactivates the activeByDefault one.)
 		     In every production bundle, 'merge' unions the exec files of ALL test modules into
 		     target/jacoco-merged.exec (a test of one bundle often exercises classes of another; data for other
@@ -251,13 +250,6 @@
 						<filter>
 							<type>eclipse-plugin</type>
 							<id>servoy_headless_client</id>
-							<restrictTo>
-								<versionRange>${osgi.version}</versionRange>
-							</restrictTo>
-						</filter>
-						<filter>
-							<type>eclipse-plugin</type>
-							<id>servoy_smart_client</id>
 							<restrictTo>
 								<versionRange>${osgi.version}</versionRange>
 							</restrictTo>

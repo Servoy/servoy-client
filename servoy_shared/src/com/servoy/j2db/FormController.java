@@ -30,7 +30,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import javax.swing.JComponent;
 import javax.swing.border.Border;
 
 import org.mozilla.javascript.Context;
@@ -735,12 +734,7 @@ public class FormController extends BasicFormController
 	 */
 	public void requestFocus()
 	{
-		if (containerImpl instanceof JComponent)
-		{
-			JComponent sf = (JComponent)containerImpl; // swingForm, TODO: remove dependency on smart client
-			sf.requestFocus();
-		}
-		else if (view != null)
+		if (view != null)
 		{
 			view.requestFocus();
 		}
@@ -1238,16 +1232,6 @@ public class FormController extends BasicFormController
 		if (!ok)
 		{
 			//TODO cannot hide...what todo?
-		}
-		else if (visibleExternal && getFormUI() instanceof JComponent)
-		{
-			// If it is a swing component, test if it has a parent.
-			JComponent formUI = (JComponent)getFormUI();
-			if (formUI.getParent() != null)
-			{
-				// remove it from the parent
-				formUI.getParent().remove(formUI);
-			}
 		}
 		// and make sure it is visible when we return it. (FixedCardLayout will set it to none visible when remove)
 		getFormUI().setComponentVisible(true);

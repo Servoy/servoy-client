@@ -159,7 +159,7 @@ pipeline {
                     configFile(fileId: 'maven_toolchain', variable: 'TOOLCHAIN')
                 ]) {
                     catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                        sh 'mvn -B -fae -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" -Pplugins,coverage-report org.jacoco:jacoco-maven-plugin:merge org.jacoco:jacoco-maven-plugin:report -pl servoy_base,servoy_shared,servoy_smart_client,servoy_headless_client,servoy_ngclient,servoy_mcp,servoy_debug'
+                        sh 'mvn -B -fae -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" -Pplugins,coverage-report org.jacoco:jacoco-maven-plugin:merge org.jacoco:jacoco-maven-plugin:report -pl servoy_base,servoy_shared,servoy_headless_client,servoy_ngclient,servoy_mcp,servoy_debug'
                     }
                 }
             }
@@ -184,7 +184,7 @@ pipeline {
                         name: 'Java Coverage (JaCoCo)',
                         sourceCodeRetention: 'EVERY_BUILD',
                         sourceDirectories: [
-                            'servoy_base', 'servoy_shared', 'servoy_smart_client', 'servoy_headless_client',
+                            'servoy_base', 'servoy_shared', 'servoy_headless_client',
                             'servoy_ngclient', 'servoy_mcp', 'servoy_debug'
                         ].collect { [path: "${it}/src"] }
                     )

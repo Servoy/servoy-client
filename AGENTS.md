@@ -6,7 +6,7 @@ Welcome, AI Agent! This repository contains the core **Servoy runtime code** (in
 
 ## 1. Repository Projects Analysis
 
-This Git repository contains **8 core projects/plugins** forming the Servoy runtime. Understanding their roles and relationships is crucial for making architectural and design-compliant edits:
+This Git repository contains **7 core projects/plugins** forming the Servoy runtime. Understanding their roles and relationships is crucial for making architectural and design-compliant edits:
 
 ### 1. `servoy_base`
 - **Type:** Eclipse Plugin / OSGi Bundle (`eclipse-plugin`)
@@ -19,12 +19,6 @@ This Git repository contains **8 core projects/plugins** forming the Servoy runt
 - **Main Role:** Shared runtime logic, database connectivity, and JavaScript scripting engine.
 - **Key Focus:** Serves as the central engine shared between different clients/servers. Implements the script execution interface using Mozilla Rhino (`org.eclipse.dltk.javascript.rhino`), core database processing (`com.servoy.j2db.dataprocessing`), serialization, i18n, and plugin APIs.
 - **Crucial Detail:** Re-exports `servoy_base`. It acts as the backbone of both headless, desktop (smart), and web (NG) clients.
-
-### 3. `servoy_smart_client`
-- **Type:** Eclipse Plugin / OSGi Bundle (Manifest-first)
-- **Main Role:** Java Swing-based Desktop client (Smart Client).
-- **Key Focus:** Contains the complete GUI desktop framework, layout managers, wizards, UI preferences, and desktop-specific plug-in classes (`com.servoy.j2db.smart.*`).
-- **Crucial Detail:** Inherits from `servoy_shared` and depends heavily on Java Swing packages.
 
 ### 4. `servoy_headless_client`
 - **Type:** Eclipse Plugin / OSGi Bundle (Manifest-first)

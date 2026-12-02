@@ -84,7 +84,6 @@ import com.servoy.j2db.server.headlessclient.dataui.WebBeanHolder;
 import com.servoy.j2db.server.headlessclient.dataui.WebCellBasedView;
 import com.servoy.j2db.server.headlessclient.dataui.WebDataRenderer;
 import com.servoy.j2db.server.headlessclient.dataui.WebDataRendererFactory;
-import com.servoy.j2db.server.headlessclient.dataui.WebImageBeanHolder;
 import com.servoy.j2db.server.headlessclient.dataui.WebRecordView;
 import com.servoy.j2db.server.headlessclient.dataui.WebSplitPane;
 import com.servoy.j2db.server.headlessclient.dataui.WebTabFormLookup;
@@ -843,11 +842,7 @@ public class WebForm extends Component
 					name = ((java.awt.Component)comp).getName();
 				}
 
-				if (comp instanceof WebImageBeanHolder)
-				{
-					comp = ((WebImageBeanHolder)comp).getDelegate();
-				}
-				else if (comp instanceof WebBeanHolder)
+				if (comp instanceof WebBeanHolder)
 				{
 					comp = ((WebBeanHolder)comp).getDelegate();
 				}

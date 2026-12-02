@@ -20,13 +20,17 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.net.URL;
 
+import javax.imageio.ImageIO;
 import javax.swing.ImageIcon;
 import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
@@ -59,7 +63,6 @@ import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.HtmlUtils;
 import com.servoy.j2db.util.ImageLoader;
 import com.servoy.j2db.util.Utils;
-import com.servoy.j2db.util.gui.JpegEncoder;
 
 /**
  * Base class for simples labels.
@@ -404,10 +407,33 @@ public class WebBaseLabel extends Component implements ILabel, IProviderStylePro
 		byte[] jpegedRawData = null;
 		if (sourceImage != null)
 		{
-			ByteArrayOutputStream baos = new ByteArrayOutputStream();
-			JpegEncoder encoder = new JpegEncoder(sourceImage, 100, baos);
-			encoder.compress();
-			jpegedRawData = baos.toByteArray();
+			try
+			{
+				// draw on an RGB image first, jpeg has no alpha channel
+				int w = sourceImage.getWidth(null);
+				int h = sourceImage.getHeight(null);
+				if (w > 0 && h > 0)
+				{
+					BufferedImage rgbImage = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+					Graphics2D g = rgbImage.createGraphics();
+					try
+					{
+						g.setColor(Color.WHITE);
+						g.fillRect(0, 0, w, h);
+						g.drawImage(sourceImage, 0, 0, null);
+					}
+					finally
+					{
+						g.dispose();
+					}
+					ByteArrayOutputStream baos = new ByteArrayOutputStream();
+					if (ImageIO.write(rgbImage, "jpeg", baos)) jpegedRawData = baos.toByteArray();
+				}
+			}
+			catch (IOException ex)
+			{
+				Debug.error("Error creating jpeg thumbnail", ex); //$NON-NLS-1$
+			}
 		}
 		return jpegedRawData;
 	}

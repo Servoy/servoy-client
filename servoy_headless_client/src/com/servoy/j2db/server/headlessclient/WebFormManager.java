@@ -36,7 +36,6 @@ import com.servoy.j2db.dataprocessing.IFoundSetInternal;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.server.headlessclient.dataui.IWebFormContainer;
-import com.servoy.j2db.smart.SwingForm;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.ServoyException;
 import com.servoy.j2db.util.Settings;
@@ -87,10 +86,6 @@ public class WebFormManager extends FormManager
 	@Override
 	public IFormUIInternal getFormUI(FormController formController)
 	{
-		if (Utils.getAsBoolean(getApplication().getRuntimeProperties().get("isPrinting"))) //$NON-NLS-1$
-		{
-			return new SwingForm(formController);
-		}
 		return new WebForm(formController);
 	}
 

@@ -64,12 +64,12 @@ mvn test -DskipTests=false -f servoy_ngclient.tests/pom.xml
 
 ## Module Architecture
 
-The repository contains 8 OSGi plugin modules with strict unidirectional dependencies:
+The repository contains 7 OSGi plugin modules with strict unidirectional dependencies:
 
 ```
-servoy_ngclient     servoy_smart_client     servoy_headless_client     servoy_debug
-        ↓                    ↓                          ↓                    ↓
-        └──────────────── servoy_shared ────────────────┘
+servoy_ngclient     servoy_headless_client     servoy_debug
+        ↓                    ↓                    ↓
+        └──────────── servoy_shared ──────────┘
                                 ↓
                           servoy_base
 ```
@@ -78,7 +78,6 @@ servoy_ngclient     servoy_smart_client     servoy_headless_client     servoy_de
 |---|---|
 | `servoy_base` | Foundation: persistence, querying, Solution Model APIs. No UI dependencies. |
 | `servoy_shared` | Central engine: Mozilla Rhino JS execution, database connectivity, serialization. Re-exports `servoy_base`. |
-| `servoy_smart_client` | Java Swing desktop client (`com.servoy.j2db.smart.*`) |
 | `servoy_headless_client` | Server-side execution without GUI; servlet integration; depends on `jsoup` + Jakarta Servlet |
 | `servoy_ngclient` | Modern HTML5/Angular/WebSocket web client. Uses Sablo framework, Tomcat, Auth0/OAuth2, FreeMarker templates, LESS compilation. Has both Java backend (`com.servoy.j2db.server.ngclient.*`) and TypeScript/Angular frontend in `war/`. |
 | `servoy_ngclient.tests` | OSGi Fragment bound to `servoy_ngclient`; JUnit tests + Karma/Jasmine frontend tests in `client_tests/` |
@@ -88,7 +87,6 @@ servoy_ngclient     servoy_smart_client     servoy_headless_client     servoy_de
 **Package name conventions:**
 - `com.servoy.base.*` → `servoy_base`
 - `com.servoy.j2db.*` → `servoy_shared`
-- `com.servoy.j2db.smart.*` → `servoy_smart_client`
 - `com.servoy.j2db.server.headlessclient.*` → `servoy_headless_client`
 - `com.servoy.j2db.server.ngclient.*` → `servoy_ngclient`
 

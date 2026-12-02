@@ -46,8 +46,6 @@ public interface IDebugClientHandler
 
 	List<IDebugClient> getActiveDebugClients();
 
-	IDebugJ2DBClient getDebugSmartClient();
-
 	IDebugHeadlessClient getDebugHeadlessClient();
 
 	IDebugNGClient getDebugNGClient();

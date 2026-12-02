@@ -79,8 +79,6 @@ import com.servoy.j2db.server.shared.IPerformanceDataProvider;
 import com.servoy.j2db.server.shared.IPerformanceRegistry;
 import com.servoy.j2db.server.shared.PerformanceData;
 import com.servoy.j2db.server.shared.WebCredentials;
-import com.servoy.j2db.smart.dataui.DataRendererFactory;
-import com.servoy.j2db.smart.dataui.SwingItemFactory;
 import com.servoy.j2db.ui.IComponent;
 import com.servoy.j2db.ui.ItemFactory;
 import com.servoy.j2db.util.Debug;
@@ -1158,10 +1156,6 @@ public class SessionClient extends AbstractApplication implements ISessionClient
 
 	public ItemFactory getItemFactory()
 	{
-		if (Utils.getAsBoolean(getRuntimeProperties().get("isPrinting"))) //$NON-NLS-1$
-		{
-			return new SwingItemFactory(this);//needed to be able to print
-		}
 		if (itemFactory == null)
 		{
 			itemFactory = new WebItemFactory(this);
@@ -1171,10 +1165,6 @@ public class SessionClient extends AbstractApplication implements ISessionClient
 
 	public IDataRendererFactory< ? > getDataRenderFactory()
 	{
-		if (Utils.getAsBoolean(getRuntimeProperties().get("isPrinting"))) //$NON-NLS-1$
-		{
-			return new DataRendererFactory(); // needed to be able to print
-		}
 		if (dataRendererFactory == null)
 		{
 			dataRendererFactory = createDataRenderFactory();

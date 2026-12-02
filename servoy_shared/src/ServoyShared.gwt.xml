@@ -5,7 +5,6 @@
 		<exclude name="IDebug*.java" />
 		<exclude name="dataprocessing/IOracleLobHandler.java" />
 		
-		<exclude name="ISmartClientApplication.java" />
 		<exclude name="ISessionClient.java" />
 		<exclude name="IWebClientApplication.java" />
 		<exclude name="ClientState.java" />

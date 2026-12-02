@@ -29,6 +29,4 @@ public interface IDebugClientPovider<T extends IDebugClient>
 
 	T createDebugClient(DebugClientHandler debugClientHandler);
 
-	boolean isSwingClient();
-
 }

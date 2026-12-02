@@ -25,8 +25,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-import javax.swing.SwingUtilities;
-
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IConfigurationElement;
 import org.eclipse.core.runtime.IExtension;
@@ -42,7 +40,6 @@ import com.servoy.j2db.IDebugClientHandler;
 import com.servoy.j2db.IDebugNGClient;
 import com.servoy.j2db.IDesignerCallback;
 import com.servoy.j2db.IFormController;
-import com.servoy.j2db.J2DBGlobals;
 import com.servoy.j2db.component.ComponentFactory;
 import com.servoy.j2db.dataprocessing.FoundSetManager;
 import com.servoy.j2db.debug.extensions.IDebugClientPovider;
@@ -76,7 +73,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 	@SuppressWarnings("unused")
 	private volatile DebugNGClient debugNGClient;
 	private volatile IDebugNGClient debugDeveloperNGClient;
-	private volatile DebugJ2DBClient debugJ2DBClient;
 	private volatile Solution currentSolution;
 
 	private IDesignerCallback designerCallback;
@@ -88,11 +84,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 	public void setDesignerCallback(IDesignerCallback designerCallback)
 	{
 		this.designerCallback = designerCallback;
-		if (debugJ2DBClient != null && debugJ2DBClient.getSolution() != null)
-		{
-			SolutionScope solutionScope = debugJ2DBClient.getScriptEngine().getSolutionScope();
-			designerCallback.addScriptObjects(debugJ2DBClient, solutionScope);
-		}
 		if (debugNGClient != null && debugNGClient.getSolution() != null)
 		{
 			SolutionScope solutionScope = debugNGClient.getScriptEngine().getSolutionScope();
@@ -127,7 +118,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 	public List<IDebugClient> getActiveDebugClients()
 	{
 		ArrayList<IDebugClient> lst = new ArrayList<IDebugClient>();
-		if (debugJ2DBClient != null && debugJ2DBClient.getSolution() != null) lst.add(debugJ2DBClient);
 		if (debugNGClient != null && debugNGClient.getSolution() != null) lst.add(debugNGClient);
 		if (debugDeveloperNGClient != null && debugDeveloperNGClient.getSolution() != null) lst.add(debugDeveloperNGClient);
 		if (debugHeadlessClient != null && debugHeadlessClient.getSolution() != null) lst.add(debugHeadlessClient);
@@ -141,7 +131,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 
 	public void refreshDebugClientsI18N(boolean recreateForms)
 	{
-		runInClientEventThread(debugJ2DBClient, (cl) -> cl.refreshForI18NChange(recreateForms));
 		runInClientEventThread(debugNGClient, (cl) -> cl.refreshForI18NChange(recreateForms));
 //		runInClientEventThread(debugDeveloperNGClient, (cl) -> cl.refreshForI18NChange(recreateForms));
 		runInClientEventThread(debugHeadlessClient, (cl) -> cl.refreshForI18NChange(recreateForms));
@@ -154,7 +143,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 
 	public void refreshDebugClients(Collection<IPersist> changes)
 	{
-		runInClientEventThread(debugJ2DBClient, (cl) -> cl.refreshPersists(changes));
 		runInClientEventThread(debugNGClient, (cl) -> cl.refreshPersists(changes));
 		runInClientEventThread(debugDeveloperNGClient, (cl) -> cl.refreshPersists(changes));
 		runInClientEventThread(debugHeadlessClient, (cl) -> cl.refreshPersists(changes));
@@ -176,7 +164,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 
 	public void refreshDebugClients(ITable table)
 	{
-		refreshDebugClientTable(debugJ2DBClient, table);
 		refreshDebugClientTable(debugNGClient, table);
 //		refreshDebugClientTable(debugDeveloperNGClient, table);
 		refreshDebugClientTable(debugHeadlessClient, table);
@@ -198,11 +185,7 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 
 	public IApplication getDebugReadyClient()
 	{
-		if (debugJ2DBClient != null && debugJ2DBClient.getSolution() != null && RemoteDebugScriptEngine.isConnected(0))
-		{
-			return debugJ2DBClient;
-		}
-		else if (getDebugHeadlessClient() != null && getDebugHeadlessClient().getSolution() != null && RemoteDebugScriptEngine.isConnected(0))
+		if (getDebugHeadlessClient() != null && getDebugHeadlessClient().getSolution() != null && RemoteDebugScriptEngine.isConnected(0))
 		{
 			return getDebugHeadlessClient();
 		}
@@ -287,10 +270,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 	public void reloadDebugSolution(Solution solution)
 	{
 		currentSolution = solution;
-		if (debugJ2DBClient != null)
-		{
-			debugJ2DBClient.setCurrent(solution);
-		}
 		if (debugNGClient != null)
 		{
 			debugNGClient.invokeLater(new Runnable()
@@ -314,17 +293,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 
 	public void reloadDebugSolutionSecurity()
 	{
-		if (debugJ2DBClient != null && debugJ2DBClient.getSolution() != null && debugJ2DBClient.getFlattenedSolution() != null)
-		{
-			try
-			{
-				debugJ2DBClient.loadSecuritySettings(debugJ2DBClient.getFlattenedSolution());
-			}
-			catch (Exception e)
-			{
-				Debug.error(e);
-			}
-		}
 		if (debugNGClient != null && debugNGClient.getSolution() != null && debugNGClient.getFlattenedSolution() != null)
 		{
 			try
@@ -368,48 +336,11 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 	 */
 	public void showInDebugClients(Form form)
 	{
-		if (debugJ2DBClient != null && debugJ2DBClient.getSolution() != null && debugJ2DBClient.getMainApplicationFrame().isVisible())
-		{
-			debugJ2DBClient.show(form);
-		}
 		if (debugNGClient != null && debugNGClient.getSolution() != null)
 		{
 			debugNGClient.show(form);
 		}
 		// this has no effect for headless client nor any sense for jsunit client
-	}
-
-	/**
-	 * @return
-	 */
-	public DebugJ2DBClient getDebugSmartClient()
-	{
-		if (debugJ2DBClient == null)
-		{
-			debugJ2DBClient = createDebugSmartClient();
-		}
-		return debugJ2DBClient;
-	}
-
-	protected DebugJ2DBClient createDebugSmartClient()
-	{
-		return createDebugClient(new IDebugClientPovider<DebugJ2DBClient>()
-		{
-
-			@Override
-			public DebugJ2DBClient createDebugClient(DebugClientHandler debugClientHandler)
-			{
-				DebugJ2DBClient client = new DebugJ2DBClient(debugClientHandler);
-				J2DBGlobals.setSingletonServiceProvider(client);
-				return client;
-			}
-
-			@Override
-			public boolean isSwingClient()
-			{
-				return true;
-			}
-		});
 	}
 
 	public <T extends IDebugClient> T getDebugClient(DebugClientType<T> type)
@@ -497,17 +428,7 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 							{
 								try
 								{
-									if (debugClientprovider.isSwingClient() && Utils.isAppleMacOS())
-									{
-										// added a small sleep time to fix blank screens on macs for the smart debug client.
-										// this occurred when starting the smart client triggers another action (like switching
-										// perspective) that keeps the SWT thread busy while creating the JFrame for the client
-										Thread.sleep(3000);
-									}
 									// wait for servoy model to be initialised
-									// Note: this is needed on the mac! Without it the
-									// debug smart client sometimes does not paint in serclipse (The swt main
-									// thread must not be busy when the debug smart client is created).
 									modelInitialised.await(30, TimeUnit.SECONDS);
 								}
 								catch (InterruptedException e)
@@ -527,22 +448,7 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 					}
 				}
 			};
-			if (!debugClientprovider.isSwingClient() || SwingUtilities.isEventDispatchThread())
-			{
-				run.run();
-			}
-			else
-			{ //https://bugs.eclipse.org/bugs/show_bug.cgi?id=372951#c7
-				if (Utils.isAppleMacOS())
-				{
-					DebugUtils.invokeAndWaitWhileDispatchingOnSWT(run);
-				}
-				else
-				// non OSX
-				{
-					SwingUtilities.invokeAndWait(run);
-				}
-			}
+			run.run();
 		}
 		catch (Exception ex)
 		{
@@ -620,7 +526,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 
 	public boolean isClientStarted()
 	{
-		if (debugJ2DBClient != null && !debugJ2DBClient.isShutDown()) return true;
 		if (debugNGClient != null) return true;
 		if (debugHeadlessClient != null) return true;
 		return false;
@@ -628,7 +533,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 
 	public void flushValueList(ValueList valueList)
 	{
-		if (debugJ2DBClient != null) ComponentFactory.flushValueList(debugJ2DBClient, valueList);
 		if (debugNGClient != null) ComponentFactory.flushValueList(debugNGClient, valueList);
 		if (debugHeadlessClient != null) ComponentFactory.flushValueList(debugHeadlessClient, valueList);
 		if (debugAuthenticator != null) ComponentFactory.flushValueList(debugAuthenticator, valueList);
@@ -642,7 +546,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 	{
 		// styles were added/removed; refresh all styles
 		// TODO really refresh all styles (not just flush cache)
-		if (debugJ2DBClient != null) ComponentFactory.flushCachedItems(debugJ2DBClient);
 		if (debugNGClient != null) ComponentFactory.flushCachedItems(debugNGClient);
 		if (debugHeadlessClient != null) ComponentFactory.flushCachedItems(debugHeadlessClient);
 		if (debugAuthenticator != null) ComponentFactory.flushCachedItems(debugAuthenticator);
@@ -692,11 +595,6 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 	public void setSolution(Solution solution)
 	{
 		currentSolution = solution;
-		if (debugJ2DBClient != null)
-		{
-			debugJ2DBClient.shutDownAndDispose();
-			debugJ2DBClient = null;
-		}
 		if (debugNGClient != null)
 		{
 			debugNGClient.shutDown(true);

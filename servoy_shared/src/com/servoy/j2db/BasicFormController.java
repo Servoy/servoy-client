@@ -1702,10 +1702,6 @@ public abstract class BasicFormController
 		checkInitialized();
 
 		String str = ((FoundSet)formModel).getAsTabSeparated(-1);
-		if (application instanceof ISmartClientApplication)
-		{
-			((ISmartClientApplication)application).setClipboardContent(str);
-		}
 		return str;
 	}
 
@@ -2368,10 +2364,6 @@ public abstract class BasicFormController
 		checkInitialized();
 
 		String str = ((FoundSet)formModel).getAsTabSeparated(getRecordIndex());
-		if (application instanceof ISmartClientApplication)
-		{
-			((ISmartClientApplication)application).setClipboardContent(str);
-		}
 		return str;
 	}
 

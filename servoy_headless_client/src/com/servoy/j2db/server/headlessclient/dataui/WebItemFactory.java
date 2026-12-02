@@ -95,19 +95,9 @@ public class WebItemFactory implements ItemFactory
 
 	public ILabel createBeanHolder(String name, Component obj, int anchoring)
 	{
-		ILabel beanHolder;
-		if (obj instanceof JComponent)
-		{
-			RuntimeScriptButton scriptable = new RuntimeScriptButton(createChangesRecorder(), application);
-			beanHolder = new WebImageBeanHolder(application, scriptable, name, (JComponent)obj, anchoring);
-			scriptable.setComponent((IButton)beanHolder, null);
-		}
-		else
-		{
-			RuntimeScriptLabel scriptable = new RuntimeScriptLabel(createChangesRecorder(), application);
-			beanHolder = new WebBeanHolder(application, scriptable, name, obj);
-			scriptable.setComponent(beanHolder, null);
-		}
+		RuntimeScriptLabel scriptable = new RuntimeScriptLabel(createChangesRecorder(), application);
+		ILabel beanHolder = new WebBeanHolder(application, scriptable, name, obj);
+		scriptable.setComponent(beanHolder, null);
 		return beanHolder;
 	}
 

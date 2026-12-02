@@ -174,7 +174,6 @@ import com.servoy.j2db.util.ServoyStyleSheet;
 import com.servoy.j2db.util.Settings;
 import com.servoy.j2db.util.UUID;
 import com.servoy.j2db.util.Utils;
-import com.servoy.j2db.util.gui.MyImageIcon;
 
 /**
  * Create UI objects based on repository objects
@@ -2133,10 +2132,6 @@ public class ComponentFactory
 				}
 				imageIcon.setImageObserver(null);
 			}
-			else if (icon instanceof MyImageIcon)
-			{
-				((MyImageIcon)icon).flush();
-			}
 		}
 		lstIcons = new WeakHashMap<Object, IconHolder>();
 	}
@@ -2187,18 +2182,6 @@ public class ComponentFactory
 		{
 			image = ((ImageIcon)icon).getImage();
 		}
-		else if (icon instanceof MyImageIcon)
-		{
-			ImageIcon myIcon = ((MyImageIcon)icon).getOriginal();
-			if (myIcon != null)
-			{
-				image = myIcon.getImage();
-			}
-			else
-			{
-				image = icon;
-			}
-		}
 		else image = null;
 
 		IconHolder ih = lstIcons.get(image);
@@ -2219,18 +2202,6 @@ public class ComponentFactory
 		if (icon instanceof ImageIcon)
 		{
 			image = ((ImageIcon)icon).getImage();
-		}
-		else if (icon instanceof MyImageIcon)
-		{
-			ImageIcon myIcon = ((MyImageIcon)icon).getOriginal();
-			if (myIcon != null)
-			{
-				image = myIcon.getImage();
-			}
-			else
-			{
-				image = icon;
-			}
 		}
 		else image = null;
 
@@ -2254,13 +2225,6 @@ public class ComponentFactory
 								if (!lstIcons.containsKey(img))
 								{
 									imageIcon.setImageObserver(null);
-								}
-							}
-							else if (icon instanceof MyImageIcon)
-							{
-								if (img == null || !lstIcons.containsKey(img))
-								{
-									((MyImageIcon)icon).flush();
 								}
 							}
 						}

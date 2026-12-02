@@ -27,7 +27,6 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.mozilla.javascript.Context;
-import org.mozilla.javascript.ContextFactory;
 import org.mozilla.javascript.Function;
 import org.mozilla.javascript.ImporterTopLevel;
 import org.mozilla.javascript.JSFunction;
@@ -47,9 +46,6 @@ import com.servoy.j2db.ExitScriptException;
 import com.servoy.j2db.FormController;
 import com.servoy.j2db.FormManager.HistoryProvider;
 import com.servoy.j2db.IApplication;
-import com.servoy.j2db.IServiceProvider;
-import com.servoy.j2db.ISmartClientApplication;
-import com.servoy.j2db.J2DBGlobals;
 import com.servoy.j2db.JSComponentManager;
 import com.servoy.j2db.JSFormManager;
 import com.servoy.j2db.MenuManager;
@@ -81,7 +77,6 @@ import com.servoy.j2db.scripting.solutionmodel.JSField;
 import com.servoy.j2db.scripting.solutionmodel.JSFieldWithConstants;
 import com.servoy.j2db.scripting.solutionmodel.JSMethodWithArguments;
 import com.servoy.j2db.scripting.solutionmodel.JSSolutionModel;
-import com.servoy.j2db.server.shared.IPerformanceDataProvider;
 import com.servoy.j2db.server.shared.PerformanceData;
 import com.servoy.j2db.ui.DataRendererOnRenderWrapper;
 import com.servoy.j2db.ui.IScriptAccordionPanelMethods;
@@ -690,10 +685,6 @@ public class ScriptEngine implements IScriptSupport
 
 			try
 			{
-				if (application instanceof ISmartClientApplication)
-				{
-					((ISmartClientApplication)application).setPaintTableImmediately(false);
-				}
 				// wrap objects when needed (to support typeof(arguments[0]) )
 				Object[] wrappedArgs;
 				if (args == null)
@@ -770,11 +761,6 @@ public class ScriptEngine implements IScriptSupport
 			}
 			finally
 			{
-
-				if (application instanceof ISmartClientApplication)
-				{
-					((ISmartClientApplication)application).setPaintTableImmediately(true);
-				}
 				Context.exit();
 			}
 			testClientUidChange(scope, userUidBefore);
