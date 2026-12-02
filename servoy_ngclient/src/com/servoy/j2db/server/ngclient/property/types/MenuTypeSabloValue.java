@@ -347,6 +347,8 @@ public class MenuTypeSabloValue implements ISmartPropertyValue, IChangeListener,
 	@Override
 	public void detach()
 	{
+		if (this.jsMenu == null) return; // it is already detached
+
 		this.jsMenu.removeChangeListener(this);
 		this.jsMenu = null;
 		this.detachSmartProperties();
