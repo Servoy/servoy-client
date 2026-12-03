@@ -23,7 +23,7 @@ package com.servoy.j2db.ui;
  * Servoy will call {@link #getStylePropertyChanges()} on every ajax request (user action or ajax poll) to test
  * if this component is changed and wants to update itself.
  * <p>
- * Wicket components that implements this interface should call {@link org.apache.wicket.Component#setOutputMarkupPlaceholderTag(boolean)} with true.
+ * Wicket components that implements this interface should call setOutputMarkupPlaceholderTag(true) (a method of the wicket Component).
  * So that wicket ajax can replace/update the component.
  * and override the getMarkupId() so that the right servoy markupid is generated:
  * <pre>
@@ -37,13 +37,11 @@ package com.servoy.j2db.ui;
  * @since 5.0
  * 
  * @see IStylePropertyChanges
- * @see com.servoy.j2db.server.headlessclient.dataui.ChangesRecorder
  */
 public interface IProviderStylePropertyChanges
 {
 	/**
 	 * Returns an instanceof {@link IStylePropertyChanges} that monitors the changes of this component
-	 * See {@link com.servoy.j2db.server.headlessclient.dataui.ChangesRecorder} for an implementation that you can use for this.
 	 *  
 	 * @return The object that has the changed state for this component.
 	 */

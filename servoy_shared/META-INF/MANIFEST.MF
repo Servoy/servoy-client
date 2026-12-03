@@ -5,9 +5,7 @@ Bundle-SymbolicName: servoy_shared;singleton:=true
 Bundle-Version: 2027.3.0.qualifier
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Bundle-Vendor: Servoy
-Bundle-ClassPath: .,
- lib/fs-commons.jar,
- lib/fs-parser.jar
+Bundle-ClassPath: .
 Require-Bundle: org.eclipse.dltk.javascript.rhino,
  servoy_base;visibility:=reexport,
  org.apache.logging.log4j.api,
@@ -54,20 +52,7 @@ Export-Package: com.servoy.j2db;version="2027.3.0",
  com.servoy.j2db.util.text;version="2027.3.0",
  com.servoy.j2db.util.toolbar;version="2027.3.0",
  com.servoy.j2db.util.visitor;version="2027.3.0",
- com.servoy.j2db.util.xmlxport;version="2027.3.0",
- org.xhtmlrenderer,
- org.xhtmlrenderer.css.constants,
- org.xhtmlrenderer.css.extend,
- org.xhtmlrenderer.css.extend.lib,
- org.xhtmlrenderer.css.newmatch,
- org.xhtmlrenderer.css.parser,
- org.xhtmlrenderer.css.parser.property,
- org.xhtmlrenderer.css.sheet,
- org.xhtmlrenderer.css.style,
- org.xhtmlrenderer.css.style.derived,
- org.xhtmlrenderer.css.util,
- org.xhtmlrenderer.css.value,
- org.xhtmlrenderer.util
+ com.servoy.j2db.util.xmlxport;version="2027.3.0"
 Import-Package: de.rtner.misc;version="[1.1.0,2.0.0)",
  de.rtner.security.auth.spi;version="[1.1.0,2.0.0)",
  jakarta.servlet;version="[6.1.0,8.0.0)",

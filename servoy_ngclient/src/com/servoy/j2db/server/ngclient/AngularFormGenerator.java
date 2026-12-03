@@ -22,7 +22,6 @@ import java.awt.Point;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
-import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
@@ -63,9 +62,10 @@ import com.servoy.j2db.persistence.ISupportScrollbars;
 import com.servoy.j2db.persistence.LayoutContainer;
 import com.servoy.j2db.persistence.Part;
 import com.servoy.j2db.persistence.PositionComparator;
-import com.servoy.j2db.server.headlessclient.dataui.AbstractFormLayoutProvider;
 import com.servoy.j2db.server.ngclient.INGClientWindow.IFormHTMLAndJSGenerator;
 import com.servoy.j2db.server.ngclient.less.ServoyLessReaderFactory;
+import com.servoy.j2db.server.ngclient.property.types.SampleDataProvider;
+import com.servoy.j2db.server.ngclient.template.AbstractFormLayoutProvider;
 import com.servoy.j2db.server.ngclient.template.FormTemplateObjectWrapper;
 import com.servoy.j2db.server.ngclient.template.FormWrapper;
 import com.servoy.j2db.server.ngclient.template.PartWrapper;
@@ -79,8 +79,6 @@ import com.servoy.j2db.util.Utils;
 public class AngularFormGenerator implements IFormHTMLAndJSGenerator
 {
 	private static final Logger LOG = LoggerFactory.getLogger("FormOutputGenerator"); //$NON-NLS-1$
-	private static final Method RULE_GET_SELECTORS = getRuleMethod("getSelectors"); //$NON-NLS-1$
-	private static final Method RULE_GET_SUBRULES = getRuleMethod("getSubrules"); //$NON-NLS-1$
 
 	private final NGClient client;
 	private final Form form;
@@ -440,21 +438,24 @@ public class AngularFormGenerator implements IFormHTMLAndJSGenerator
 	/**
 	 * SVY-21592 the form scope goes on the selectors of normal rules only. Conditional at-rules (@media, @supports, @container, @document)
 	 * keep their condition and the scope goes on the rules inside them; other at-rules (@keyframes, @font-face, ...) are left as they are.
-	 * jlessc does not expose the selectors and nested rules of a Rule, so they are read with reflection; when that is not possible
-	 * the at-rule condition is still kept intact, only the rules inside it stay unscoped.
+	 * The selectors and nested rules are read with the public Rule.getSelectors() and Rule.getSubrules() of jlessc (1.16.0.s2 and newer).
 	 */
 	private static void scopeRule(Rule rule, Function<String, String> scoper)
 	{
-		String[] selectors = getRuleSelectors(rule);
+		String[] selectors = rule.getSelectors();
 		if (selectors == null || selectors.length == 0 || !selectors[0].trim().startsWith("@"))
 		{
 			rule.rewriteSelectors(scoper);
 		}
 		else if (isConditionalAtRule(selectors[0]))
 		{
-			for (Rule subrule : getSubrules(rule))
+			List<Rule> subrules = rule.getSubrules();
+			if (subrules != null)
 			{
-				scopeRule(subrule, scoper);
+				for (Rule subrule : subrules)
+				{
+					scopeRule(subrule, scoper);
+				}
 			}
 		}
 	}
@@ -463,49 +464,6 @@ public class AngularFormGenerator implements IFormHTMLAndJSGenerator
 	{
 		String atRule = selector.trim();
 		return atRule.startsWith("@media") || atRule.startsWith("@supports") || atRule.startsWith("@container") || atRule.startsWith("@document");
-	}
-
-	private static String[] getRuleSelectors(Rule rule)
-	{
-		try
-		{
-			return RULE_GET_SELECTORS != null ? (String[])RULE_GET_SELECTORS.invoke(rule) : null;
-		}
-		catch (ReflectiveOperationException e)
-		{
-			LOG.warn("Can't read the selectors of a less rule", e); //$NON-NLS-1$
-			return null;
-		}
-	}
-
-	@SuppressWarnings("unchecked")
-	private static List<Rule> getSubrules(Rule rule)
-	{
-		try
-		{
-			List<Rule> subrules = RULE_GET_SUBRULES != null ? (List<Rule>)RULE_GET_SUBRULES.invoke(rule) : null;
-			return subrules != null ? subrules : Collections.emptyList();
-		}
-		catch (ReflectiveOperationException e)
-		{
-			LOG.warn("Can't read the nested rules of a less rule", e); //$NON-NLS-1$
-			return Collections.emptyList();
-		}
-	}
-
-	private static Method getRuleMethod(String name)
-	{
-		try
-		{
-			Method method = Rule.class.getDeclaredMethod(name);
-			method.setAccessible(true);
-			return method;
-		}
-		catch (Exception e)
-		{
-			LOG.warn("Less Rule." + name + "() not available, @media rules in form less will not be scoped to the form", e); //$NON-NLS-1$ //$NON-NLS-2$
-			return null;
-		}
 	}
 
 	@SuppressWarnings("nls")

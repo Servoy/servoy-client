@@ -7,7 +7,5 @@
 	</classpathentry>
 	<classpathentry kind="con" path="org.eclipse.pde.core.requiredPlugins"/>
 	<classpathentry kind="src" path="src"/>
-	<classpathentry kind="lib" path="lib/fs-commons.jar" sourcepath="libsrc/flyingsaucer-src.zip"/>
-	<classpathentry kind="lib" path="lib/fs-parser.jar" sourcepath="libsrc/flyingsaucer-src.zip"/>
 	<classpathentry kind="output" path="bin"/>
 </classpath>

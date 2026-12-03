@@ -48,7 +48,6 @@ import com.servoy.base.persistence.constants.IValueListConstants;
 import com.servoy.base.query.IBaseSQLCondition;
 import com.servoy.j2db.ISolutionSecurityManager.SecurityAccessInfo;
 import com.servoy.j2db.ISolutionSecurityManager.TableAndFormSecurityAccessInfo;
-import com.servoy.j2db.component.ComponentFactory;
 import com.servoy.j2db.dataprocessing.DBValueList;
 import com.servoy.j2db.dataprocessing.IFoundSetManagerInternal;
 import com.servoy.j2db.dataprocessing.IGlobalValueEntry;
@@ -106,7 +105,6 @@ import com.servoy.j2db.persistence.SimplePersistFactory;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.persistence.StaticContentSpecLoader;
-import com.servoy.j2db.persistence.Style;
 import com.servoy.j2db.persistence.Table;
 import com.servoy.j2db.persistence.TableNode;
 import com.servoy.j2db.persistence.ValueList;
@@ -154,14 +152,11 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 	private volatile ConcurrentMap<ITable, Map<String, IDataProvider>> allProvidersForTable = null; //table -> Map(dpname,dp) ,runtime var
 	private final ConcurrentMap<String, IDataProvider> globalProviders = new ConcurrentHashMap<String, IDataProvider>(64, 9f, 16); //global -> dp ,runtime var
 
-	private final List<String> deletedStyles = Collections.synchronizedList(new ArrayList<String>(3));
 
 	// 2 synchronized on liveForms object.
 	private final Map<String, Set<String>> liveForms = new HashMap<String, Set<String>>();
 	private final Map<String, ChangedFormData> changedForms = new HashMap<String, ChangedFormData>();
 
-	private volatile ConcurrentHashMap<String, Style> all_styles; // concurrent modification exceptions can happen; see comments from Solution->PRE_LOADED_STYLES.
-	private volatile ConcurrentHashMap<String, Style> user_created_styles; // concurrent modification exceptions shouldn't happen with current implementation for this map; no need to sync
 
 	private volatile SimplePersistFactory persistFactory;
 
@@ -576,56 +571,6 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 		return encryptionHandler;
 	}
 
-	public Style createStyleCopy(Style style)
-	{
-		if (mainSolution == null && loginFlattenedSolution == null) return null;
-
-		if (user_created_styles == null) user_created_styles = new ConcurrentHashMap<String, Style>();
-		Style copy = user_created_styles.get(style.getName());
-		if (copy == null)
-		{
-			copy = new Style(style.getRepository(), style.getRootObjectMetaData());
-			copy.setContent(style.getContent());
-			user_created_styles.put(copy.getName(), copy);
-		}
-		return copy;
-	}
-
-	public Style createStyle(String name, String content)
-	{
-		if (name == null) return null;
-		if (mainSolution == null)
-		{
-			if (loginFlattenedSolution == null)
-			{
-				return null;
-			}
-			return loginFlattenedSolution.createStyle(name, content);
-		}
-
-		if (getAllStyles().containsKey(name) && !deletedStyles.contains(name)) throw new RuntimeException("Style with name '" + name + "' already exists"); //$NON-NLS-1$ //$NON-NLS-2$
-		if (user_created_styles == null) user_created_styles = new ConcurrentHashMap<String, Style>();
-		if (user_created_styles.containsKey(name)) throw new RuntimeException("Style with name '" + name + "' already exists"); //$NON-NLS-1$ //$NON-NLS-2$
-
-		RootObjectMetaData rootObjectMetaData = new RootObjectMetaData(UUID.randomUUID(), name, IRepository.STYLES, 1, 1);
-		rootObjectMetaData.setName(name);
-		Style style = new Style(mainSolution.getRepository(), rootObjectMetaData);
-		style.setContent(content);
-		user_created_styles.put(name, style);
-		deletedStyles.remove(name);
-		return style;
-	}
-
-	public boolean isUserStyle(Style style)
-	{
-		if (mainSolution == null && loginFlattenedSolution != null)
-		{
-			return loginFlattenedSolution.isUserStyle(style);
-		}
-		if (style == null || user_created_styles == null) return false;
-		return user_created_styles.containsKey(style.getName());
-	}
-
 	public long getLastModifiedTime()
 	{
 		if (copySolution != null) return copySolution.getLastModifiedTime();
@@ -659,8 +604,6 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 			copySolution = null;
 			persistFactory = null;
 			mainSolution = null;
-			user_created_styles = null;
-			all_styles = null;
 			if (index != null)
 			{
 				index.destroy();
@@ -756,15 +699,8 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 
 		flushAllCachedData();
 
-		Map<String, Style> allStyles = getAllStyles();
-
 		for (Solution s : modules)
 		{
-			ConcurrentHashMap<String, Style> modStyles = s.getSerializableRuntimeProperty(Solution.PRE_LOADED_STYLES);
-			if (modStyles != null)
-			{
-				allStyles.putAll(modStyles);
-			}
 			if (s.getChangeHandler() != null)
 			{
 				s.getChangeHandler().addIPersistListener(this);
@@ -782,21 +718,6 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 	protected ISolutionModelPersistIndex createPersistIndex()
 	{
 		return new SolutionModelPersistIndex(PersistIndexCache.getPersistIndex(getSolution(), getModules()));
-	}
-
-	private Map<String, Style> getAllStyles()
-	{
-		if (all_styles == null & mainSolution != null)
-		{
-			all_styles = mainSolution.getSerializableRuntimeProperty(Solution.PRE_LOADED_STYLES);
-			if (all_styles == null)
-			{
-				// this should normally not happen, because when solutions are loaded this property is set (by the repository)
-				all_styles = new ConcurrentHashMap<String, Style>();
-				mainSolution.setSerializableRuntimeProperty(Solution.PRE_LOADED_STYLES, all_styles);
-			}
-		}
-		return all_styles;
 	}
 
 	private static Solution[] getDependencyGraphOrderedModules(Collection<Solution> modules, Solution solution)
@@ -1697,23 +1618,11 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 		}
 	}
 
-	public Collection<Style> flushUserStyles()
-	{
-		if (user_created_styles != null)
-		{
-			Collection<Style> col = user_created_styles.values();
-			user_created_styles = null;
-			return col;
-		}
-		return Collections.emptyList();
-	}
-
 	public synchronized void flushAllCachedData()
 	{
 		globalProviders.clear();
 		allProvidersForTable = null;
 		dataProviderLookups = null;
-		all_styles = null;
 		beanDesignInstances = null;
 		allObjectscache = null;
 		flushFlattenedFormCache();
@@ -2024,198 +1933,6 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 		}
 
 		if (copySolution != null) copySolution.updateLastModifiedTime();
-	}
-
-	public void removeStyle(String name)
-	{
-		if (name == null) return;
-		if (user_created_styles != null && user_created_styles.containsKey(name))
-		{
-			Style style = user_created_styles.remove(name);
-			if (style != null) ComponentFactory.flushStyle(null, style);
-		}
-		else if (!deletedStyles.contains(name))
-		{
-			deletedStyles.add(name);
-		}
-	}
-
-	public synchronized Style getStyle(String name)
-	{
-		if (name == null) return null;
-
-		if (user_created_styles != null)
-		{
-			Style style = user_created_styles.get(name);
-			if (style != null) return style;
-		}
-		if (deletedStyles.contains(name))
-		{
-			return null;
-		}
-		if (loginFlattenedSolution != null)
-		{
-			return loginFlattenedSolution.getStyle(name);
-		}
-		Map<String, Style> allStyles = getAllStyles();
-		Style style = allStyles.get(name);
-		if (style == null)
-		{
-			try
-			{
-				style = (Style)mainSolution.getRootObject().getRepository().getActiveRootObject(name, IRepository.STYLES);
-				if (style != null)
-				{
-					synchronized (allStyles)
-					{
-						allStyles.put(name, style);
-					}
-				}
-			}
-			catch (Exception e)
-			{
-				Debug.error("error loading style '" + name + "'", e); //$NON-NLS-1$ //$NON-NLS-2$
-			}
-		}
-
-		return style;
-	}
-
-	public Style getStyleForForm(Form f, Map<String, String> overridenStyles)
-	{
-		if (loginFlattenedSolution != null)
-		{
-			return loginFlattenedSolution.getStyleForForm(f, overridenStyles);
-		}
-		synchronized (this)
-		{
-			String style_name = f.getStyleName();
-			if (deletedStyles.contains(style_name))
-			{
-				return null;
-			}
-			Map<String, Style> allStyles = getAllStyles();
-			if (style_name != null)
-			{
-				String overridden = null;
-				if (overridenStyles != null && (overridden = overridenStyles.get(style_name)) != null)
-				{
-					style_name = overridden;
-				}
-				if (user_created_styles != null)
-				{
-					Style style = user_created_styles.get(style_name);
-					if (style != null) return style;
-				}
-				Style style = allStyles.get(style_name);
-				if (style != null)
-				{
-					return style;
-				}
-				if (overridden != null)
-				{
-					try
-					{
-						style = (Style)f.getRootObject().getRepository().getActiveRootObject(overridden, IRepository.STYLES);
-						if (style != null)
-						{
-							synchronized (allStyles)
-							{
-								allStyles.put(style.getName(), style);
-							}
-							return style;
-						}
-					}
-					catch (Exception e)
-					{
-						Debug.error("Couldn't get the new style " + overridden + " for the overridden one:" + f.getStyleName()); //$NON-NLS-1$ //$NON-NLS-2$
-						Debug.error(e);
-					}
-
-				}
-			}
-			Style s = loadStyleForForm(this, f);
-			if (s != null)
-			{
-				synchronized (allStyles)
-				{
-					allStyles.put(s.getName(), s);
-				}
-			}
-			return s;
-		}
-	}
-
-	/**
-	 * Load style for form, look for extend forms in flattenedSolution when possible
-	 * @param flattenedSolution may be null, fallback to f.getSolution() plus repo load
-	 */
-	public static Style loadStyleForForm(FlattenedSolution flattenedSolution, Form form)
-	{
-		try
-		{
-			String style_name = form.getStyleName();
-			if (!(form instanceof FlattenedForm))
-			{
-				Form extendedForm;
-				String extended_form_uuid = form.getExtendsID();
-
-				List<RootObjectReference> modulesMetaData = null;
-
-				// We keep track of visited forms, to avoid infinite loop.
-				Set<String> visited = new HashSet<String>();
-
-				while (style_name == null && extended_form_uuid != null)
-				{
-					visited.add(extended_form_uuid);
-
-					// if this is hit here with a normal (not flattened form) that has an extend.
-					// and that form is a solution modal form. the f.getSolution() doesn't have to find it.
-					// because f.getSolution() is the copy solution thats inside the FlattenedSolution.
-					// that one doesn't have any other forms. But normally all forms should be flattened.
-					extendedForm = flattenedSolution == null ? form.getSolution().getForm(extended_form_uuid) : flattenedSolution.getForm(extended_form_uuid);
-					if (flattenedSolution == null && extendedForm == null) // check for module form
-					{
-						if (modulesMetaData == null)
-						{
-							modulesMetaData = form.getSolution().getRepository().getActiveSolutionModuleMetaDatas(form.getSolution().getUUID());
-						}
-
-						for (RootObjectReference moduleMetaData : modulesMetaData)
-						{
-							Solution module = (Solution)form.getSolution().getRepository()
-								.getActiveRootObject(moduleMetaData.getMetaData().getRootObjectUuid());
-							extendedForm = module.getForm(extended_form_uuid);
-							if (extendedForm != null)
-							{
-								break;
-							}
-						}
-					}
-
-					if (extendedForm == null)
-					{
-						break;//in case referring to no longer existing form
-					}
-					style_name = extendedForm.getStyleName();
-					extended_form_uuid = extendedForm.getExtendsID();
-					if (visited.contains(extended_form_uuid))
-					{
-						break;//in case of cycle in form inheritance hierarchy
-					}
-				}
-			}
-
-			if (style_name == null) return null;
-
-			Style s = (Style)form.getSolution().getRepository().getActiveRootObject(style_name, IRepository.STYLES);//preload the style at the server
-			return s;
-		}
-		catch (Exception e)
-		{
-			Debug.error(e);
-		}
-		return null;
 	}
 
 	public synchronized void flushBeanDesignInstance(Bean b)
@@ -3185,7 +2902,6 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 		if (mainSolution != null)
 		{
 			this.flushAllCachedData();
-			getAllStyles();
 			if (index != null)
 			{
 				index.destroy();

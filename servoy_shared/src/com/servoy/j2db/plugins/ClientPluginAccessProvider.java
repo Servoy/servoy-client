@@ -44,21 +44,18 @@ import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
 
 import com.servoy.j2db.ClientVersion;
-import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.IApplication;
 import com.servoy.j2db.IFormController;
 import com.servoy.j2db.IFormManager;
 import com.servoy.j2db.J2DBGlobals;
 import com.servoy.j2db.MediaURLStreamHandler;
 import com.servoy.j2db.cmd.ICmdManager;
-import com.servoy.j2db.component.ComponentFactory;
 import com.servoy.j2db.dataprocessing.IDataServer;
 import com.servoy.j2db.dataprocessing.IDatabaseManager;
 import com.servoy.j2db.persistence.IServer;
 import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.ScriptMethod;
 import com.servoy.j2db.persistence.ScriptVariable;
-import com.servoy.j2db.persistence.Style;
 import com.servoy.j2db.scripting.GlobalScope;
 import com.servoy.j2db.scripting.IScriptSupport;
 import com.servoy.j2db.scripting.RuntimeWindow;
@@ -736,16 +733,11 @@ public class ClientPluginAccessProvider implements IClientPluginAccess
 	 *
 	 * @see com.servoy.j2db.plugins.IClientPluginAccess#getStyleSheet(java.lang.String)
 	 */
+	@Deprecated
 	public IStyleSheet getStyleSheet(String name)
 	{
-		FlattenedSolution flattenedSolution = application.getFlattenedSolution();
-		if (flattenedSolution == null)
-		{
-			return null; // when called before flattened solution is set.
-		}
-		String style_name = ComponentFactory.getOverriddenStyleName(application, name);
-		Style s = flattenedSolution.getStyle(style_name);
-		return ComponentFactory.getCSSStyle(application, s);
+		// repository styles are no longer supported
+		return null;
 	}
 
 	/*

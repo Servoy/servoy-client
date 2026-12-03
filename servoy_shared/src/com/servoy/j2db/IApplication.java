@@ -32,7 +32,6 @@ import com.servoy.j2db.plugins.IPluginAccess;
 import com.servoy.j2db.plugins.IPluginManager;
 import com.servoy.j2db.scripting.JSBlobLoaderBuilder;
 import com.servoy.j2db.server.shared.IUserManager;
-import com.servoy.j2db.ui.ItemFactory;
 import com.servoy.j2db.util.ILogLevel;
 import com.servoy.j2db.util.RendererParentWrapper;
 
@@ -386,16 +385,6 @@ public interface IApplication extends IBasicApplication, IServiceProvider, ILogL
 	 * @return the client info
 	 */
 	public ClientInfo getClientInfo();
-
-	/**
-	 * Get the factory to create new ui components
-	 */
-	public ItemFactory getItemFactory();
-
-	/**
-	 * Get the factory to create new data renderers
-	 */
-	public IDataRendererFactory getDataRenderFactory();
 
 	/**
 	 * Get the plugin access for an application type

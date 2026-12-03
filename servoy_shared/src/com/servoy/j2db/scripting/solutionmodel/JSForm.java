@@ -1925,9 +1925,7 @@ public class JSForm extends JSBaseContainer<Form> implements IJSScriptParent<For
 	 * var form = solutionModel.newForm('myForm',myDatasource,null,true,1000,800);
 	 * if (form.transparent == false)
 	 * {
-	 * 	var style = solutionModel.newStyle('myStyle','form { background-color: yellow; }');
-	 * 	style.text = style.text + 'field { background-color: blue; }';
-	 * 	form.styleName = 'myStyle';
+	 * 	form.transparent = true;
 	 * }
 	 * var field = form.newField('columnTextDataProvider',JSField.TEXT_FIELD,100,100,100,50);
 	 * forms['myForm'].controller.show();

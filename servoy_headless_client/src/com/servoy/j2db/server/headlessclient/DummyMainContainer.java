@@ -44,10 +44,18 @@ public class DummyMainContainer implements IMainContainer
 {
 	private FormController f;
 	private final IApplication application;
+	// the name of the container (window/dialog); null for the main application window
+	private final String containerName;
 
 	public DummyMainContainer(IApplication application)
 	{
+		this(application, null);
+	}
+
+	public DummyMainContainer(IApplication application, String containerName)
+	{
 		this.application = application;
+		this.containerName = containerName;
 	}
 
 	public void showSolutionLoading(boolean b)
@@ -78,7 +86,7 @@ public class DummyMainContainer implements IMainContainer
 	 */
 	public String getContainerName()
 	{
-		return null;
+		return containerName;
 	}
 
 	public FormController setNavigator(FormController c)

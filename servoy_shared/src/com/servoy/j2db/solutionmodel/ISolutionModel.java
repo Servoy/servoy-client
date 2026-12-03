@@ -132,43 +132,6 @@ public interface ISolutionModel extends IBaseSolutionModel
 	public IBaseSMForm newForm(String name);
 
 	/**
-	 * Gets the style specified by the given name.
-	 *
-	 * @sample
-	 * var style = solutionModel.getStyle('my_existing_style')
-	 * style.content = 'combobox { color: #0000ff;font: italic 10pt "Verdana";}'
-	 *
-	 * @param name the specified name of the style
-	 *
-	 * @return a ISMStyle
-	 */
-	public ISMStyle getStyle(String name);
-
-	/**
-	 * Creates a new style with the given css content string under the given name.
-	 *
-	 * NOTE: Will throw an exception if a style with that name already exists.
-	 *
-	 * @sample
-	 * var form = solutionModel.newForm('myForm','db:/my_server/my_table',null,true,1000,800);
-	 * if (form.transparent == false)
-	 * {
-	 * 	var style = solutionModel.newStyle('myStyle','form { background-color: yellow; }');
-	 * 	style.text = style.text + 'field { background-color: blue; }';
-	 * 	form.styleName = 'myStyle';
-	 * }
-	 * var field = form.newField('columnTextDataProvider',JSField.TEXT_FIELD,100,100,100,50);
-	 * forms['myForm'].controller.show();
-	 *
-	 * @param name the name of the new style
-	 *
-	 * @param content the css content of the new style
-	 *
-	 * @return a ISMStyle object
-	 */
-	public ISMStyle newStyle(String name, String content);
-
-	/**
 	 * Makes an exact copy of the given form and gives it the new name.
 	 *
 	 * @sample
@@ -229,21 +192,6 @@ public interface ISolutionModel extends IBaseSolutionModel
 	 * @return the exact copy of the given component
 	 */
 	public ISMComponent cloneComponent(String newName, IBaseSMComponent component, IBaseSMForm newParentForm);
-
-	/**
-	 * Removes the specified style.
-	 *
-	 * @sample
-	 * var s = solutionModel.newStyle("smStyle1",'form { background-color: yellow; }');
-	 * var status = solutionModel.removeStyle("smStyle1");
-	 * if (status == false) application.output("Could not remove style.");
-	 * else application.output("Style removed.");
-	 *
-	 * @param name the name of the style to be removed
-	 *
-	 * @return true if the removal was successful, false otherwise
-	 */
-	public boolean removeStyle(String name);
 
 	/**
 	 * Removes the relation specified by name.

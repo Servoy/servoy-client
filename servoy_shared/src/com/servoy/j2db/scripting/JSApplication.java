@@ -670,10 +670,7 @@ public class JSApplication implements IReturnedTypesProvider, IJSApplication
 		{
 			((INGClientApplication)application).overrideStyleSheet(originalStyleName, newStyleName);
 		}
-		else
-		{
-			ComponentFactory.overrideStyle(originalStyleName, newStyleName);
-		}
+		// other (headless) clients have no UI, so there is no stylesheet to override
 	}
 
 	/**

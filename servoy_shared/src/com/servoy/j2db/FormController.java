@@ -16,21 +16,14 @@
  */
 package com.servoy.j2db;
 
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.Window;
-import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-
-import javax.swing.border.Border;
 
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.Function;
@@ -43,8 +36,6 @@ import com.servoy.base.persistence.constants.IFormConstants;
 import com.servoy.base.util.ITagResolver;
 import com.servoy.j2db.cmd.ICmdManagerInternal;
 import com.servoy.j2db.component.ComponentFactory;
-import com.servoy.j2db.dataprocessing.DataAdapterList;
-import com.servoy.j2db.dataprocessing.IDisplay;
 import com.servoy.j2db.dataprocessing.IFoundSet;
 import com.servoy.j2db.dataprocessing.IRecordInternal;
 import com.servoy.j2db.dataprocessing.ISaveConstants;
@@ -52,7 +43,6 @@ import com.servoy.j2db.dataprocessing.PrototypeState;
 import com.servoy.j2db.dataprocessing.TagResolver;
 import com.servoy.j2db.persistence.FlattenedForm;
 import com.servoy.j2db.persistence.Form;
-import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.IScriptProvider;
 import com.servoy.j2db.persistence.ISupportScriptProviders;
 import com.servoy.j2db.persistence.Part;
@@ -68,16 +58,8 @@ import com.servoy.j2db.scripting.JSApplication.FormAndComponent;
 import com.servoy.j2db.scripting.JSEvent;
 import com.servoy.j2db.scripting.ScriptObjectRegistry;
 import com.servoy.j2db.ui.IComponent;
-import com.servoy.j2db.ui.IDataRenderer;
-import com.servoy.j2db.ui.ISupportRowStyling;
-import com.servoy.j2db.ui.ISupportSecuritySettings;
-import com.servoy.j2db.util.ComponentFactoryHelper;
 import com.servoy.j2db.util.Debug;
-import com.servoy.j2db.util.IStyleRule;
-import com.servoy.j2db.util.IStyleSheet;
-import com.servoy.j2db.util.Pair;
 import com.servoy.j2db.util.ServoyException;
-import com.servoy.j2db.util.TabSequenceHelper;
 import com.servoy.j2db.util.UUID;
 import com.servoy.j2db.util.Utils;
 
@@ -172,31 +154,20 @@ public class FormController extends BasicFormController
 	private int currentViewType = -1;
 	private IView view; //shows data (trough renderer(s))
 
-	private final IDataRenderer[] dataRenderers = new IDataRenderer[Part.PART_ARRAY_SIZE]; //0 position == body_renderer
-
-	private Color bgColor = null;
-
 	/**
 	 * Some JavaScript related instances
 	 */
 	private FormManager fm;
 	private final IFormUIInternal containerImpl;
 
-	/**
-	 * Holds for each data renderer a map with <ISupportTabSeq, Component>. It is recreated each time createDataRenderers() is called. It is needed for setting
-	 * the tab sequence in setView().
-	 */
-	private final TabSequenceHelper< ? > tabSequence;
 	private DesignModeCallbacks designMode;
 
 	public FormController(IApplication app, Form form, String namedInstance)
 	{
 		super(app, form, namedInstance);
-		initStyles();
 		fm = (FormManager)application.getFormManager();
 		scriptExecuter = new ScriptExecuter(this);
 		containerImpl = fm.getFormUI(this);
-		tabSequence = new TabSequenceHelper(containerImpl, application.getDataRenderFactory());
 		app.getFlattenedSolution().registerLiveForm(form, namedInstance);
 	}
 
@@ -260,80 +231,16 @@ public class FormController extends BasicFormController
 		}
 	}
 
-	private IStyleSheet stylesheet = null;
-	private IStyleRule styleRule = null, styleOdd = null, styleEven = null, styleSelected = null, styleHeader = null;
-	private IStyleRule bodyRule = null;
-
 	@Override
 	public void init()
 	{
-		initBorder();
-
 		try
 		{
-			//create and fill all needed panels
-			createDataRenderers(form.getView());
-
 			super.init();
 		}
 		catch (Exception ex)
 		{
 			application.reportError(application.getI18NMessage("servoy.formPanel.error.setupForm") + ": " + getName(), ex); //$NON-NLS-1$ //$NON-NLS-2$
-		}
-	}
-
-	private void initStylesAndBorder()
-	{
-		initStyles();
-		initBorder();
-	}
-
-	private void initBorder()
-	{
-		Border border = ComponentFactoryHelper.createBorder(form.getBorderType());
-		if (stylesheet != null && styleRule != null)
-		{
-			if (border == null)
-			{
-				border = stylesheet.getBorder(styleRule);
-			}
-			bgColor = stylesheet.getBackground(styleRule);
-			if (bgColor != null)
-			{
-				containerImpl.setBackground(bgColor);
-			}
-		}
-		if (border != null)
-		{
-			containerImpl.setBorder(border);
-		}
-	}
-
-	private void initStyles()
-	{
-		Pair<IStyleSheet, IStyleRule> pairStyle = ComponentFactory.getCSSPairStyleForForm(application, form);
-		if (pairStyle != null)
-		{
-			stylesheet = pairStyle.getLeft();
-		}
-		else
-		{
-			stylesheet = null;
-		}
-		if (stylesheet != null)
-		{
-			String lookupname = "form"; //$NON-NLS-1$
-
-			if (form.getStyleClass() != null && !"".equals(form.getStyleClass())) //$NON-NLS-1$
-			{
-				String formStyleClass = form.getStyleClass();
-				lookupname += '.' + formStyleClass;
-			}
-			styleRule = pairStyle.getRight();
-			styleOdd = stylesheet.getCSSRule(lookupname + " " + ISupportRowStyling.CLASS_ODD); //$NON-NLS-1$
-			styleEven = stylesheet.getCSSRule(lookupname + " " + ISupportRowStyling.CLASS_EVEN); //$NON-NLS-1$
-			styleSelected = stylesheet.getCSSRule(lookupname + " " + ISupportRowStyling.CLASS_SELECTED); //$NON-NLS-1$
-			styleHeader = stylesheet.getCSSRule(lookupname + " " + ISupportRowStyling.CLASS_HEADER); //$NON-NLS-1$
 		}
 	}
 
@@ -347,21 +254,12 @@ public class FormController extends BasicFormController
 		// onshow/onload that should be allowed
 		//if (isFormExecutingFunction()) return false;
 
-		// hide all visible children; here is an example that explains why it's needed:
-		// parent form has tabpanel with child1 and child2; child2 is visible (second tab)
-		// if you recreateUI on parent, child1 would turn out visible after recreateUI without and hide event on child2 if we wouldn't do the notifyVisible below;
-		// but also when you would afterwards change tab to child2 it's onShow won't be called because it thinks it's still visible which is strange;
-		List<Runnable> ilr = new ArrayList<Runnable>();
-		notifyVisibleOnChildren(false, ilr);
-		Utils.invokeLater(application, ilr);
-
 		getFormUI().touch();
 		Rectangle scrollPosition = null;
 		if (view != null) scrollPosition = view.getVisibleRect();
 		getFormUI().setDesignMode(null);
 		Form f = application.getFlattenedSolution().getForm(form.getName());
 		form = application.getFlattenedSolution().getFlattenedForm(f, false); // don't use case, make sure it updates the cache
-		initStylesAndBorder();
 		int v = currentViewType;
 		currentViewType = -1;
 		setView(v);
@@ -369,16 +267,6 @@ public class FormController extends BasicFormController
 		{
 			// first push the latest data in the regenerated ui.
 			valueChanged(null);
-			List<Runnable> invokeLaterRunnables = new ArrayList<Runnable>();
-			IDataRenderer[] array = getDataRenderers();
-			for (IDataRenderer dataRenderer : array)
-			{
-				if (dataRenderer != null)
-				{
-					dataRenderer.notifyVisible(true, invokeLaterRunnables);
-				}
-			}
-			Utils.invokeLater(application, invokeLaterRunnables);
 		}
 		if (designMode != null)
 		{
@@ -398,132 +286,9 @@ public class FormController extends BasicFormController
 		return true;
 	}
 
-	private void createDataRenderers(int viewType) throws Exception
-	{
-		int v = viewType;
-		if (getDataSource() == null)
-		{
-			v = LOCKED_RECORD_VIEW; // form not based on any datasource
-		}
-
-		application.getDataRenderFactory().prepareRenderers(application, form);
-
-		Part bodyPart = null;
-		Map<Part, IDataRenderer> part_panels = new LinkedHashMap<Part, IDataRenderer>();
-		Iterator<Part> e2 = form.getParts();
-		while (e2.hasNext())
-		{
-			Part part = e2.next();
-
-			Color partColor = ComponentFactory.getPartBackground(application, part, form);
-			//extract the body (bgcolor)
-			if (part.getPartType() == Part.BODY)
-			{
-				bodyPart = part;
-				bgColor = partColor;
-				Pair<IStyleSheet, IStyleRule> partStyle = ComponentFactory.getStyleForBasicComponent(application, part, form);
-				bodyRule = partStyle != null ? partStyle.getRight() : null;
-			}
-
-			if (part.getPartType() == Part.BODY && v == FormController.LOCKED_TABLE_VIEW)
-			{
-				continue;//don't create part, view == part
-			}
-
-			IDataRenderer dr = application.getDataRenderFactory().getEmptyDataRenderer(ComponentFactory.getWebID(form, part), part.toString(), application,
-				(part.getPartType() == Part.BODY));
-			dataRenderers[part.getPartType()] = dr;
-			dr.setName(part.toString());
-			part_panels.put(part, dr);
-
-			if (part.getPartType() == Part.BODY)
-			{
-				String onRenderMethodUUID = form.getOnRenderMethodID();
-				if (onRenderMethodUUID != null)
-				{
-					dr.getOnRenderComponent().getRenderEventExecutor().setRenderCallback(onRenderMethodUUID,
-						Utils.parseJSExpressions(form.getFlattenedMethodArguments("onRenderMethodID")));
-					dr.getOnRenderComponent().getRenderEventExecutor().setRenderScriptExecuter(getScriptExecuter());
-				}
-			}
-			dr.setBackground(partColor);
-		}
-
-		tabSequence.clear();
-		application.getDataRenderFactory().completeRenderers(application, form, scriptExecuter, part_panels, form.getSize().width, false,
-			containerImpl.getUndoManager(), tabSequence);
-
-		if (bodyPart != null && (v == FormController.LOCKED_LIST_VIEW || v == IForm.LIST_VIEW))
-		{
-			IDataRenderer dr = application.getDataRenderFactory().getEmptyDataRenderer(ComponentFactory.getWebID(form, bodyPart), bodyPart.toString(),
-				application, true);
-
-			String onRenderMethodUUID = form.getOnRenderMethodID();
-			if (onRenderMethodUUID != null)
-			{
-				dr.getOnRenderComponent().getRenderEventExecutor().setRenderCallback(onRenderMethodUUID,
-					Utils.parseJSExpressions(form.getFlattenedMethodArguments("onRenderMethodID")));
-				dr.getOnRenderComponent().getRenderEventExecutor().setRenderScriptExecuter(getScriptExecuter());
-			}
-			//apply bgcolor to renderer
-			if (bgColor != null)
-			{
-				dr.setBackground(bgColor);
-			}
-
-			dataRenderers[FORM_RENDERER] = dr;
-			dr.setName(bodyPart.toString());
-			part_panels = new LinkedHashMap<Part, IDataRenderer>();
-			part_panels.put(bodyPart, dr);
-			application.getDataRenderFactory().completeRenderers(application, form, scriptExecuter, part_panels, form.getSize().width, false,
-				containerImpl.getUndoManager(), null);
-		}
-
-		// apply security
-		int access = application.getFlattenedSolution().getFormSecurityAccess(form,
-			form.getImplicitSecurityNoRights() ? IRepository.IMPLICIT_FORM_NO_ACCESS : IRepository.IMPLICIT_FORM_ACCESS);
-		if (access != -1)
-		{
-			boolean b_accessible = ((access & IRepository.ACCESSIBLE) != 0);
-			if (!b_accessible)
-			{
-				for (IDataRenderer dataRenderer : dataRenderers)
-				{
-					if (dataRenderer != null)
-					{
-						Iterator< ? extends IComponent> componentIterator = dataRenderer.getComponentIterator();
-						while (componentIterator.hasNext())
-						{
-							IComponent c = componentIterator.next();
-							if (c instanceof ISupportSecuritySettings)
-							{
-								if (!b_accessible) ((ISupportSecuritySettings)c).setAccessible(b_accessible);
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-
-
-	/**
-	 * @return IDataRenderer[]
-	 */
-	public IDataRenderer[] getDataRenderers()
-	{
-		return dataRenderers;
-	}
 
 	public ITagResolver getTagResolver()
 	{
-		for (IDataRenderer element : dataRenderers)
-		{
-			if (element != null)
-			{
-				return element.getDataAdapterList();
-			}
-		}
 		IRecordInternal state = null;
 		if (formModel != null)
 		{
@@ -582,9 +347,6 @@ public class FormController extends BasicFormController
 				}
 			}
 
-			deleteRenderers();
-
-			hmChildrenJavaMembers = null;
 			if (scriptExecuter != null)
 			{
 				scriptExecuter.destroy();
@@ -602,25 +364,6 @@ public class FormController extends BasicFormController
 		}
 	}
 
-	private void deleteRenderers()
-	{
-		for (int i = 0; i < dataRenderers.length; i++)
-		{
-			if (dataRenderers[i] != null)
-			{
-				try
-				{
-					dataRenderers[i].destroy();
-				}
-				catch (Exception e)
-				{
-					Debug.error(e);
-				}
-				dataRenderers[i] = null;
-			}
-		}
-	}
-
 	@Override
 	protected boolean focusFirstField()
 	{
@@ -630,19 +373,7 @@ public class FormController extends BasicFormController
 	@Override
 	protected boolean focusField(String fieldName, final boolean skipReadonly)
 	{
-		final Object field = tabSequence.getComponentForFocus(fieldName, skipReadonly);
-		if (field != null)
-		{
-			// do it with invoke later so that other focus events are overridden.
-			application.invokeLater(new Runnable()
-			{
-				public void run()
-				{
-					containerImpl.focusField(field);
-				}
-			});
-			return true;
-		}
+		// no UI in a headless client, so no field that can get the focus
 		return false;
 	}
 
@@ -703,28 +434,31 @@ public class FormController extends BasicFormController
 				state = new IRecordInternal[] { new PrototypeState(null) };
 			}
 		}
-		if (dataRenderers[FORM_EDITOR] != null && !(records == null && formModel != null && formModel.getRawSize() > 0) && isStateChanged(state))
+		if (hasBodyPart() && !(records == null && formModel != null && formModel.getRawSize() > 0) && isStateChanged(state))
 		{
 			lastState = state;
 			executeOnRecordSelect = true;
 		}
 
-		for (int i = FORM_RENDERER + 1; i < dataRenderers.length; i++)
-		{
-			IDataRenderer dataRenderer = dataRenderers[i];
-			if (dataRenderer != null)
-			{
-				for (IRecordInternal r : state)
-					dataRenderer.refreshRecord(r);
-			}
-		}
-
 		if (executeOnRecordSelect)
 		{
-			// do this at the end because dataRenderer.refreshRecord(state) will update selection
-			// for related tabs - and we should execute js code after they have been updated
 			executeOnRecordSelect();
 		}
+	}
+
+	/**
+	 * The form has a body part: only then the record selection is of interest (onRecordSelection).
+	 * This also holds for a LOCKED_TABLE_VIEW form: the old web client had no body renderer for it (the table view was the body) and so did
+	 * not fire onRecordSelection here, now it fires just like in the NG client, where any form with a body part gets onRecordSelection.
+	 */
+	private boolean hasBodyPart()
+	{
+		Iterator<Part> parts = form.getParts();
+		while (parts.hasNext())
+		{
+			if (parts.next().getPartType() == Part.BODY) return true;
+		}
+		return false;
 	}
 
 	/*
@@ -745,16 +479,6 @@ public class FormController extends BasicFormController
 	{
 		if (view != null && !view.stopUIEditing(looseFocus)) return false; //controller stops editor
 
-		IDataRenderer[] array = getDataRenderers();
-		for (int i = 0; i < array.length; i++)
-		{
-			IDataRenderer dataRenderer = array[i];
-			// skip form editor because that is already done by the view.stopUIEditing()
-			if (dataRenderer != null && (FormController.FORM_EDITOR != i || view == null))
-			{
-				if (!dataRenderer.stopUIEditing(looseFocus)) return false;
-			}
-		}
 		if (looseFocus && form.getOnRecordEditStopMethodID() != null)
 		{
 			//allow beans to store there data via method
@@ -770,40 +494,6 @@ public class FormController extends BasicFormController
 
 
 	/*
-	 * _____________________________________________________________ The methods below override methods from superclass <classname>
-	 */
-	//this method first overloaded setVisible but setVisible is not always called and had differences between jdks
-	@Override
-	public boolean notifyVisible(boolean visible, List<Runnable> invokeLaterRunnables, boolean executePreHideSteps)
-	{
-		if (isFormVisible == visible || executingOnLoad) return true;
-		if (formModel == null)
-		{
-			isFormVisible = visible;
-			return true;
-		}
-
-		boolean notifyVisible = super.notifyVisible(visible, invokeLaterRunnables, executePreHideSteps);
-
-		if (notifyVisible)
-		{
-			notifyVisibleOnChildren(visible, invokeLaterRunnables);
-		}
-		return notifyVisible;
-	}
-
-	private void notifyVisibleOnChildren(boolean visible, List<Runnable> invokeLaterRunnables)
-	{
-		IDataRenderer[] array = getDataRenderers();
-		for (IDataRenderer dataRenderer : array)
-		{
-			if (dataRenderer != null)
-			{
-				dataRenderer.notifyVisible(visible, invokeLaterRunnables);
-			}
-		}
-	}
-
 	/*
 	 * _____________________________________________________________ The methods below belong to this class
 	 */
@@ -820,32 +510,6 @@ public class FormController extends BasicFormController
 			if (view != null)
 			{
 				view.setEditable(findMode);
-			}
-		}
-
-		for (IDataRenderer dataRenderer : dataRenderers)
-		{
-			if (dataRenderer != null)
-			{
-				//				if (i == FORM_RENDERER || i == FORM_EDITOR)
-				//				{
-				// if the data renderer itself is a IDisplay then go through that one
-				// see web cell based view that is used as a tableview and portal.
-				if (dataRenderer instanceof IDisplay)
-				{
-					((IDisplay)dataRenderer).setValidationEnabled(!findMode);
-				}
-				else
-				{
-					DataAdapterList dal = dataRenderer.getDataAdapterList();
-					dal.setFindMode(findMode);//disables related data en does getText instead if getValue on fields
-					dataRenderer.setAllNonFieldsEnabled(!findMode);
-				}
-				//				}
-				//				else
-				//				{
-				//					//dataRenderers[i].setUIEnabled(!findMode);
-				//				}
 			}
 		}
 	}
@@ -909,36 +573,16 @@ public class FormController extends BasicFormController
 			view.stop();
 			view.destroy();
 			view = null;
-
-			deleteRenderers();
-			try
-			{
-				createDataRenderers(viewType);
-			}
-			catch (Exception e)
-			{
-				application.reportError(application.getI18NMessage("servoy.formPanel.error.setupForm") + ": " + getName(), e); //$NON-NLS-1$ //$NON-NLS-2$
-			}
-		}
-
-		if (bgColor != null)
-		{
-			containerImpl.setBackground(bgColor);
 		}
 
 		view = containerImpl.initView(application, this, viewType);
-
-
-		// Do tab sequencing now.
-		tabSequence.fromAbstractToNamed();
 
 		view.start(application);
 		// make sure that the formscope is created to insert the elements in it.
 		getFormScope();
 		if (formScope != null)
 		{
-			hmChildrenJavaMembers = new HashMap<String, Object[]>();
-			Scriptable scope = getFormUI().makeElementsScriptObject(formScope, hmChildrenJavaMembers, dataRenderers, view);
+			Scriptable scope = getFormUI().makeElementsScriptObject(formScope);
 			formScope.putWithoutFireChange("elements", scope); //$NON-NLS-1$
 		}
 		if (isFormVisible)
@@ -946,7 +590,6 @@ public class FormController extends BasicFormController
 			view.setModel(formModel);
 		}
 		view.setRowBGColorScript(form.getRowBGColorCalculation(), form.getFlattenedMethodArguments("rowBGColorCalculation")); //$NON-NLS-1$
-		if (view instanceof ISupportRowStyling) ((ISupportRowStyling)view).setRowStyles(stylesheet, styleOdd, styleEven, styleSelected, styleHeader);
 
 		if (formReadOnly)
 		{
@@ -1089,11 +732,7 @@ public class FormController extends BasicFormController
 	@Override
 	public int getPartYOffset(int partType)
 	{
-		IDataRenderer[] renderers = getDataRenderers();
-		if (renderers != null && partType < renderers.length && renderers[partType] != null)
-		{
-			return renderers[partType].getYOffset();
-		}
+		// there are no rendered parts in a headless client
 		return 0;
 	}
 
@@ -1202,13 +841,6 @@ public class FormController extends BasicFormController
 
 	//	private static int isExecuting = 0;
 	//	private static LinkedList executeStack = new LinkedList();
-
-	private Map<String, Object[]> hmChildrenJavaMembers;
-
-	public Map<String, Object[]> getJavaMembers()
-	{
-		return hmChildrenJavaMembers;
-	}
 
 	@Override
 	public Object setUsingAsExternalComponent(boolean visibleExternal) throws ServoyException
@@ -1338,45 +970,17 @@ public class FormController extends BasicFormController
 		}
 	}
 
-	public void recomputeTabSequence(int baseTabSequenceIndex)
-	{
-		application.getDataRenderFactory().reapplyTabSequence(getFormUI(), baseTabSequenceIndex);
-	}
-
 	@Override
 	public void setTabSequence(Object[] arrayOfElements)
 	{
-		tabSequence.setRuntimeTabSequence(arrayOfElements);
+		// there is no UI, so no tab sequence to set
 	}
 
 	@Override
 	public String[] getTabSequence()
 	{
-		String[] tabSequenceNames = tabSequence.getNamesInTabSequence();
-		if (view instanceof IProvideTabSequence)
-		{
-			List<String> namesList = ((IProvideTabSequence)view).getTabSeqComponentNames();
-			if (tabSequenceNames.length != 0)
-			{
-				if (!namesList.isEmpty()) tabSequenceNames = Utils.arrayJoin(tabSequenceNames, namesList.toArray(new String[namesList.size()]));
-			}
-			else return namesList.toArray(new String[namesList.size()]);
-		}
-		return tabSequenceNames;
+		// there is no UI, so no tab sequence
+		return new String[0];
 	}
 
-	public Serializable getComponentProperty(Object component, String key)
-	{
-		return ComponentFactory.getComponentProperty(application, component, key);
-	}
-
-	public IStyleRule getFormStyle()
-	{
-		return styleRule;
-	}
-
-	public IStyleRule getBodyStyle()
-	{
-		return bodyRule;
-	}
 }

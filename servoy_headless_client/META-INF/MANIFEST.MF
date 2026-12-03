@@ -11,7 +11,6 @@ Require-Bundle: org.eclipse.dltk.javascript.rhino,
  com.github.ua-parser.uap-java
 Bundle-Vendor: Servoy
 Export-Package: com.servoy.j2db.server.headlessclient;version="2027.3.0",
- com.servoy.j2db.server.headlessclient.dataui;version="2027.3.0",
  com.servoy.j2db.server.headlessclient.util;version="2027.3.0"
 Import-Package: jakarta.servlet;version="[6.1.0,8.0.0)",
  jakarta.servlet.http;version="[6.1.0,8.0.0)",

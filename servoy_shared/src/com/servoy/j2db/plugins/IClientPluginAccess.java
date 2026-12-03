@@ -447,8 +447,10 @@ public interface IClientPluginAccess extends IPluginAccess, IUIBlocker, ILogLeve
 	 * Get a style sheet
 	 * @since 6.0
 	 * @param name the name of the style
-	 * @return the stylesheet
+	 * @return always null
+	 * @deprecated repository styles are no longer supported, this method always returns null
 	 */
+	@Deprecated
 	public IStyleSheet getStyleSheet(String name);
 
 	/**

@@ -2,7 +2,6 @@ package com.servoy.j2db.server.ngclient;
 
 import static com.servoy.j2db.util.UUID.randomUUID;
 
-import java.time.ZoneOffset;
 import java.awt.Dimension;
 import java.awt.print.PageFormat;
 import java.io.File;
@@ -11,6 +10,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.rmi.RemoteException;
 import java.text.SimpleDateFormat;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
@@ -65,7 +65,6 @@ import com.servoy.j2db.ApplicationException;
 import com.servoy.j2db.ClientStub;
 import com.servoy.j2db.IApplication;
 import com.servoy.j2db.IBasicFormManager;
-import com.servoy.j2db.IDataRendererFactory;
 import com.servoy.j2db.IDesignerCallback;
 import com.servoy.j2db.IFormController;
 import com.servoy.j2db.IRunnableWithEventLevel;
@@ -115,7 +114,6 @@ import com.servoy.j2db.server.shared.PerformanceData;
 import com.servoy.j2db.server.shared.PerformanceTiming;
 import com.servoy.j2db.server.shared.PerformanceTimingAggregate;
 import com.servoy.j2db.server.shared.WebCredentials;
-import com.servoy.j2db.ui.ItemFactory;
 import com.servoy.j2db.util.Ad;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.IGetLastAccessed;
@@ -1174,20 +1172,6 @@ public class NGClient extends AbstractApplication
 	public void setTitle(String title)
 	{
 		getRuntimeWindowManager().getCurrentWindow().setTitle(title);
-	}
-
-	@Override
-	public ItemFactory getItemFactory()
-	{
-		// Not used in NGClient
-		return null;
-	}
-
-	@Override
-	public IDataRendererFactory getDataRenderFactory()
-	{
-		// Not used in NGClient
-		return null;
 	}
 
 	@Override

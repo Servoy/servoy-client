@@ -37,14 +37,12 @@ import java.util.concurrent.locks.ReentrantLock;
 
 import javax.swing.SwingUtilities;
 
-import org.apache.wicket.Component;
 import org.mozilla.javascript.Scriptable;
 
 import com.servoy.j2db.ApplicationException;
 import com.servoy.j2db.FormController;
 import com.servoy.j2db.FormManager;
 import com.servoy.j2db.IApplication;
-import com.servoy.j2db.IDataRendererFactory;
 import com.servoy.j2db.IForm;
 import com.servoy.j2db.IFormController;
 import com.servoy.j2db.IFormManagerInternal;
@@ -71,8 +69,6 @@ import com.servoy.j2db.persistence.ValueList;
 import com.servoy.j2db.plugins.IClientPluginAccess;
 import com.servoy.j2db.scripting.FormScope;
 import com.servoy.j2db.scripting.JSBlobLoaderBuilder;
-import com.servoy.j2db.server.headlessclient.dataui.WebDataRendererFactory;
-import com.servoy.j2db.server.headlessclient.dataui.WebItemFactory;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IPerformanceDataProvider;
@@ -80,7 +76,6 @@ import com.servoy.j2db.server.shared.IPerformanceRegistry;
 import com.servoy.j2db.server.shared.PerformanceData;
 import com.servoy.j2db.server.shared.WebCredentials;
 import com.servoy.j2db.ui.IComponent;
-import com.servoy.j2db.ui.ItemFactory;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.Pair;
 import com.servoy.j2db.util.PersistHelper;
@@ -99,14 +94,12 @@ import jakarta.servlet.http.HttpSessionBindingEvent;
 import jakarta.servlet.http.HttpSessionEvent;
 
 /**
- * A client which can be used in a jsp page or inside the org.apache.wicket framework as webclient
+ * A headless client bound to an http session (for example used from a jsp page or a servlet); the base of the headless client implementations.
  *
  * @author jblok
  */
 public class SessionClient extends AbstractApplication implements ISessionClient, HttpSessionActivationListener, IPerformanceDataProvider
 {
-	protected transient IDataRendererFactory<org.apache.wicket.Component> dataRendererFactory;
-	protected transient ItemFactory itemFactory;
 
 	protected transient HttpSession session;
 
@@ -458,7 +451,7 @@ public class SessionClient extends AbstractApplication implements ISessionClient
 	@Override
 	protected IFormManagerInternal createFormManager()
 	{
-		return new WebFormManager(this, new DummyMainContainer(this));
+		return new HeadlessFormManager(this, new DummyMainContainer(this));
 	}
 
 	//overridden ssl-rmi seems not to work localy
@@ -888,7 +881,7 @@ public class SessionClient extends AbstractApplication implements ISessionClient
 	public void invokeAndWait(Runnable r)
 	{
 		IServiceProvider prev = testThreadLocals();
-		// We test here for printing, WebForm.processFppInAWTEventQueue(..) will call SwingUtilities.invokeAndWait() to print in awt thread.
+		// We test here for printing, printing is not supported in headless clients.
 		try
 		{
 			if (!SwingUtilities.isEventDispatchThread()) executing.lockInterruptibly();
@@ -1154,29 +1147,6 @@ public class SessionClient extends AbstractApplication implements ISessionClient
 		return true;
 	}
 
-	public ItemFactory getItemFactory()
-	{
-		if (itemFactory == null)
-		{
-			itemFactory = new WebItemFactory(this);
-		}
-		return itemFactory;
-	}
-
-	public IDataRendererFactory< ? > getDataRenderFactory()
-	{
-		if (dataRendererFactory == null)
-		{
-			dataRendererFactory = createDataRenderFactory();
-		}
-		return dataRendererFactory;
-	}
-
-	protected WebDataRendererFactory createDataRenderFactory()
-	{
-		return new WebDataRendererFactory();
-	}
-
 	private transient RendererParentWrapper printingRendererParent;
 
 	public RendererParentWrapper getPrintingRendererParent()
@@ -1279,11 +1249,7 @@ public class SessionClient extends AbstractApplication implements ISessionClient
 	@Override
 	public String getFormNameFor(IComponent component)
 	{
-		if (component instanceof Component)
-		{
-			WebForm parent = ((Component)component).findParent(WebForm.class);
-			return parent.getController().getName();
-		}
+		// headless clients have no UI components, so there is no form that contains one
 		return ""; //$NON-NLS-1$
 	}
 }

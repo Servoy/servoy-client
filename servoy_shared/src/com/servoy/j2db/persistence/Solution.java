@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.StringTokenizer;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.json.JSONObject;
 
@@ -71,14 +70,6 @@ public class Solution extends AbstractRootObject implements ISupportChilds, IClo
 {
 	private static final String[] AUTHENTICATOR_CUSTOM_PROPERTY_PATH = new String[] { "authenticator" }; //$NON-NLS-1$
 	private static final String AUTHENTICATOR_TYPE_PROPERTY = "type"; //$NON-NLS-1$
-
-	// iterating & changing this map's contents will happen in synchronize blocks (the easier way would
-	// be using the ConcurrentHashMap as before, but a bug in Terracotta does not allow ConcurrentHashMaps to be serialized/deserialized); when the bug is solved
-	// sync blocks can be reverted to using ConcurrentHashMap. See http://jira.terracotta.org/jira/browse/CDV-1377
-	public static final SerializableRuntimeProperty<ConcurrentHashMap<String, Style>> PRE_LOADED_STYLES = new SerializableRuntimeProperty<ConcurrentHashMap<String, Style>>()
-	{
-		private static final long serialVersionUID = 1L;
-	};
 
 	/**
 	 * Store scope names when runnning in developer based in global js file names, this includes empty scopes.

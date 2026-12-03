@@ -64,7 +64,6 @@ import com.servoy.j2db.persistence.ScriptMethod;
 import com.servoy.j2db.persistence.ScriptNameValidator;
 import com.servoy.j2db.persistence.ScriptVariable;
 import com.servoy.j2db.persistence.StaticContentSpecLoader;
-import com.servoy.j2db.persistence.Style;
 import com.servoy.j2db.persistence.TabPanel;
 import com.servoy.j2db.persistence.Table;
 import com.servoy.j2db.persistence.ValueList;
@@ -120,7 +119,7 @@ public class JSSolutionModel implements ISolutionModel, IMobileSolutionModel
 					JSFieldWithConstants.class, JSLayoutContainer.class, JSText.class, JSTextArea.class, JSCombobox.class, JSRadios.class, JSChecks.class, JSCalendar.class, JSPassword.class, //
 					JSList.class, JSInsetList.class, //
 					JSComponent.class, JSLabel.class, JSMethod.class, JSPortal.class, JSPartWithConstants.class, JSRelation.class, JSRelationItem.class, //
-					JSStyle.class, JSTabPanel.class, JSTab.class, JSMedia.class, JSValueList.class, JSVariable.class, //
+					JSTabPanel.class, JSTab.class, JSMedia.class, JSValueList.class, JSVariable.class, //
 					JSHeader.class, JSFooter.class, JSTitle.class, JSWebComponent.class, JSResponsiveLayoutContainer.class//
 				};
 			}
@@ -214,12 +213,9 @@ public class JSSolutionModel implements ISolutionModel, IMobileSolutionModel
 		FlattenedSolution fs = application.getFlattenedSolution();
 		try
 		{
-			Style style = null;
-			if (styleName != null)
-			{
-				style = fs.getStyle(styleName);
-			}
-			Form form = createNewForm(style, IdentDocumentValidator.checkName(name), dataSource, show_in_menu, new Dimension(width, height));
+			Form form = createNewForm(IdentDocumentValidator.checkName(name), dataSource, show_in_menu, new Dimension(width, height));
+			// styleName is only kept as a plain form property (old repository styles are not supported anymore)
+			if (styleName != null) form.setStyleName(styleName);
 			if (!isResponsive)
 			{
 				form.createNewPart(Part.BODY, height);
@@ -322,7 +318,7 @@ public class JSSolutionModel implements ISolutionModel, IMobileSolutionModel
 		}
 		try
 		{
-			Form form = createNewForm(null, name, null, superForm.getShowInMenu(), ((JSForm)superForm).getSupportChild().getSize());
+			Form form = createNewForm(name, null, superForm.getShowInMenu(), ((JSForm)superForm).getSupportChild().getSize());
 			if (isResponsive != null) form.setResponsiveLayout(isResponsive.booleanValue());
 			form.clearProperty(StaticContentSpecLoader.PROPERTY_DATASOURCE.getPropertyName());
 			application.getFormManager().addForm(form, false);
@@ -408,71 +404,10 @@ public class JSSolutionModel implements ISolutionModel, IMobileSolutionModel
 		return null; // mobile only
 	}
 
-	protected Form createNewForm(Style style, String name, String dataSource, boolean show_in_menu, Dimension size) throws RepositoryException
+	protected Form createNewForm(String name, String dataSource, boolean show_in_menu, Dimension size) throws RepositoryException
 	{
 		FlattenedSolution fs = application.getFlattenedSolution();
-		return fs.getSolutionCopy().createNewForm(new ScriptNameValidator(fs), style, name, dataSource, show_in_menu, size);
-	}
-
-	/**
-	 * Gets the style specified by the given name.
-	 *
-	 * @sample
-	 * var style = solutionModel.getStyle('my_existing_style')
-	 * style.content = 'combobox { color: #0000ff;font: italic 10pt "Verdana";}'
-	 *
-	 * @param name the specified name of the style
-	 *
-	 * @return a JSStyle
-	 */
-	@JSFunction
-	@Deprecated
-	public JSStyle getStyle(String name)
-	{
-		Style style = application.getFlattenedSolution().getStyle(name);
-		if (style != null)
-		{
-			return new JSStyle(application, style, false);
-		}
-		return null;
-	}
-
-	/**
-	 * Creates a new style with the given css content string under the given name.
-	 *
-	 * NOTE: Will throw an exception if a style with that name already exists.
-	 *
-	 * @sample
-	 * var form = solutionModel.newForm('myForm','db:/my_server/my_table',null,true,1000,800);
-	 * if (form.transparent == false)
-	 * {
-	 * 	var style = solutionModel.newStyle('myStyle','form { background-color: yellow; }');
-	 * 	style.text = style.text + 'field { background-color: blue; }';
-	 * 	form.styleName = 'myStyle';
-	 * }
-	 * var field = form.newField('columnTextDataProvider',JSField.TEXT_FIELD,100,100,100,50);
-	 * forms['myForm'].controller.show();
-	 *
-	 * @param name the name of the new style
-	 *
-	 * @param content the css content of the new style
-	 *
-	 * @return a JSStyle object
-	 */
-	@JSFunction
-	@Deprecated
-	public JSStyle newStyle(String name, String content)
-	{
-
-		Style style = application.getFlattenedSolution().createStyle(name, null);
-		if (style == null)
-		{
-			return null;
-		}
-
-		JSStyle jsStyle = new JSStyle(application, style, true);
-		jsStyle.setText(content);
-		return jsStyle;
+		return fs.getSolutionCopy().createNewForm(new ScriptNameValidator(fs), null, name, dataSource, show_in_menu, size);
 	}
 
 	/**
@@ -764,33 +699,6 @@ public class JSSolutionModel implements ISolutionModel, IMobileSolutionModel
 		if (mediaItem != null)
 		{
 			fs.deletePersistCopy(mediaItem, false);
-			return true;
-		}
-		return false;
-	}
-
-	/**
-	 * Removes the specified style.
-	 *
-	 * @sample
-	 * var s = solutionModel.newStyle("smStyle1",'form { background-color: yellow; }');
-	 * var status = solutionModel.removeStyle("smStyle1");
-	 * if (status == false) application.output("Could not remove style.");
-	 * else application.output("Style removed.");
-	 *
-	 * @param name the name of the style to be removed
-	 *
-	 * @return true if the removal was successful, false otherwise
-	 */
-	@JSFunction
-	@Deprecated
-	public boolean removeStyle(String name)
-	{
-		FlattenedSolution fs = application.getFlattenedSolution();
-		Style style = fs.getStyle(name);
-		if (style != null)
-		{
-			fs.removeStyle(name);
 			return true;
 		}
 		return false;
@@ -2226,10 +2134,6 @@ public class JSSolutionModel implements ISolutionModel, IMobileSolutionModel
 			if (persist instanceof ScriptMethod)
 			{
 				return new JSMethod((ScriptMethod)persist, application, false);
-			}
-			if (persist instanceof Style)
-			{
-				return new JSStyle(application, (Style)persist, false);
 			}
 			if (persist instanceof Part)
 			{

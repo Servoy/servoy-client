@@ -18,13 +18,11 @@ package com.servoy.j2db;
 
 import java.awt.print.PrinterJob;
 import java.util.List;
-import java.util.Map;
 
 import org.mozilla.javascript.Scriptable;
 
 import com.servoy.j2db.dataprocessing.JSDataSet;
 import com.servoy.j2db.scripting.ElementScope;
-import com.servoy.j2db.ui.IDataRenderer;
 import com.servoy.j2db.util.IFocusCycleRoot;
 
 public interface IFormUIInternal<T> extends IBasicFormUI, IFocusCycleRoot<T>
@@ -33,7 +31,7 @@ public interface IFormUIInternal<T> extends IBasicFormUI, IFocusCycleRoot<T>
 
 	public ControllerUndoManager getUndoManager();
 
-	public ElementScope makeElementsScriptObject(Scriptable fs, Map<String, Object[]> hmChildrenJavaMembers, IDataRenderer[] dataRenderers, IView view);
+	public ElementScope makeElementsScriptObject(Scriptable fs);
 
 	public void destroy();
 

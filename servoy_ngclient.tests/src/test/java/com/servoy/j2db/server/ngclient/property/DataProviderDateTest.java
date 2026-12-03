@@ -54,7 +54,6 @@ import org.sablo.specification.property.BrowserConverterContext;
 import org.sablo.websocket.utils.JSONUtils.IJSONStringWithClientSideType;
 
 import com.servoy.j2db.FlattenedSolution;
-import com.servoy.j2db.IDataRendererFactory;
 import com.servoy.j2db.IEventsManager;
 import com.servoy.j2db.IMenuManager;
 import com.servoy.j2db.IModeManager;
@@ -96,7 +95,6 @@ import com.servoy.j2db.server.ngclient.utils.NGUtils;
 import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IApplicationServerAccess;
 import com.servoy.j2db.server.shared.IUserManager;
-import com.servoy.j2db.ui.ItemFactory;
 import com.servoy.j2db.util.Pair;
 import com.servoy.j2db.util.RendererParentWrapper;
 
@@ -1498,30 +1496,6 @@ public class DataProviderDateTest
 		{
 
 			return false;
-		}
-
-		/*
-		 * (non-Javadoc)
-		 *
-		 * @see com.servoy.j2db.IApplication#getItemFactory()
-		 */
-		@Override
-		public ItemFactory getItemFactory()
-		{
-
-			return null;
-		}
-
-		/*
-		 * (non-Javadoc)
-		 *
-		 * @see com.servoy.j2db.IApplication#getDataRenderFactory()
-		 */
-		@Override
-		public IDataRendererFactory getDataRenderFactory()
-		{
-
-			return null;
 		}
 
 		/*

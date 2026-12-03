@@ -47,7 +47,7 @@ import com.servoy.j2db.plugins.IClientPluginAccess;
 import com.servoy.j2db.scripting.IExecutingEnviroment;
 import com.servoy.j2db.server.headlessclient.DummyMainContainer;
 import com.servoy.j2db.server.headlessclient.HeadlessClient;
-import com.servoy.j2db.server.headlessclient.WebFormManager;
+import com.servoy.j2db.server.headlessclient.HeadlessFormManager;
 import com.servoy.j2db.server.shared.IDebugHeadlessClient;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.ILogLevel;
@@ -64,10 +64,10 @@ import jakarta.servlet.http.HttpServletRequest;
 public class DebugHeadlessClient extends HeadlessClient implements IDebugHeadlessClient
 {
 
-	public static class DebugWebFormManager extends WebFormManager implements DebugUtils.DebugUpdateFormSupport
+	public static class DebugHeadlessFormManager extends HeadlessFormManager implements DebugUtils.DebugUpdateFormSupport
 	{
 
-		public DebugWebFormManager(IApplication app, IMainContainer mainp)
+		public DebugHeadlessFormManager(IApplication app, IMainContainer mainp)
 		{
 			super(app, mainp);
 		}
@@ -163,7 +163,7 @@ public class DebugHeadlessClient extends HeadlessClient implements IDebugHeadles
 	@Override
 	protected IFormManagerInternal createFormManager()
 	{
-		DebugWebFormManager fm = new DebugWebFormManager(this, new DummyMainContainer(this));
+		DebugHeadlessFormManager fm = new DebugHeadlessFormManager(this, new DummyMainContainer(this));
 		return fm;
 	}
 
@@ -236,7 +236,7 @@ public class DebugHeadlessClient extends HeadlessClient implements IDebugHeadles
 			controller.getFormScope().reload();
 		}
 
-		if (scopesAndFormsToReload[1].size() > 0) ((WebFormManager)getFormManager()).reload((scopesAndFormsToReload[1]).toArray(new FormController[0]));
+		if (scopesAndFormsToReload[1].size() > 0) ((HeadlessFormManager)getFormManager()).reload((scopesAndFormsToReload[1]).toArray(new FormController[0]));
 	}
 
 	public void refreshForI18NChange(boolean recreateForms)

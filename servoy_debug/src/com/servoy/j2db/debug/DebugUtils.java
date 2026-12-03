@@ -59,7 +59,6 @@ import com.servoy.j2db.persistence.ScriptCalculation;
 import com.servoy.j2db.persistence.ScriptMethod;
 import com.servoy.j2db.persistence.ScriptVariable;
 import com.servoy.j2db.persistence.Solution;
-import com.servoy.j2db.persistence.Style;
 import com.servoy.j2db.persistence.Tab;
 import com.servoy.j2db.persistence.TableNode;
 import com.servoy.j2db.persistence.ValueList;
@@ -634,20 +633,6 @@ public class DebugUtils
 							return CONTINUE_TRAVERSAL;
 						}
 					});
-				}
-			}
-			else if (persist instanceof Style)
-			{
-				ComponentFactory.flushStyle(null, ((Style)persist));
-				List<IFormController> cachedFormControllers = clientState.getFormManager().getCachedFormControllers();
-
-				String styleName = ((Style)persist).getName();
-				for (IFormController formController : cachedFormControllers)
-				{
-					if (styleName.equals(formController.getForm().getStyleName()))
-					{
-						formsToReload.add(formController);
-					}
 				}
 			}
 		}
