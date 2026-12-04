@@ -18,6 +18,12 @@
 package com.servoy.j2db.server.ngclient.property.types;
 
 import java.sql.Types;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -896,6 +902,11 @@ public class DataproviderTypeSabloValue implements IDataLinkedPropertyValue, IFi
 	 * {@link Calendar} fields in the given time zone and not as a millisecond difference: on a DST switch day that day
 	 * is 23 or 25 hours long, so adding a wall-clock delta computed on 1970-01-01 (which has no switch) would shift the
 	 * result by one hour.
+	 * <p>
+	 * In the repeated hour of a fall-back night the merged wall-clock time is ambiguous. When it is in the same hour of
+	 * the same day as the received value, the offset of the received value is used; otherwise the offset of the old
+	 * value is kept, so editing a stored value in that hour does not silently move it by one hour. A wall-clock time
+	 * that does not exist (spring-forward gap) is moved forward, as before.
 	 *
 	 * @param oldValue the current value (its non-formatted parts are preserved); must not be null
 	 * @param newValue the value received from the browser (only its formatted parts are used); must not be null
@@ -914,14 +925,23 @@ public class DataproviderTypeSabloValue implements IDataLinkedPropertyValue, IFi
 		{
 			merged.set(calendarField, from.get(calendarField));
 		}
-		return merged.getTime();
+
+		ZoneId zoneId = zone.toZoneId();
+		LocalDateTime wallClock = LocalDateTime.ofInstant(merged.getTime().toInstant(), zoneId);
+		Instant reference = wallClock.truncatedTo(ChronoUnit.HOURS)
+			.equals(LocalDateTime.ofInstant(newValue.toInstant(), zoneId).truncatedTo(ChronoUnit.HOURS)) ? newValue.toInstant()
+				: oldValue.toInstant();
+		ZoneOffset preferredOffset = zoneId.getRules().getOffset(reference);
+		return Date.from(ZonedDateTime.ofLocal(wallClock, zoneId, preferredOffset).toInstant());
 	}
 
 	/**
 	 * Maps a SimpleDateFormat pattern to the set of {@link Calendar} fields it displays/edits. Only the parts that the
 	 * format actually contains are merged from the newly received value into the old value (keeping the rest of the old
 	 * value), so that for example a time-only (HH:mm) format keeps the original date and a date-only format keeps the
-	 * original time. Literal text inside quotes is ignored.
+	 * original time. Literal text inside quotes is ignored. When the format contains a day in month or day in year, the
+	 * week and day-of-week letters only display what that day already determines, so they are not merged: setting them
+	 * after the day would make {@link Calendar} resolve the date from the week fields and discard the typed day.
 	 */
 	private static Set<Integer> getCalendarFieldsForFormat(String format)
 	{
@@ -997,6 +1017,13 @@ public class DataproviderTypeSabloValue implements IDataLinkedPropertyValue, IFi
 				default :
 					// literals and timezone/offset letters (z, Z, X) carry no calendar field to merge
 			}
+		}
+		if (fields.contains(Integer.valueOf(Calendar.DAY_OF_MONTH)) || fields.contains(Integer.valueOf(Calendar.DAY_OF_YEAR)))
+		{
+			fields.remove(Integer.valueOf(Calendar.DAY_OF_WEEK));
+			fields.remove(Integer.valueOf(Calendar.DAY_OF_WEEK_IN_MONTH));
+			fields.remove(Integer.valueOf(Calendar.WEEK_OF_MONTH));
+			fields.remove(Integer.valueOf(Calendar.WEEK_OF_YEAR));
 		}
 		return fields;
 	}
