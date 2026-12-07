@@ -124,6 +124,24 @@ public interface IServerInternal
 		return getTableNames(hideTempTables);
 	}
 
+	/**
+	 * Same as {@link #getTableNames(boolean)} but with explicit control over partitions.
+	 * <p>
+	 * {@link #getTableNames(boolean)} and {@link #getTableAndViewNames(boolean)} always include the partitions of a (PostgreSQL) partitioned table
+	 * (partitions are normal tables that can be used by name); this method can leave them out.
+	 * Implementations that have no partitions (like in-memory servers) return the same list either way, only real PostgreSQL database servers are
+	 * currently aware of which tables are partitions.
+	 *
+	 * @param hideTempTables if true, temporary tables are not returned.
+	 * @param includePartitions if true, the partitions of partitioned tables are returned as well; if false, only the tables that are not
+	 *            a partition are returned.
+	 * @return the sorted table names; views are not included.
+	 */
+	default List<String> getTableNames(boolean hideTempTables, boolean skipSysTables, boolean includePartitions) throws RepositoryException
+	{
+		return getTableNames(hideTempTables);
+	}
+
 	List<String> getTableAndViewNames(boolean hideTemporary) throws RepositoryException;
 
 	ITable getTable(String tableName) throws RepositoryException;
@@ -188,6 +206,31 @@ public interface IServerInternal
 	boolean isTableMarkedAsHiddenInDeveloper(String tableName);
 
 	/**
+	 * Tells if a table is a partition of a (PostgreSQL) partitioned table.
+	 * If the table's structure has not yet been read from DB this will not need to load it.
+	 *
+	 * @param tableName the name of the table
+	 * @return true if the table is a partition.
+	 */
+	default boolean isTableMarkedAsPartition(String tableName)
+	{
+		return false;
+	}
+
+	/**
+	 * Returns the table object without initializing it (so without reading its columns from the database), when the implementation can do that.
+	 * The default implementation delegates to {@link #getTable(String)} (which initializes the table); implementations that can avoid
+	 * initializing the columns (like the Server implementation) override this.
+	 *
+	 * @param tableName the name of the table
+	 * @return the (possibly not yet initialized) table, or null if there is no such table.
+	 */
+	default ITable getTableUninitialized(String tableName) throws RepositoryException
+	{
+		return getTable(tableName);
+	}
+
+	/**
 	 * Tells if a table is marked as 'metadata' in developer.
 	 * If the table's structure has not yet been read from DB this will not need to load it.
 	 *
@@ -206,6 +249,28 @@ public interface IServerInternal
 	boolean isTableInvalidInDeveloperBecauseNoPk(String tableName);
 
 	List<String> getTableAndViewNames(boolean hideTempTables, boolean hideHiddenInDeveloper) throws RepositoryException;
+
+	/**
+	 * Same as {@link #getTableAndViewNames(boolean, boolean)} but with explicit control over the partitions of (PostgreSQL) partitioned tables.
+	 * <p>
+	 * {@link #getTableAndViewNames(boolean)} and {@link #getTableAndViewNames(boolean, boolean)} always include the partitions (partitions are
+	 * normal tables that can be used by name); this method can leave them out. Views are always part of the result.
+	 * The default implementation ignores includePartitions: implementations that have no partitions (like in-memory servers) return the
+	 * same list either way, servers that can have partitions override this.
+	 *
+	 * @param hideTempTables if true, temporary tables and views are not returned.
+	 * @param hideHiddenInDeveloper if true, tables and views that are hidden in developer are not returned. This is independent of
+	 *            includePartitions: a partition that is shown in developer is still left out when includePartitions is false, and a hidden
+	 *            partition is left out when hideHiddenInDeveloper is true, even if includePartitions is true.
+	 * @param includePartitions if true, the partitions of partitioned tables are returned as well; if false, only the tables and views that are
+	 *            not a partition are returned (partitioned parent tables, plain tables and legacy inheritance children are kept).
+	 * @return the sorted table and view names.
+	 */
+	default List<String> getTableAndViewNames(boolean hideTempTables, boolean hideHiddenInDeveloper, boolean includePartitions)
+		throws RepositoryException
+	{
+		return getTableAndViewNames(hideTempTables, hideHiddenInDeveloper);
+	}
 
 	Table getLogTable() throws RepositoryException;
 

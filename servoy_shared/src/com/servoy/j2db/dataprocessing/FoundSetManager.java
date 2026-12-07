@@ -2348,7 +2348,8 @@ public class FoundSetManager implements IFoundSetManagerInternal
 			IServer server = application.getSolution().getServer(serverName);
 			if (server != null)
 			{
-				List<String> list = server.getTableNames(false);
+				// partitions are not listed in scripting, they stay reachable by name and through getPartitionNames
+				List<String> list = server.getTableNamesWithoutPartitions(false);
 				return list.toArray(new String[list.size()]);
 			}
 		}
@@ -2357,6 +2358,43 @@ public class FoundSetManager implements IFoundSetManagerInternal
 			Debug.error(e);
 		}
 		return null;
+	}
+
+	public boolean isPartitionedTable(String serverName, String tableName)
+	{
+		if (serverName == null || tableName == null || tableName.isEmpty()) return false;
+		try
+		{
+			IServer server = application.getSolution().getServer(serverName);
+			if (server != null)
+			{
+				return server.isTablePartitioned(tableName);
+			}
+		}
+		catch (Exception e)
+		{
+			Debug.error(e);
+		}
+		return false;
+	}
+
+	public String[] getPartitionNames(String serverName, String tableName)
+	{
+		if (serverName == null || tableName == null || tableName.isEmpty()) return new String[0];
+		try
+		{
+			IServer server = application.getSolution().getServer(serverName);
+			if (server != null)
+			{
+				List<String> list = server.getPartitionNames(tableName);
+				return list.toArray(new String[list.size()]);
+			}
+		}
+		catch (Exception e)
+		{
+			Debug.error(e);
+		}
+		return new String[0];
 	}
 
 	public String[] getViewNames(String serverName)

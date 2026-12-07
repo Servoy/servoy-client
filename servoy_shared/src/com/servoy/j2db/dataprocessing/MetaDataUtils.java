@@ -66,6 +66,8 @@ public class MetaDataUtils
 
 	public static boolean canBeMarkedAsMetaData(ITable table)
 	{
+		if (table.isPartition()) return false; // metadata can currently be set only on the root parent partitioned table, not on its partitions (those don't have their own dbi files, nor is it useful)
+
 		for (IColumn column : table.getRowIdentColumns())
 		{
 			if (column.getColumnInfo() == null || !column.getColumnInfo().hasFlag(IBaseColumn.UUID_COLUMN))

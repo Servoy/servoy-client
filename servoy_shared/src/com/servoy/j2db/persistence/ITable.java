@@ -96,6 +96,32 @@ public interface ITable
 	public boolean isMarkedAsHiddenInDeveloper();
 
 	/**
+	 * Only set for PostgreSQL: true when this table is a partitioned (parent) table, it has partitions.
+	 * A partitioned table can itself be a partition of another partitioned table (multi-level partitioning).
+	 */
+	public default boolean isPartitioned()
+	{
+		return false;
+	}
+
+	/**
+	 * Only set for PostgreSQL: true when this table is a partition of some partitioned table.
+	 * Legacy inheritance children are not partitions.
+	 */
+	public default boolean isPartition()
+	{
+		return false;
+	}
+
+	/**
+	 * @return the name of the direct parent (partitioned) table when {@link #isPartition()}, otherwise null.
+	 */
+	public default String getPartitionParentName()
+	{
+		return null;
+	}
+
+	/**
 	 * @return
 	 */
 	public boolean isMarkedAsMetaData();

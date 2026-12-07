@@ -21,6 +21,8 @@ Automatic-Module-Name: servoy_ngclient.tests
 Import-Package: com.servoy.j2db.util,
  jakarta.servlet.descriptor,
  org.apache.commons.io;version="2.8.0",
+ org.mockito,
+ org.mockito.stubbing,
  org.junit.jupiter.api;version="[6.0.0,7.0.0)",
  org.junit.jupiter.api.function;version="[6.0.0,7.0.0)",
  org.junit.jupiter.params;version="[6.0.0,7.0.0)",

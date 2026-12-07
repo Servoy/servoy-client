@@ -3116,7 +3116,8 @@ public class JSDatabaseManager implements IJSDatabaseManager
 				IServer server = application.getSolution().getServer(mainTable.getServerName());
 				if (server != null)
 				{
-					for (String tableName : server.getTableNames(false))
+					// skip the partitions (before getTable, that would initialize their columns): updating the partitioned parent already reaches the partition rows
+					for (String tableName : server.getTableNamesWithoutPartitions(false))
 					{
 						Table table = (Table)server.getTable(tableName);
 						if (table.getRowIdentColumnsCount() > 1) continue;//not supported
@@ -3916,6 +3917,9 @@ public class JSDatabaseManager implements IJSDatabaseManager
 
 	/**
 	 * Returns an array of all table names for a specified server.
+	 * On PostgreSQL the partitions of a partitioned table are not returned, only the partitioned (parent) table itself.
+	 * Use getPartitionNames to get the partitions of a partitioned table. Partitions can still be used by name,
+	 * for example with databaseManager.getTable or as datasources.db.server.partition.
 	 *
 	 * @sample
 	 * //return all the table names as array
@@ -3930,6 +3934,46 @@ public class JSDatabaseManager implements IJSDatabaseManager
 	{
 		application.checkAuthorized();
 		return ((FoundSetManager)application.getFoundSetManager()).getTableNames(serverName);
+	}
+
+	/**
+	 * Returns true if the table is a partitioned table (a table that has partitions). Only supported for PostgreSQL, other databases return false.
+	 * The partitions of such a table are not returned by getTableNames, use getPartitionNames to get them.
+	 *
+	 * NOTE: this is only supported for PostgreSQL servers currently; other databases return false.
+	 *
+	 * @sample
+	 * var isPartitioned = databaseManager.isPartitionedTable('example_data', 'orders');
+	 *
+	 * @param serverName The server name of the table.
+	 * @param tableName The name of the table.
+	 *
+	 * @return true if the table is partitioned.
+	 */
+	public boolean js_isPartitionedTable(String serverName, String tableName) throws ServoyException
+	{
+		application.checkAuthorized();
+		return ((FoundSetManager)application.getFoundSetManager()).isPartitionedTable(serverName, tableName);
+	}
+
+	/**
+	 * Returns an array with the names of the direct partitions of a partitioned table, sorted by name. The array is empty if the table is not partitioned.
+	 * Only supported for PostgreSQL. When partitions are partitioned themselves (multi-level partitioning), call this function again for such a partition to get its partitions.
+	 *
+	 * NOTE: this is only supported for PostgreSQL servers currently.
+	 *
+	 * @sample
+	 * var partitions = databaseManager.getPartitionNames('example_data', 'orders');
+	 *
+	 * @param serverName The server name of the table.
+	 * @param tableName The name of the partitioned table.
+	 *
+	 * @return An Array with the names of the partitions of that table.
+	 */
+	public String[] js_getPartitionNames(String serverName, String tableName) throws ServoyException
+	{
+		application.checkAuthorized();
+		return ((FoundSetManager)application.getFoundSetManager()).getPartitionNames(serverName, tableName);
 	}
 
 	/**

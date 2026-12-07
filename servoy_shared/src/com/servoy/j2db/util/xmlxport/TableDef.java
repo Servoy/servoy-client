@@ -19,6 +19,7 @@ package com.servoy.j2db.util.xmlxport;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.List;
 
 import com.servoy.j2db.persistence.ITable;
 
@@ -29,12 +30,17 @@ public class TableDef implements Serializable, DBIDefinition
 	public static final String PROP_COLUMNS = "columns"; //$NON-NLS-1$
 	public static final String HIDDEN_IN_DEVELOPER = "hiddenInDeveloper"; //$NON-NLS-1$
 	public static final String IS_META_DATA = "isMetaData"; //$NON-NLS-1$
+	public static final String VISIBLE_PARTITIONS = "visiblePartitions"; //$NON-NLS-1$
 
 	public String name = null;
 	public String createScript = null;
 	public String primaryKey = null;
 	public boolean hiddenInDeveloper = false;
 	public Boolean isMetaData = Boolean.FALSE;
+	/**
+	 * Only for a PostgreSQL partitioned table: the names of the partitions that are shown in developer (all other partitions are hidden).
+	 */
+	public List<String> visiblePartitions = new ArrayList<String>();
 	public ArrayList<ColumnInfoDef> columnInfoDefSet = new ArrayList<ColumnInfoDef>(); // this should be a list, otherwise column creation order is broken
 	public int tableType = ITable.TABLE;
 

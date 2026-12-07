@@ -241,6 +241,8 @@ public class JSServer
 
 	/**
 	 * Returns an array with the names of all tables in this server.
+	 * On PostgreSQL the partitions of a partitioned table are not returned, use getPartitionNames to get them.
+	 * Partitions can still be used by name.
 	 *
 	 * @sample
 	 * var server = plugins.maintenance.getServer("example_data");
@@ -260,7 +262,8 @@ public class JSServer
 	{
 		try
 		{
-			List<String> tableNames = ((IServerInternal)server).getTableNames(false);
+			// partitions are not listed, use getPartitionNames to get them
+			List<String> tableNames = server.getTableNamesWithoutPartitions(false);
 			String[] arr = new String[tableNames.size()];
 			tableNames.toArray(arr);
 			return arr;
@@ -268,6 +271,62 @@ public class JSServer
 		catch (Exception e)
 		{
 			Debug.error("Exception while retrieving table names from server '" + serverName + "'.", e); //$NON-NLS-1$ //$NON-NLS-2$
+			return new String[] { };
+		}
+	}
+
+	/**
+	 * Returns true if the table is a partitioned table (a table that has partitions). Only supported for PostgreSQL, other databases return false.
+	 *
+	 * @sample
+	 * var server = plugins.maintenance.getServer("example_data");
+	 * if (server) {
+	 * 	var partitioned = server.isPartitionedTable("orders");
+	 * }
+	 *
+	 * @param tableName The name of the table.
+	 *
+	 * @return true if the table is partitioned.
+	 */
+	public boolean js_isPartitionedTable(String tableName)
+	{
+		if (tableName == null || tableName.isEmpty()) return false;
+		try
+		{
+			return server.isTablePartitioned(tableName);
+		}
+		catch (Exception e)
+		{
+			Debug.error("Exception while checking if table '" + tableName + "' is partitioned in server '" + serverName + "'.", e); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+			return false;
+		}
+	}
+
+	/**
+	 * Returns an array with the names of the direct partitions of a partitioned table, sorted by name.
+	 * The array is empty if the table is not partitioned. Only supported for PostgreSQL.
+	 *
+	 * @sample
+	 * var server = plugins.maintenance.getServer("example_data");
+	 * if (server) {
+	 * 	var partitions = server.getPartitionNames("orders");
+	 * }
+	 *
+	 * @param tableName The name of the partitioned table.
+	 *
+	 * @return Array of String partition names.
+	 */
+	public String[] js_getPartitionNames(String tableName)
+	{
+		if (tableName == null || tableName.isEmpty()) return new String[] { };
+		try
+		{
+			List<String> partitionNames = server.getPartitionNames(tableName);
+			return partitionNames.toArray(new String[partitionNames.size()]);
+		}
+		catch (Exception e)
+		{
+			Debug.error("Exception while retrieving partition names of table '" + tableName + "' from server '" + serverName + "'.", e); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 			return new String[] { };
 		}
 	}

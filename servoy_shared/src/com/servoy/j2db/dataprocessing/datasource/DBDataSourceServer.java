@@ -139,6 +139,8 @@ public class DBDataSourceServer extends DefaultJavaScope implements LazyInitScop
 
 	/**
 	 * Returns an array with the names of all tables of this server.
+	 * On PostgreSQL the partitions of a partitioned table are not returned, use getPartitionNames to get them.
+	 * Partitions can still be used by name, for example as datasources.db.server.partition (with code completion if they are not marked as hidden in developer).
 	 *
 	 * @sample
 	 * datasources.db.example_data.getTableNames()
@@ -150,14 +152,76 @@ public class DBDataSourceServer extends DefaultJavaScope implements LazyInitScop
 	{
 		try
 		{
-			IServerInternal server = (IServerInternal)application.getRepository().getServer(serverName);
+			IServer server = application.getRepository().getServer(serverName);
 			if (server != null)
 			{
-				List<String> tableNames = server.getTableNames(false);
+				// partitions are not listed, use getPartitionNames to get them (they stay available as datasources.db.<server>.<partition>)
+				List<String> tableNames = server.getTableNamesWithoutPartitions(false);
 				return tableNames != null ? tableNames.toArray(new String[tableNames.size()]) : new String[] { };
 			}
 		}
-		catch (RepositoryException e)
+		catch (RepositoryException | RemoteException e)
+		{
+			Debug.error(e);
+		}
+		return new String[] { };
+	}
+
+	/**
+	 * Returns true if the table is a partitioned table (a table that has partitions).
+	 *
+	 * NOTE: this is only supported for PostgreSQL servers currently; other databases return false.
+	 *
+	 * @sample
+	 * datasources.db.example_data.isPartitionedTable('orders')
+	 *
+	 * @param tableName The name of the table.
+	 *
+	 * @return boolean true if the table is partitioned
+	 */
+	@JSFunction
+	public boolean isPartitionedTable(String tableName)
+	{
+		if (tableName == null || tableName.isEmpty()) return false;
+		try
+		{
+			IServer server = application.getRepository().getServer(serverName);
+			if (server != null) return server.isTablePartitioned(tableName);
+		}
+		catch (RepositoryException | RemoteException e)
+		{
+			Debug.error(e);
+		}
+		return false;
+	}
+
+	/**
+	 * Returns an array with the names of the direct partitions of a partitioned table, sorted by name.
+	 * The array is empty if the table is not partitioned.
+	 *
+	 * NOTE: this is only supported for PostgreSQL servers currently.
+	 *
+	 * @sample
+	 * datasources.db.example_data.getPartitionNames('orders')
+	 *
+	 * @param tableName The name of the partitioned table.
+	 *
+	 * @return String[] partition names
+	 */
+	@JSFunction
+	public String[] getPartitionNames(String tableName)
+	{
+		if (tableName == null || tableName.isEmpty()) return new String[] { };
+		try
+		{
+			IServer server = application.getRepository().getServer(serverName);
+			if (server != null)
+			{
+				List<String> partitionNames = server.getPartitionNames(tableName);
+				return partitionNames.toArray(new String[partitionNames.size()]);
+			}
+		}
+		catch (RepositoryException | RemoteException e)
 		{
 			Debug.error(e);
 		}

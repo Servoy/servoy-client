@@ -20,6 +20,7 @@ package com.servoy.j2db.persistence;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -43,7 +44,43 @@ public interface IServer extends Remote
 
 	public List<String> getTableAndViewNames(boolean hideTemporary) throws RepositoryException, RemoteException;
 
+	/**
+	 * Get tables (including partition tables) with or without temporary tables.
+	 */
 	public List<String> getTableNames(boolean hideTempTables) throws RepositoryException, RemoteException;
+
+	/**
+	 * Get tables (excluding partition tables in case of PostgreSQL) with or without temporary tables.
+	 */
+	default public List<String> getTableNamesWithoutPartitions(boolean hideTempTables) throws RepositoryException, RemoteException
+	{
+		return getTableNames(hideTempTables);
+	}
+
+	/**
+	 * Only for PostgreSQL: tells if the table is a partitioned (parent) table.
+	 */
+	public default boolean isTablePartitioned(String tableName) throws RepositoryException, RemoteException
+	{
+		return false;
+	}
+
+	/**
+	 * Only for PostgreSQL: the names of the direct partitions of a partitioned table, sorted. Empty when the table is not partitioned.
+	 * With multi-level partitioning the caller has to recurse.
+	 */
+	public default List<String> getPartitionNames(String tableName) throws RepositoryException, RemoteException
+	{
+		return Collections.emptyList();
+	}
+
+	/**
+	 * Only for PostgreSQL: the name of the direct parent table when the table is a partition, otherwise null.
+	 */
+	public default String getPartitionParentName(String tableName) throws RepositoryException, RemoteException
+	{
+		return null;
+	}
 
 	public List<ColumnName> getTenantColumns() throws RepositoryException, RemoteException;
 

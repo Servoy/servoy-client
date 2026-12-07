@@ -129,6 +129,15 @@ public class DatabaseUtils
 		tableInfo.tableType = dbiContents.getInt(TableDef.PROP_TABLE_TYPE);
 		tableInfo.hiddenInDeveloper = dbiContents.has(TableDef.HIDDEN_IN_DEVELOPER) ? dbiContents.getBoolean(TableDef.HIDDEN_IN_DEVELOPER) : false;
 		tableInfo.isMetaData = dbiContents.has(TableDef.IS_META_DATA) ? dbiContents.getBoolean(TableDef.IS_META_DATA) : false;
+		JSONArray visiblePartitions = dbiContents.optJSONArray(TableDef.VISIBLE_PARTITIONS);
+		if (visiblePartitions != null)
+		{
+			for (int i = 0; i < visiblePartitions.length(); i++)
+			{
+				String partition = visiblePartitions.optString(i, null);
+				if (partition != null) tableInfo.visiblePartitions.add(partition);
+			}
+		}
 
 		if (dbiContents.has(TableDef.PROP_COLUMNS))
 		{

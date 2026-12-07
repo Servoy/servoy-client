@@ -154,6 +154,30 @@ public class ServerProxy implements IServer, Serializable
 	}
 
 	@Override
+	public List<String> getTableNamesWithoutPartitions(boolean hideTempTables) throws RepositoryException, RemoteException
+	{
+		return server.getTableNamesWithoutPartitions(hideTempTables);
+	}
+
+	@Override
+	public boolean isTablePartitioned(String tableName) throws RepositoryException, RemoteException
+	{
+		return server.isTablePartitioned(tableName);
+	}
+
+	@Override
+	public List<String> getPartitionNames(String tableName) throws RepositoryException, RemoteException
+	{
+		return server.getPartitionNames(tableName);
+	}
+
+	@Override
+	public String getPartitionParentName(String tableName) throws RepositoryException, RemoteException
+	{
+		return server.getPartitionParentName(tableName);
+	}
+
+	@Override
 	public List<ColumnName> getTenantColumns() throws RepositoryException, RemoteException
 	{
 		return server.getTenantColumns();

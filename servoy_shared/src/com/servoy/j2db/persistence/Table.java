@@ -53,6 +53,10 @@ public class Table extends AbstractTable implements ITable, Serializable, ISuppo
 	private volatile boolean hiddenInDeveloper = false;
 	private volatile boolean invalidBecauseNoPk = false;
 
+	// PostgreSQL partitioning info, set by the server when tables are loaded
+	private volatile boolean partitioned = false;
+	private volatile String partitionParentName = null;
+
 	/**
 	 * Flag to mark this table as meta data, meta data will be included in export files
 	 */
@@ -196,6 +200,42 @@ public class Table extends AbstractTable implements ITable, Serializable, ISuppo
 	public void setMarkedAsHiddenInDeveloperInternal(boolean hidden)
 	{
 		hiddenInDeveloper = hidden;
+	}
+
+	@Override
+	public boolean isPartitioned()
+	{
+		return partitioned;
+	}
+
+	@Override
+	public boolean isPartition()
+	{
+		return partitionParentName != null;
+	}
+
+	@Override
+	public String getPartitionParentName()
+	{
+		return partitionParentName;
+	}
+
+	/**
+	 * This should not be called directly, it is managed by the server object when it loads the tables.
+	 */
+	public void setPartitionedInternal(boolean partitioned)
+	{
+		this.partitioned = partitioned;
+	}
+
+	/**
+	 * This should not be called directly, it is managed by the server object when it loads the tables.
+	 *
+	 * @param partitionParentName the name of the direct parent (partitioned) table, null when this table is not a partition.
+	 */
+	public void setPartitionParentNameInternal(String partitionParentName)
+	{
+		this.partitionParentName = partitionParentName;
 	}
 
 	public boolean isTableInvalidInDeveloperBecauseNoPk()
