@@ -236,16 +236,9 @@ public class DataAdapterList implements IModificationListener, ITagResolver
 											for (IDataProvider dp : dps)
 											{
 												if (dp instanceof LiteralDataprovider) continue;
-												String dataProviderID;
-												if (ScopesUtils.isVariableScope(dp.getDataProviderID()))
-												{
-													dataProviderID = dp.getDataProviderID();
-												}
-												else
-												{
-													dataProviderID = prefix.toString() + dp.getDataProviderID();
-												}
-												dataProviderIDs.add(dataProviderID);
+												// global/scope variable changes must not re-run the lookup (SVY-21905), only record column changes do
+												if (ScopesUtils.isVariableScope(dp.getDataProviderID())) continue;
+												dataProviderIDs.add(prefix.toString() + dp.getDataProviderID());
 											}
 
 											la = new RelookupAdapter(this, c.getDataProviderID(), lookup, dataProviderIDs);
