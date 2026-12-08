@@ -2437,21 +2437,41 @@ public final class Utils
 	public static double DEFAULT_EQUALS_PRECISION = 1e-7d;
 
 	//null,null == true
+	/**
+	 * Compares two objects for equality (null,null == true).<br>
+	 * When one argument is a {@link UUID} and the other a 36-character {@link String}, the comparison always ignores case.
+	 * <code>ignoreCase</code> is <code>false</code> for this overload and only affects String/String comparison (and arrays/elements thereof).
+	 */
 	public final static boolean equalObjects(Object oldObj, Object obj)
 	{
 		return equalObjects(oldObj, obj, DEFAULT_EQUALS_PRECISION, false);
 	}
 
+	/**
+	 * Compares two objects for equality (null,null == true).<br>
+	 * When one argument is a {@link UUID} and the other a 36-character {@link String}, the comparison always ignores case,
+	 * regardless of <code>ignoreCase</code>. <code>ignoreCase</code> only affects String/String comparison (and arrays/elements thereof).
+	 */
 	public final static boolean equalObjects(Object oldObj, Object obj, boolean ignoreCase)
 	{
 		return equalObjects(oldObj, obj, DEFAULT_EQUALS_PRECISION, ignoreCase);
 	}
 
+	/**
+	 * Compares two objects for equality (null,null == true).<br>
+	 * When one argument is a {@link UUID} and the other a 36-character {@link String}, the comparison always ignores case.
+	 * <code>ignoreCase</code> is <code>false</code> for this overload and only affects String/String comparison (and arrays/elements thereof).
+	 */
 	public final static boolean equalObjects(Object oldObj, Object obj, double equalsPrecision)
 	{
 		return equalObjects(oldObj, obj, equalsPrecision, false);
 	}
 
+	/**
+	 * Compares two objects for equality (null,null == true).<br>
+	 * When one argument is a {@link UUID} and the other a 36-character {@link String}, the comparison always ignores case,
+	 * regardless of <code>ignoreCase</code>. <code>ignoreCase</code> only affects String/String comparison (and arrays/elements thereof).
+	 */
 	public final static boolean equalObjects(Object oldObj, Object obj, double equalsPrecision, boolean ignoreCase)
 	{
 		if (oldObj instanceof Wrapper) oldObj = ((Wrapper)oldObj).unwrap();
@@ -2481,8 +2501,8 @@ public final class Utils
 			}
 			if (obj.getClass() == String.class && ((String)obj).length() == 36)
 			{
-				// compare UUID and String
-				return oldObj.toString().equals(obj);
+				// compare UUID and String, always ignoring case (SVY-21892)
+				return oldObj.toString().equalsIgnoreCase((String)obj);
 			}
 			return oldObj.equals(obj);
 		}
@@ -2495,8 +2515,8 @@ public final class Utils
 			}
 			if (oldObj.getClass() == String.class && ((String)oldObj).length() == 36)
 			{
-				// compare UUID and String
-				return obj.toString().equals(oldObj);
+				// compare UUID and String, always ignoring case (SVY-21892)
+				return obj.toString().equalsIgnoreCase((String)oldObj);
 			}
 			return obj.equals(oldObj);
 		}
