@@ -628,27 +628,98 @@ public class UtilsTest
 	}
 
 	/**
-	 * Utils.equalObjects compares a UUID against a String with toString().equals(..), so the comparison is
-	 * case-sensitive. This is the mechanism behind SVY-10002 ("Relation with UUID relation item does not find records in
-	 * case of lowercase UUID's"): a uuid stored in a text column only matches when both sides use the same casing,
-	 * which is why a generated uuid must keep rendering uppercase.
+	 * Utils.equalObjects compares a UUID against a 36 character String case-insensitively (SVY-21892), independent of
+	 * the ignoreCase flag. Before that the comparison was case-sensitive (toString().equals(..)), which was the mechanism
+	 * behind SVY-10002 ("Relation with UUID relation item does not find records in case of lowercase UUID's"): a uuid
+	 * stored in a text column only matched when both sides used the same casing.
 	 */
 	@Test
-	public void testUUIDComparedWithAStringIsCaseSensitive()
+	public void testUUIDComparedWithAStringIgnoresCase()
 	{
 		UUID generated = UUID.randomUUID();
 		String asStored = generated.toString();
 
 		assertTrue(Utils.equalObjects(generated, asStored), "a uuid must match its own string form");
-		assertFalse(Utils.equalObjects(generated, asStored.toLowerCase()), "the string comparison is case-sensitive");
+		assertTrue(Utils.equalObjects(generated, asStored.toLowerCase()), "the uuid/string comparison ignores case");
 
 		// comparing against the byte form goes through UUID.equals instead, which ignores casing
 		assertTrue(Utils.equalObjects(generated, generated.toBytes()));
 		assertTrue(Utils.equalObjects(generated, new UUID(generated.toBytes())));
 
-		// the uuid branch of equalObjects returns before ignoreCase is consulted, so even ignoreCase=true does not
-		// make a uuid match a differently cased string; normalise the casing at the call site instead
-		assertFalse(Utils.equalObjects(generated, asStored.toLowerCase(), true), "ignoreCase does not apply to the uuid branch");
+		// the uuid branch of equalObjects returns before ignoreCase is consulted, and is always case-insensitive
+		assertTrue(Utils.equalObjects(generated, asStored.toLowerCase(), true), "ignoreCase=true must also match");
+	}
+
+	@Test
+	public void testUUIDAndStringMatchInBothOrdersAndAllOverloads()
+	{
+		UUID uuid = UUID.randomUUID();
+		String upper = uuid.toString().toUpperCase();
+		String lower = uuid.toString().toLowerCase();
+
+		for (String s : new String[] { upper, lower })
+		{
+			assertAll(s,
+				() -> assertTrue(Utils.equalObjects(uuid, s), "uuid,string"),
+				() -> assertTrue(Utils.equalObjects(s, uuid), "string,uuid"),
+				() -> assertTrue(Utils.equalObjects(uuid, s, false), "uuid,string,ignoreCase=false"),
+				() -> assertTrue(Utils.equalObjects(s, uuid, false), "string,uuid,ignoreCase=false"),
+				() -> assertTrue(Utils.equalObjects(uuid, s, true), "uuid,string,ignoreCase=true"),
+				() -> assertTrue(Utils.equalObjects(s, uuid, true), "string,uuid,ignoreCase=true"),
+				() -> assertTrue(Utils.equalObjects(uuid, s, 0.0, false), "uuid,string,double,ignoreCase=false"),
+				() -> assertTrue(Utils.equalObjects(s, uuid, 0.0, false), "string,uuid,double,ignoreCase=false"),
+				() -> assertTrue(Utils.equalObjects(uuid, s, 0.0, true), "uuid,string,double,ignoreCase=true"),
+				() -> assertTrue(Utils.equalObjects(s, uuid, 0.0, true), "string,uuid,double,ignoreCase=true"));
+		}
+	}
+
+	@Test
+	public void testUUIDAndStringOfADifferentUUIDDoNotMatch()
+	{
+		UUID uuid = UUID.randomUUID();
+		String other = UUID.randomUUID().toString();
+
+		for (String s : new String[] { other.toUpperCase(), other.toLowerCase() })
+		{
+			for (boolean ignoreCase : new boolean[] { false, true })
+			{
+				assertFalse(Utils.equalObjects(uuid, s, ignoreCase), "uuid,string ignoreCase=" + ignoreCase);
+				assertFalse(Utils.equalObjects(s, uuid, ignoreCase), "string,uuid ignoreCase=" + ignoreCase);
+			}
+			assertFalse(Utils.equalObjects(uuid, s));
+			assertFalse(Utils.equalObjects(s, uuid));
+		}
+	}
+
+	@Test
+	public void testUUIDAndNonUUIDStringsDoNotMatchAndDoNotThrow()
+	{
+		UUID uuid = UUID.randomUUID();
+		// 36 characters but not a uuid
+		String notAUuid = "zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz";
+		assertEquals(36, notAUuid.length());
+		// other lengths
+		String tooShort = uuid.toString().substring(1);
+		String tooLong = uuid.toString() + "0";
+
+		for (String s : new String[] { notAUuid, tooShort, tooLong, "" })
+		{
+			for (boolean ignoreCase : new boolean[] { false, true })
+			{
+				assertFalse(Utils.equalObjects(uuid, s, ignoreCase), "uuid vs '" + s + "' ignoreCase=" + ignoreCase);
+				assertFalse(Utils.equalObjects(s, uuid, ignoreCase), "'" + s + "' vs uuid ignoreCase=" + ignoreCase);
+			}
+		}
+	}
+
+	@Test
+	public void testStringStringComparisonStillHonoursIgnoreCase()
+	{
+		String lower = "f81d4fae-7dec-11d0-a765-00a0c91e6bf6";
+		String upper = lower.toUpperCase();
+
+		assertFalse(Utils.equalObjects(lower, upper, false));
+		assertTrue(Utils.equalObjects(lower, upper, true));
 	}
 
 	/**
