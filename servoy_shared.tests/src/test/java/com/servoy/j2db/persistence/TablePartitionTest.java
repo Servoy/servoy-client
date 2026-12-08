@@ -133,16 +133,29 @@ class TablePartitionTest
 		}
 
 		@Test
-		@DisplayName("IServer default getTableNames(hideTemp, skipSys, includePartitions) delegates to getTableNames(hideTemp), whatever the flags")
-		void serverGetTableNamesDefault() throws Exception
+		@DisplayName("IServer default getTableNamesWithoutPartitions(hideTemp) delegates to getTableNames(hideTemp)")
+		void serverGetTableNamesWithoutPartitionsDefault() throws Exception
 		{
 			IServer server = mock(IServer.class, CALLS_REAL_METHODS);
 			doReturn(java.util.Arrays.asList("orders", "plain")).when(server).getTableNames(false);
 			doReturn(java.util.Arrays.asList("temp_x", "orders", "plain")).when(server).getTableNames(true);
 
-			assertAll(() -> assertEquals(java.util.Arrays.asList("orders", "plain"), server.getTableNames(false)),
-				() -> assertEquals(java.util.Arrays.asList("orders", "plain"), ((IServerInternal)server).getTableNames(false, true, false)),
+			assertAll(() -> assertEquals(java.util.Arrays.asList("orders", "plain"), server.getTableNamesWithoutPartitions(false)),
 				() -> assertEquals(java.util.Arrays.asList("temp_x", "orders", "plain"), server.getTableNamesWithoutPartitions(true)));
+		}
+
+		@Test
+		@DisplayName("IServerInternal default getTableNames(hideTemp, skipSys, includePartitions) delegates to getTableNames(hideTemp), whatever the flags")
+		void serverInternalGetTableNamesDefault() throws Exception
+		{
+			// IServerInternal does not extend IServer, so this default has to be tested on its own interface
+			IServerInternal server = mock(IServerInternal.class, CALLS_REAL_METHODS);
+			doReturn(java.util.Arrays.asList("orders", "plain")).when(server).getTableNames(false);
+			doReturn(java.util.Arrays.asList("temp_x", "orders", "plain")).when(server).getTableNames(true);
+
+			assertAll(() -> assertEquals(java.util.Arrays.asList("orders", "plain"), server.getTableNames(false, true, false)),
+				() -> assertEquals(java.util.Arrays.asList("orders", "plain"), server.getTableNames(false, false, true)),
+				() -> assertEquals(java.util.Arrays.asList("temp_x", "orders", "plain"), server.getTableNames(true, true, true)));
 		}
 
 		@Test
@@ -181,23 +194,20 @@ class TablePartitionTest
 	class ServerProxyDelegation
 	{
 		@Test
-		@DisplayName("ServerProxy delegates getTableNames(hideTemp, skipSys, includePartitions) with all the flags to the wrapped server")
+		@DisplayName("ServerProxy delegates getTableNames and getTableNamesWithoutPartitions to the wrapped server")
 		void delegatesGetTableNames() throws Exception
 		{
 			IServer wrapped = mock(IServer.class);
 			when(wrapped.getTableNamesWithoutPartitions(true)).thenReturn(java.util.Arrays.asList("orders", "plain"));
 			when(wrapped.getTableNames(true)).thenReturn(java.util.Arrays.asList("orders", "orders_2025", "plain"));
-			when(((IServerInternal)wrapped).getTableNames(false, true, false)).thenReturn(java.util.Arrays.asList("sys"));
 			when(wrapped.getTableNamesWithoutPartitions(false)).thenReturn(java.util.Arrays.asList("everything_but_partitions"));
 			ServerProxy proxy = new ServerProxy(wrapped);
 
 			assertAll(() -> assertEquals(java.util.Arrays.asList("orders", "plain"), proxy.getTableNamesWithoutPartitions(true)),
 				() -> assertEquals(java.util.Arrays.asList("orders", "orders_2025", "plain"), proxy.getTableNames(true)),
-				() -> assertEquals(java.util.Arrays.asList("sys"), ((IServerInternal)proxy).getTableNames(false, true, false)),
 				() -> assertEquals(java.util.Arrays.asList("everything_but_partitions"), proxy.getTableNamesWithoutPartitions(false)));
 			verify(wrapped).getTableNamesWithoutPartitions(true);
 			verify(wrapped).getTableNames(true);
-			((IServerInternal)verify(wrapped)).getTableNames(false, true, false);
 			verify(wrapped).getTableNamesWithoutPartitions(false);
 		}
 
