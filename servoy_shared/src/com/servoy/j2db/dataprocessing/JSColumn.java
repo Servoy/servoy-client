@@ -143,6 +143,30 @@ public class JSColumn implements IReturnedTypesProvider, IConstantsObject, IColu
 	public static final int NO_DATA_LOG_COLUMN = IBaseColumn.NO_DATA_LOG_COLUMN;
 
 	/**
+	 * Constant used when setting or getting the flags of columns.
+	 * This flag identifies columns that hold vector data (for example a PostgreSQL vector column).
+	 *
+	 * @sampleas js_hasFlag(int)
+	 */
+	public static final int VECTOR_COLUMN = IBaseColumn.VECTOR_COLUMN;
+
+	/**
+	 * Constant used when setting or getting the flags of columns.
+	 * This flag identifies columns that hold json data.
+	 *
+	 * @sampleas js_hasFlag(int)
+	 */
+	public static final int JSON_COLUMN = IBaseColumn.JSON_COLUMN;
+
+	/**
+	 * Constant used when setting or getting the flags of columns.
+	 * This flag identifies columns that hold jsonb (binary json) data.
+	 *
+	 * @sampleas js_hasFlag(int)
+	 */
+	public static final int JSONB_COLUMN = IBaseColumn.JSONB_COLUMN;
+
+	/**
 	 * Constant used when setting or getting the sequence type of columns.
 	 *
 	 * @sampleas js_getSequenceType()
@@ -370,6 +394,10 @@ public class JSColumn implements IReturnedTypesProvider, IConstantsObject, IColu
 	 *  - JSColumn.EXCLUDED_COLUMN
 	 *  - JSColumn.TENANT_COLUMN
 	 *  - JSColumn.NATIVE_COLUMN
+	 *  - JSColumn.NO_DATA_LOG_COLUMN
+	 *  - JSColumn.VECTOR_COLUMN
+	 *  - JSColumn.JSON_COLUMN
+	 *  - JSColumn.JSONB_COLUMN
 	 *
 	 * @sample
 	 * var table = databaseManager.getTable('db:/example_data/orders')

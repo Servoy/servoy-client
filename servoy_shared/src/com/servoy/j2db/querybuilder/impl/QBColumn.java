@@ -122,6 +122,9 @@ public interface QBColumn extends IQueryBuilderColumn, QBColumnBaseFunctions<QBC
 	 *  - JSColumn.UUID_COLUMN
 	 *  - JSColumn.EXCLUDED_COLUMN
 	 *  - JSColumn.TENANT_COLUMN
+	 *  - JSColumn.VECTOR_COLUMN
+	 *  - JSColumn.JSON_COLUMN
+	 *  - JSColumn.JSONB_COLUMN
 	 *
 	 *   @return an integer representing the flags of the column.
 	 */

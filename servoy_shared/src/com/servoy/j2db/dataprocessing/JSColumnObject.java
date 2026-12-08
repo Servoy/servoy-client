@@ -77,6 +77,9 @@ public class JSColumnObject extends JSColumn
 	 * The flags are a bit pattern consisting of 1 or more of the following bits:
 	 *  - JSColumn.UUID_COLUMN;
 	 *  - JSColumn.EXCLUDED_COLUMN;
+	 *  - JSColumn.VECTOR_COLUMN;
+	 *  - JSColumn.JSON_COLUMN;
+	 *  - JSColumn.JSONB_COLUMN;
 	 *
 	 * @sampleas com.servoy.j2db.dataprocessing.JSTableObject#js_createNewColumn(String, Number, Number, Boolean, Boolean)
 	 *
