@@ -118,7 +118,8 @@ public class RelookupAdapter implements IDataAdapter
 
 	private void valueChangedImpl(ModificationEvent e)
 	{
-		if (!findMode && (e.getRecord() == null || e.getRecord() == state) && dataProviderIDs.contains(e.getName()) && !(state instanceof PrototypeState))
+		// a change without a record is a global/scope variable change, that must not re-run the lookup (SVY-21905)
+		if (!findMode && e.getRecord() != null && e.getRecord() == state && dataProviderIDs.contains(e.getName()) && !(state instanceof PrototypeState))
 		{
 			Object oldValue = oldValues.get(e.getName());
 			if (!Utils.equalObjects(oldValue, e.getValue()))
