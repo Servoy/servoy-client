@@ -101,6 +101,18 @@ For quick codebase orientation and type/method lookup, use the JDT-powered searc
 
 ---
 
+## Testing
+
+Every plugin has its own unit-test **fragment**: `servoy_base.tests`, `servoy_shared.tests`, `servoy_headless_client.tests`, `servoy_ngclient.tests` and `servoy_mcp_tests` (for `servoy_mcp`). Each one has `Fragment-Host:` set to its plugin.
+
+- **A test belongs in the test fragment of the plugin that contains the class under test**, in the same package as that class. It does not matter which feature or plugin you are working from.
+- A test for a `servoy_shared` class must not go in `servoy_ngclient.tests`, and so on. A fragment shares the classloader of its host only, so package-private access to a class of another bundle fails with `IllegalAccessError`, even when the package name is identical.
+- Do not add the package of the class under test to the fragment's `Import-Package`: the import makes the package come from the exporting bundle and hides the fragment's own classes of that package (`ClassNotFoundException` in Surefire).
+- If a feature spans several plugins, put the tests per plugin, not all in one fragment.
+- Test projects stay fragments. Only a shared-helper test project that other bundles `Require-Bundle` is allowed to be a plain plugin.
+
+---
+
 ## 3. Commit Message Convention `[ai]`
 
 To maintain clarity and transparency about the origin of codebase changes, any Git commit consisting primarily of AI-generated or AI-assisted changes must follow this rule:

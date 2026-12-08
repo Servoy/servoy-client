@@ -27,7 +27,11 @@ This repo uses the **sdd-java-eclipse** shared skill (Java / Eclipse-OSGi pipeli
 | `servoy_shared` | Shared runtime logic, database connectivity, Rhino scripting engine |
 | `servoy_headless_client` | Headless/server-side execution, servlet integration |
 | `servoy_ngclient` | NG Web Client (HTML5/Angular/WebSockets via Sablo) |
-| `servoy_ngclient.tests` | Unit tests for servoy_ngclient (Fragment-Host) |
+| `servoy_base.tests` | Unit tests for servoy_base (`Fragment-Host: servoy_base`) |
+| `servoy_shared.tests` | Unit tests for servoy_shared (`Fragment-Host: servoy_shared`) |
+| `servoy_headless_client.tests` | Unit tests for servoy_headless_client (`Fragment-Host: servoy_headless_client`) |
+| `servoy_ngclient.tests` | Unit tests for servoy_ngclient (`Fragment-Host: servoy_ngclient`) |
+| `servoy_mcp_tests` | Tests for servoy_mcp (`Fragment-Host: servoy_mcp`) |
 | `servoy_debug` | Debugger capabilities for Servoy Developer |
 | `servoy_doc` | Documentation XML generator (standalone Maven build) |
 
@@ -64,7 +68,18 @@ When writing code for this project, you are writing **OSGi bundles**:
 
 ## Testing
 
-- Unit tests (pure logic, no OSGi): live in a `<plugin>.tests` fragment (e.g. `servoy_ngclient.tests`),
+- **Which test project (mandatory):** a test always goes in the `.tests` fragment of the plugin
+  that **contains the class under test**, in the same package as that class. The fragment host
+  decides, not the plugin you happen to be working in:
+  `servoy_base` class -> `servoy_base.tests`, `servoy_shared` class -> `servoy_shared.tests`,
+  `servoy_headless_client` class -> `servoy_headless_client.tests`, `servoy_ngclient` class ->
+  `servoy_ngclient.tests`, `servoy_mcp` class -> `servoy_mcp_tests`. Never put a test for a
+  `servoy_shared` class in `servoy_ngclient.tests` just because the feature touches the NG client:
+  a fragment shares the classloader of its host only, so a package-private member of another
+  bundle fails there with `IllegalAccessError` (or the test class is not found at all when the
+  package is also in the fragment's `Import-Package`). If a feature spans several plugins, split
+  the tests per plugin. Test projects must stay fragments (`Fragment-Host:` the plugin under test).
+- Unit tests (pure logic, no OSGi): live in a `<plugin>.tests` fragment (see above),
   run with `eclipse-ide_runClassTests`. Class suffix `*Test`.
 - Integration tests (needs OSGi/workspace): `eclipse-test-plugin` packaging, run with
   `eclipse-pde_runJUnitPluginTestClass`. Class suffix `*IntegrationTest`.
