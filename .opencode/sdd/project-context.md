@@ -1,8 +1,8 @@
 # Project Context — Servoy Runtime (servoy-client)
 
 This project is the **Servoy Runtime** — the core engine code including persistence,
-shared runtime logic, NG web client, smart client, headless client, and debugger support.
-It is built as a multi-project Eclipse workspace consisting of 8 OSGi plugin bundles.
+shared runtime logic, NG web client, headless client, and debugger support.
+It is built as a multi-project Eclipse workspace consisting of 7 OSGi plugin bundles.
 
 ## SDD variant
 
@@ -16,7 +16,7 @@ This repo uses the **sdd-java-eclipse** shared skill (Java / Eclipse-OSGi pipeli
 | Build system | Maven with Eclipse Tycho 5.0.3 (eclipse-plugin packaging) |
 | Version | 2026.12.0-SNAPSHOT (master line) |
 | Module system | OSGi (each project is a bundle with MANIFEST.MF) |
-| UI framework | Java Swing (smart client), Sablo/WebSocket (NG client) |
+| UI framework | Sablo/WebSocket (NG client) |
 | Web framework | Angular (NG client frontend), Tomcat (embedded server) |
 
 ## Project structure
@@ -25,7 +25,6 @@ This repo uses the **sdd-java-eclipse** shared skill (Java / Eclipse-OSGi pipeli
 |--------|---------|
 | `servoy_base` | Base persistence, querying, and Solution Model APIs |
 | `servoy_shared` | Shared runtime logic, database connectivity, Rhino scripting engine |
-| `servoy_smart_client` | Java Swing desktop client |
 | `servoy_headless_client` | Headless/server-side execution, servlet integration |
 | `servoy_ngclient` | NG Web Client (HTML5/Angular/WebSockets via Sablo) |
 | `servoy_ngclient.tests` | Unit tests for servoy_ngclient (Fragment-Host) |
@@ -36,7 +35,7 @@ This repo uses the **sdd-java-eclipse** shared skill (Java / Eclipse-OSGi pipeli
 
 - `servoy_base` → lowest layer, no UI, no platform-specific code
 - `servoy_shared` → re-exports `servoy_base`, central engine for all clients
-- `servoy_smart_client` / `servoy_headless_client` / `servoy_ngclient` → client implementations built on `servoy_shared`
+- `servoy_headless_client` / `servoy_ngclient` → client implementations built on `servoy_shared`
 - `servoy_debug` → developer tooling, depends on Eclipse SWT
 
 ## Eclipse plugin development essentials
