@@ -21,7 +21,7 @@ import java.awt.Dimension;
 import java.awt.Point;
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
@@ -39,6 +39,8 @@ import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IFormElement;
 import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.WebComponent;
+import com.servoy.j2db.server.ngclient.FormElement;
+import com.servoy.j2db.server.ngclient.FormElementHelper.FormComponentCache;
 import com.servoy.j2db.server.ngclient.FormElementHelper;
 import com.servoy.j2db.server.ngclient.INGFormElement;
 import com.servoy.j2db.util.ServoyException;
@@ -113,23 +115,20 @@ public class FormElementHelperBoxingCompatibleTest extends AbstractSolutionTest
 	{
 	}
 
-	private static Method getGenerateFormComponentPersistsMethod() throws NoSuchMethodException
-	{
-		Method method = FormElementHelper.class.getDeclaredMethod("generateFormComponentPersists", INGFormElement.class,
-			PropertyDescription.class, JSONObject.class, Form.class, FlattenedSolution.class);
-		method.setAccessible(true);
-		return method;
-	}
-
-	@SuppressWarnings("unchecked")
+	/** the persists FormElementHelper generates for the form component, through its public form component cache */
 	private List<IFormElement> invokeGenerateFormComponentPersists(JSONObject formElementValue) throws Exception
 	{
 		FlattenedSolution fs = client.getFlattenedSolution();
 		INGFormElement containerElement = FormElementHelper.INSTANCE.getFormElement(container, fs, null, false);
 		PropertyDescription pd = new PropertyDescriptionBuilder().withName(CONTAINED_FORM_PROPERTY).build();
 
-		return (List<IFormElement>)getGenerateFormComponentPersistsMethod().invoke(null, containerElement, pd, formElementValue,
-			formComponentForm, fs);
+		FormComponentCache cache = FormElementHelper.INSTANCE.getFormComponentCache(containerElement, pd, formElementValue, formComponentForm, fs);
+		List<IFormElement> generated = new ArrayList<>();
+		for (FormElement element : cache.getFormComponentElements())
+		{
+			generated.add((IFormElement)element.getPersistIfAvailable());
+		}
+		return generated;
 	}
 
 	private static BaseComponent findChildClone(List<IFormElement> generated)

@@ -20,9 +20,6 @@ package com.servoy.j2db.server.ngclient.component;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.lang.reflect.Method;
-
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import com.servoy.j2db.persistence.CSSPosition;
@@ -31,33 +28,20 @@ import com.servoy.j2db.persistence.CSSPosition;
  * Tests for the legacy geometry (width/height/locationX/locationY) fallback that derives values from a
  * component's {@link CSSPosition} in {@link RuntimeLegacyComponent} (SVY-21467).
  *
- * <p>{@code deriveFromCssPosition} and {@code parseCssPixelValue} are private static helpers that use no
- * instance state, so they are invoked reflectively with a {@code null} target.</p>
+ * <p>{@code deriveFromCssPosition} and {@code parseCssPixelValue} are static helpers that use no instance state, called directly
+ * (package-private, this test is in their package).</p>
  */
 @SuppressWarnings("nls")
 public class RuntimeLegacyComponentCssPositionTest
 {
-	private static Method parseCssPixelValue;
-	private static Method deriveFromCssPosition;
-
-	@BeforeAll
-	public static void setUp() throws Exception
+	private static Integer parse(String cssValue)
 	{
-		parseCssPixelValue = RuntimeLegacyComponent.class.getDeclaredMethod("parseCssPixelValue", String.class);
-		parseCssPixelValue.setAccessible(true);
-
-		deriveFromCssPosition = RuntimeLegacyComponent.class.getDeclaredMethod("deriveFromCssPosition", String.class, CSSPosition.class);
-		deriveFromCssPosition.setAccessible(true);
+		return RuntimeLegacyComponent.parseCssPixelValue(cssValue);
 	}
 
-	private static Integer parse(String cssValue) throws Exception
+	private static Integer derive(String name, CSSPosition cssPosition)
 	{
-		return (Integer)parseCssPixelValue.invoke(null, cssValue);
-	}
-
-	private static Integer derive(String name, CSSPosition cssPosition) throws Exception
-	{
-		return (Integer)deriveFromCssPosition.invoke(null, name, cssPosition);
+		return RuntimeLegacyComponent.deriveFromCssPosition(name, cssPosition);
 	}
 
 	private static CSSPosition css(String top, String right, String bottom, String left, String width, String height)

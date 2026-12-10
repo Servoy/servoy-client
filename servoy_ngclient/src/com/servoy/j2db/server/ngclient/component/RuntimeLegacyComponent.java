@@ -598,7 +598,7 @@ public class RuntimeLegacyComponent implements Scriptable, IInstanceOf
 	 * @return the pixel value, or <code>null</code> when the relevant css position side is missing or is not a plain
 	 *         pixel value (e.g. empty, -1, a percentage, calc(...), auto or an anchored side).
 	 */
-	private static Integer deriveFromCssPosition(String name, CSSPosition cssPosition)
+	static Integer deriveFromCssPosition(String name, CSSPosition cssPosition)
 	{
 		String cssValue = null;
 		if ("height".equals(name)) cssValue = cssPosition.height;
@@ -609,7 +609,7 @@ public class RuntimeLegacyComponent implements Scriptable, IInstanceOf
 		return parseCssPixelValue(cssValue);
 	}
 
-	private static Integer parseCssPixelValue(String cssValue)
+	static Integer parseCssPixelValue(String cssValue)
 	{
 		if (cssValue == null) return null;
 		String trimmed = cssValue.trim();

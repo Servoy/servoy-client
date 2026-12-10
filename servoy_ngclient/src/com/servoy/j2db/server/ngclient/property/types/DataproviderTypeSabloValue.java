@@ -146,7 +146,7 @@ public class DataproviderTypeSabloValue implements IDataLinkedPropertyValue, IFi
 	protected List<IChangeListener> underlyingValueChangeListeners = new ArrayList<>();
 	private boolean isMultiselect = false;
 
-	private final AvoidCorrectionLoopsWithClient avoidCorrectionLoopsWithClient = new AvoidCorrectionLoopsWithClient();
+	final AvoidCorrectionLoopsWithClient avoidCorrectionLoopsWithClient = new AvoidCorrectionLoopsWithClient();
 
 	public DataproviderTypeSabloValue(String dataProviderID, IDataAdapterList dataAdapterList, IServoyDataConverterContext servoyDataConverterContext,
 		PropertyDescription dpPD)
@@ -1182,7 +1182,7 @@ public class DataproviderTypeSabloValue implements IDataLinkedPropertyValue, IFi
 	 *
 	 * @author acostescu
 	 */
-	private class AvoidCorrectionLoopsWithClient
+	class AvoidCorrectionLoopsWithClient
 	{
 
 		/** when corrections happen less often then this value, it might be a user change; don't consider it an automatic loop */

@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Method;
 import java.sql.Types;
 import java.util.Map;
 
@@ -440,9 +439,7 @@ public class RelationUuidArrayKeyTypeTest
 		DummySolution solution = newSolution();
 		Relation relation = (Relation)solution.getChangeHandler().createNewObject(solution, IRepository.RELATIONS);
 		ScriptCalculation calc = newCalc(solution, calcType, declaration);
-		Method isUuid = Relation.class.getDeclaredMethod("isUUID", IDataProvider.class);
-		isUuid.setAccessible(true);
-		return ((Boolean)isUuid.invoke(relation, calc)).booleanValue();
+		return relation.isUUID(calc);
 	}
 
 	@Nested

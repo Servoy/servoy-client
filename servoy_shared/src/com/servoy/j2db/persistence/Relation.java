@@ -907,7 +907,7 @@ public class Relation extends AbstractBase implements ISupportChilds, ISupportUp
 	 * @param iDataProvider
 	 * @return
 	 */
-	private boolean isUUID(IDataProvider dataProvider)
+	boolean isUUID(IDataProvider dataProvider)
 	{
 		IDataProvider real = dataProvider instanceof ColumnWrapper ? ((ColumnWrapper)dataProvider).getColumn() : dataProvider;
 		if (real instanceof ScriptCalculation)

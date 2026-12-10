@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Array;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -98,14 +97,10 @@ class DataproviderTypeSabloValueCorrectionLoopTest
 		}
 	}
 
-	private void setPreviousCorrectionTimeToMsAgo(long msAgo) throws Exception
+	/** makes the previous server side correction look as if it happened the given time ago */
+	private void setPreviousCorrectionTimeToMsAgo(long msAgo)
 	{
-		Field loopAvoiderField = DataproviderTypeSabloValue.class.getDeclaredField("avoidCorrectionLoopsWithClient");
-		loopAvoiderField.setAccessible(true);
-		Object loopAvoider = loopAvoiderField.get(value);
-		Field lastCorrectionTime = loopAvoider.getClass().getDeclaredField("lastCorrectionTimeMs");
-		lastCorrectionTime.setAccessible(true);
-		lastCorrectionTime.setLong(loopAvoider, System.currentTimeMillis() - msAgo);
+		value.avoidCorrectionLoopsWithClient.lastCorrectionTimeMs = System.currentTimeMillis() - msAgo;
 	}
 
 	private void runPendingEvents()
