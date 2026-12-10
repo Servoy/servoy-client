@@ -111,6 +111,24 @@ Every plugin has its own unit-test **fragment**: `servoy_base.tests`, `servoy_sh
 - If a feature spans several plugins, put the tests per plugin, not all in one fragment.
 - Test projects stay fragments. Only a shared-helper test project that other bundles `Require-Bundle` is allowed to be a plain plugin.
 
+How the tests are found and run:
+
+- The test configuration is written once, in the root `pom.xml`: `tycho-surefire-plugin` with the JUnit Platform provider (`junit6`), in an OSGi runtime without the workbench (`useUIHarness` false), every class of a test project handed to JUnit (`**/*.java`). JUnit finds the tests by their `@Test` annotations, not by the name of the class.
+- A test project's `pom.xml` repeats none of it. The only additions, each explained in its pom: `servoy_ngclient.tests` puts `com.servoy.eclipse.extension.compatibility` in the test runtime, `servoy_mcp_tests` wires SLF4J to log4j2 (SpiFly) so its log assertions see the log. A new test project copies the pom of `servoy_shared.tests`.
+- This repo has no integration test projects: every test is a unit test in the fragment of its plugin. A test that needs a running Servoy Developer does not belong here.
+- Run them from Eclipse with `tools["eclipse-ide"].runJUnitTests` (`projectName` + `packageName` or `className`), or with Maven: `mvn clean verify -pl <test project> -am`.
+
+How a test reaches the code under test (reflection only as the last resort):
+
+- Through the public API first: find who calls a private member and test it through the first public method on that path.
+- Otherwise make the member package-private and call it from the test, which is in the same package. Only the visibility changes: no signature, no logic.
+- Exception: a class that is `Serializable` without a declared `serialVersionUID`. Its computed id includes the non-private methods and fields (a `private transient` field is left out), so making a member package-private changes the id. Keep it private and read it by reflection in the test, with that reason in a comment.
+
+What a test asserts:
+
+- A behaviour of the code, not its structure: no tests that only check that a method is private, static or exists, or that a class extends another.
+- Something that fails when the code is wrong: no test without an assertion, no assertion that passes whatever the code does (an empty `catch`, an `||` that is always true). Assert the contract, not a snapshot of the output; fix the conditions the result depends on; check random or time dependent values by their relation, not by their value.
+
 ---
 
 ## 3. Commit Message Convention `[ai]`

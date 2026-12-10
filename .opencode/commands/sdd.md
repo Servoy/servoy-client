@@ -1,13 +1,15 @@
 ---
-description: Run the Spec-Driven Development pipeline (Jira → triage → spec → code → review → tests) for this Java / Eclipse-OSGi repo.
+description: Run the Spec-Driven Development pipeline (Jira → triage → spec → code → review → tests) for the Servoy Runtime (Java / Eclipse-OSGi) repo.
 agent: build
 ---
 
 Run the full Spec-Driven Development pipeline for this repository.
 
-This repo is a **Java / Eclipse-OSGi** project, so load and follow the **sdd-java-eclipse**
-skill (call the `skill` tool with id `sdd-java-eclipse`). That skill is the orchestrator; it
-defines every phase and the human approval gates.
+This repo is a **Java / Eclipse-OSGi** project (the Servoy Runtime) whose Java tests follow the
+current Java test rules (unit tests in the plugin's `.tests` fragment; this repo has no integration
+test projects), so load and follow the **sdd-java-eclipse-next** skill (call the `skill` tool with
+id `sdd-java-eclipse-next`). That skill is the orchestrator; it defines every phase and the human
+approval gates.
 
 As the skill's `PROJECT_CONTEXT`, read the repository-local file
 `.opencode/sdd/project-context.md` (relative to the current working directory) with the
