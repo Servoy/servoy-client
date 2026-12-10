@@ -239,7 +239,35 @@ public final class QueryFunction implements IQuerySelectValue
 		}
 
 		// resolve via getColumn()
-		return IQuerySelectValue.super.getColumnType();
+		BaseColumnType columnType = IQuerySelectValue.super.getColumnType();
+		if (columnType == null && args != null && args.length >= 1)
+		{
+			// functions that return the type of their operand: when the operand has no column (a cast or another function), use its type
+			switch (function)
+			{
+				case upper :
+				case lower :
+				case abs :
+				case mod :
+				case substring :
+				case floor :
+				case ceil :
+				case nullif :
+				case plus :
+				case minus :
+				case multiply :
+				case divide :
+					return args[0].getColumnType();
+
+				case trim :
+					// the value to trim is the last argument (trim specification and character come first)
+					return args[args.length - 1].getColumnType();
+
+				default :
+					break;
+			}
+		}
+		return columnType;
 	}
 
 	@Override
