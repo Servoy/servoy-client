@@ -11,22 +11,6 @@
 	</parent>
 	<artifactId>servoy_headless_client.tests</artifactId>
 	<packaging>eclipse-test-plugin</packaging>
-	<build>
-		<plugins>
-			<plugin>
-				<groupId>org.eclipse.tycho</groupId>
-				<artifactId>tycho-surefire-plugin</artifactId>
-				<version>${tycho.version}</version>
-				<configuration>
-					<!-- Force the JUnit Platform (junit6) provider: the target platform always contributes
-					     org.junit (JUnit 4), so automatic detection would report "No tests found". -->
-					<providerHint>junit6</providerHint>
-					<useUIHarness>false</useUIHarness>
-					<includes>
-						<include>**/*.java</include>
-					</includes>
-				</configuration>
-			</plugin>
-		</plugins>
-	</build>
+	<!-- The unit tests of servoy_headless_client: a fragment of it, each test in the package of the class it tests. The test run is
+	     configured once in the parent pom. -->
 </project>

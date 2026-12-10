@@ -57,10 +57,6 @@
 				<artifactId>tycho-surefire-plugin</artifactId>
 				<version>${tycho.version}</version>
 				<configuration>
-					<!-- headless: no UI harness, so Tycho runs the headlesstest application and never
-					     starts the Eclipse workbench. The UI/SWT/e4 bundles that the production bundles
-					     transitively require are only resolved, never started. -->
-					<useUIHarness>false</useUIHarness>
 					<bundleStartLevel>
 						<bundle>
 							<id>org.apache.aries.spifly.dynamic.bundle</id>

@@ -292,6 +292,23 @@
 					<defaultP2Metadata>false</defaultP2Metadata>
 				</configuration>
 			</plugin>
+			<!-- The unit tests of a test project (a fragment of the bundle it tests, each test in the package of the class it tests),
+			     written once here: a test project repeats none of it. They run in an OSGi runtime without the workbench.
+			     Every class of the project is handed to JUnit, which finds the tests by their @Test annotations, not by the name of
+			     the class. The JUnit Platform (junit6) provider is forced: the target platform always contributes org.junit
+			     (JUnit 4), so the automatic detection would report "No tests found". -->
+			<plugin>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>tycho-surefire-plugin</artifactId>
+				<version>${tycho.version}</version>
+				<configuration>
+					<providerHint>junit6</providerHint>
+					<useUIHarness>false</useUIHarness>
+					<includes>
+						<include>**/*.java</include>
+					</includes>
+				</configuration>
+			</plugin>
 			<!-- JaCoCo code coverage for the Java tests (same recipe as servoy-eclipse).
 			     The test modules here (servoy_ngclient.tests, servoy_mcp_tests) run through tycho-surefire. For an
 			     eclipse-test-plugin, prepare-agent sets the tycho.testArgLine property, which tycho-surefire adds to the

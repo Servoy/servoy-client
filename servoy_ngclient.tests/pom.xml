@@ -11,31 +11,24 @@
 	</parent>
 	<artifactId>servoy_ngclient.tests</artifactId>
 	<packaging>eclipse-test-plugin</packaging>
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.eclipse.tycho</groupId>
-                <artifactId>tycho-surefire-plugin</artifactId>
-                <version>${tycho.version}</version>
-                <configuration>
-                    <!-- Force the JUnit Platform (junit6) provider. The Eclipse target platform
-                         always contributes org.junit (JUnit 4) to the test runtime, so Tycho's
-                         automatic framework detection would otherwise pick the junit4 provider
-                         and report "No tests found" for these pure-Jupiter tests. -->
-                    <providerHint>junit6</providerHint>
-                    <useUIHarness>false</useUIHarness>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                    <dependencies>
-                        <dependency>
-                            <type>eclipse-plugin</type>
-                            <artifactId>com.servoy.eclipse.extension.compatibility</artifactId>
-                            <version>0.0.0</version>
-                        </dependency>
-                    </dependencies>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
+	<!-- The unit tests of servoy_ngclient: a fragment of it, each test in the package of the class it tests. The test run is
+	     configured once in the parent pom; this project only adds a bundle to the test runtime. -->
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>tycho-surefire-plugin</artifactId>
+				<version>${tycho.version}</version>
+				<configuration>
+					<dependencies>
+						<dependency>
+							<type>eclipse-plugin</type>
+							<artifactId>com.servoy.eclipse.extension.compatibility</artifactId>
+							<version>0.0.0</version>
+						</dependency>
+					</dependencies>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
 </project>
