@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Dimension;
-import java.io.IOException;
 import java.lang.reflect.Method;
+import java.rmi.RemoteException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -46,7 +46,6 @@ import org.mozilla.javascript.Context;
 import org.mozilla.javascript.NativeJavaMethod;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
-import org.sablo.InMemPackageReader;
 
 import com.servoy.base.query.IBaseSQLCondition;
 import com.servoy.base.solutionmodel.IBaseSMPart;
@@ -54,9 +53,11 @@ import com.servoy.j2db.persistence.Column;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IColumnTypes;
 import com.servoy.j2db.persistence.IServer;
+import com.servoy.j2db.persistence.IValidateName;
 import com.servoy.j2db.persistence.Relation;
+import com.servoy.j2db.persistence.RepositoryException;
+import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.Table;
-import com.servoy.j2db.server.ngclient.property.AbstractSolutionTest;
 import com.servoy.j2db.util.ServoyException;
 import com.servoy.j2db.util.WrappedObjectReference;
 
@@ -70,7 +71,7 @@ import com.servoy.j2db.util.WrappedObjectReference;
  * @author Servoy
  */
 @SuppressWarnings("nls")
-class FoundSetJsFunctionIsolationTest extends AbstractSolutionTest
+class FoundSetJsFunctionIsolationTest
 {
 	private static final String RELATION = "test_to_relatedtest";
 	/** a js function name of Record (and FoundSet) that is also used as column name in the 'puttest' datasource (in-mem column names are lower case). */
@@ -78,16 +79,16 @@ class FoundSetJsFunctionIsolationTest extends AbstractSolutionTest
 	/** a js function name of FoundSet only (not of Record) used as column name in 'puttest': a put that reaches the selected record would be stored. */
 	private static final String FOUNDSET_PUT_COLUMN = "clear";
 
+	private final IValidateName validator = (nameToCheck, skipElementUuid, searchContext, sqlRelated) -> {
+		// any name is fine
+	};
+
 	private Context cx;
+	private Solution solution;
+	private InMemFoundSetFixture fixture;
+	private FoundSetManager fsm;
 
-	@Override
-	protected InMemPackageReader getTestComponents() throws IOException
-	{
-		return null;
-	}
-
-	@Override
-	protected void fillTestSolution() throws ServoyException
+	private void fillTestSolution() throws ServoyException
 	{
 		// a plain dummy first form so the solution does not auto-initialise a form that needs data too early
 		Form firstForm = solution.createNewForm(validator, null, "dummyFirstForm", null, false, new Dimension(600, 400));
@@ -96,22 +97,21 @@ class FoundSetJsFunctionIsolationTest extends AbstractSolutionTest
 		solution.setFirstFormID(firstForm.getUUID().toString());
 	}
 
-	@Override
-	protected void setupData() throws ServoyException
+	private void setupData() throws ServoyException, RemoteException, RepositoryException
 	{
 		BufferedDataSet ds = new BufferedDataSet(new String[] { "pk", "test1", "test2" },
 			new int[] { IColumnTypes.INTEGER, IColumnTypes.TEXT, IColumnTypes.TEXT });
 		ds.addRow(new Object[] { Integer.valueOf(1), "value1", "value2" });
 		ds.addRow(new Object[] { Integer.valueOf(2), "value3", "value4" });
 		ds.addRow(new Object[] { Integer.valueOf(3), "value5", "value6" });
-		client.getFoundSetManager().insertToDataSource("test", ds, null, new WrappedObjectReference<String[]>(new String[] { "pk" }), true, false);
+		fsm.insertToDataSource("test", ds, null, new WrappedObjectReference<String[]>(new String[] { "pk" }), true, false);
 
 		BufferedDataSet relatedDS = new BufferedDataSet(new String[] { "relatedtestpk", "testpk", "relatedtest1" },
 			new int[] { IColumnTypes.INTEGER, IColumnTypes.INTEGER, IColumnTypes.TEXT });
 		relatedDS.addRow(new Object[] { Integer.valueOf(1), Integer.valueOf(1), "relatedvalue11" });
 		relatedDS.addRow(new Object[] { Integer.valueOf(2), Integer.valueOf(1), "relatedvalue12" });
 		relatedDS.addRow(new Object[] { Integer.valueOf(3), Integer.valueOf(2), "relatedvalue21" });
-		client.getFoundSetManager().insertToDataSource("relatedtest", relatedDS, null, new WrappedObjectReference<String[]>(new String[] { "relatedtestpk" }),
+		fsm.insertToDataSource("relatedtest", relatedDS, null, new WrappedObjectReference<String[]>(new String[] { "relatedtestpk" }),
 			true, false);
 
 		// a datasource with columns that are named like a js function of record (and foundset) and like a js function of foundset only, so that a put
@@ -119,34 +119,40 @@ class FoundSetJsFunctionIsolationTest extends AbstractSolutionTest
 		BufferedDataSet putDS = new BufferedDataSet(new String[] { "pk", RECORD_PUT_COLUMN, FOUNDSET_PUT_COLUMN, "plain" },
 			new int[] { IColumnTypes.INTEGER, IColumnTypes.TEXT, IColumnTypes.TEXT, IColumnTypes.TEXT });
 		putDS.addRow(new Object[] { Integer.valueOf(1), "original", "originalFoundSet", "plain1" });
-		client.getFoundSetManager().insertToDataSource("puttest", putDS, null, new WrappedObjectReference<String[]>(new String[] { "pk" }), true, false);
+		fsm.insertToDataSource("puttest", putDS, null, new WrappedObjectReference<String[]>(new String[] { "pk" }), true, false);
 
 		ConcurrentHashMap<String, IServer> serverProxies = new ConcurrentHashMap<String, IServer>();
-		serverProxies.put("_sv_inmem", DUMMY_ISERVER);
+		serverProxies.put("_sv_inmem", InMemFoundSetFixture.inMemServer());
 		solution.setServerProxies(serverProxies);
 
 		Relation relation = solution.createNewRelation(validator, RELATION, "mem:test", "mem:relatedtest", LEFT_OUTER_JOIN);
-		Column primaryColumn = ((Table)client.getFoundSetManager().getTable(relation.getPrimaryDataSource())).getColumn("pk");
-		Column foreignColumn = ((Table)client.getFoundSetManager().getTable(relation.getForeignDataSource())).getColumn("testpk");
-		relation.createNewRelationItem(client.getFoundSetManager(), primaryColumn, IBaseSQLCondition.EQUALS_OPERATOR, foreignColumn);
+		Column primaryColumn = ((Table)fsm.getTable(relation.getPrimaryDataSource())).getColumn("pk");
+		Column foreignColumn = ((Table)fsm.getTable(relation.getForeignDataSource())).getColumn("testpk");
+		relation.createNewRelationItem(fsm, primaryColumn, IBaseSQLCondition.EQUALS_OPERATOR, foreignColumn);
 	}
 
 	@BeforeEach
-	void enterContext()
+	void enterContext() throws Exception
 	{
 		cx = Context.enter();
 		cx.getWrapFactory().setJavaPrimitiveWrap(false);
+		solution = InMemFoundSetFixture.newSolution("Test");
+		fillTestSolution();
+		fixture = new InMemFoundSetFixture(solution, cx.initStandardObjects());
+		fsm = fixture.getFoundSetManager();
+		setupData();
 	}
 
 	@AfterEach
 	void exitContext()
 	{
+		fixture.close();
 		Context.exit();
 	}
 
 	private FoundSet newFoundSet() throws ServoyException
 	{
-		FoundSet foundSet = assertInstanceOf(FoundSet.class, client.getFoundSetManager().getNewFoundSet("mem:test"));
+		FoundSet foundSet = assertInstanceOf(FoundSet.class, fsm.getNewFoundSet("mem:test"));
 		foundSet.loadAllRecords();
 		return foundSet;
 	}
@@ -163,7 +169,7 @@ class FoundSetJsFunctionIsolationTest extends AbstractSolutionTest
 
 	private FoundSet newPutFoundSet() throws ServoyException
 	{
-		FoundSet foundSet = assertInstanceOf(FoundSet.class, client.getFoundSetManager().getNewFoundSet("mem:puttest"));
+		FoundSet foundSet = assertInstanceOf(FoundSet.class, fsm.getNewFoundSet("mem:puttest"));
 		foundSet.loadAllRecords();
 		return foundSet;
 	}

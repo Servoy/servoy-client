@@ -1,4 +1,4 @@
-package com.servoy.j2db.server.shared.plainjunit;
+package com.servoy.j2db.server.shared;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,8 +15,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-
-import com.servoy.j2db.server.shared.Lock;
 
 class LockTest
 {

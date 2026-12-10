@@ -15,12 +15,10 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.unit.test.tests;
+package com.servoy.base.nongwt.test;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import com.servoy.base.nongwt.test.LineMapper;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
