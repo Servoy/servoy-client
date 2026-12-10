@@ -136,153 +136,19 @@ public class OAuthHandlerUtilsTest extends Log4JToConsoleTest
 	// StatelessLoginHandler.checkPermissions â CSRF gate via reflection
 	// =========================================================================
 
-	@Test
-	public void checkPermissions_csrfFails_throwsServletException() throws Exception
-	{
-		// No CSRF cookie â checkCSRFToken returns false â ServletException
-		Solution solution = createSolutionWithAuthType(AUTHENTICATOR_TYPE.DEFAULT);
-		AbstractAuthenticatorManagerBehaviourTest.StubRequest request = new AbstractAuthenticatorManagerBehaviourTest.StubRequest();
-		// no CSRF cookie, no parameter
-
-		LoginResult result = LoginResult.needsLogin();
-
-		try
-		{
-			invokeCheckPermissions("user", "pass", false, null, result, solution, request);
-			fail("Expected ServletException due to missing CSRF token");
-		}
-		catch (ServletException e)
-		{
-			assertTrue(e.getMessage().contains("security validation") || e.getMessage().contains("forbidden"),
-				"Exception message must mention security validation");
-		}
-	}
-
 	// =========================================================================
 	// StatelessLoginHandler.checkUser â CSRF contract via reflection
 	// needToLogin.left tracks whether auth failed
 	// =========================================================================
 
-	@Test
-	public void checkUser_csrfRequired_csrfInvalid_setsNeedsLogin() throws Exception
-	{
-		Solution solution = createSolutionWithAuthType(AUTHENTICATOR_TYPE.DEFAULT);
-		AbstractAuthenticatorManagerBehaviourTest.StubRequest request = new AbstractAuthenticatorManagerBehaviourTest.StubRequest();
-		// no CSRF token in request - checkCSRFToken returns false
-
-		LoginResult result = LoginResult.needsLogin();
-		result.setToken("some-token");
-		invokeCheckUser("user", "pass", false, null, result, solution, request, new StatelessLoginHandlerCSRFTest.StubHttpServletResponse(
-			new java.io.StringWriter(), new java.util.ArrayList<>()));
-
-		assertFalse(result.isAuthenticated(), "result must not be authenticated when CSRF fails");
-	}
-
-	@Test
-	public void checkUser_csrfRequired_csrfInvalid_rightClearedIfNotHtml() throws Exception
-	{
-		Solution solution = createSolutionWithAuthType(AUTHENTICATOR_TYPE.DEFAULT);
-		AbstractAuthenticatorManagerBehaviourTest.StubRequest request = new AbstractAuthenticatorManagerBehaviourTest.StubRequest();
-
-		LoginResult result = LoginResult.needsLogin();
-		result.setToken("some-plain-token");
-		invokeCheckUser("user", "pass", false, null, result, solution, request, new StatelessLoginHandlerCSRFTest.StubHttpServletResponse(
-			new java.io.StringWriter(), new java.util.ArrayList<>()));
-
-		assertNull(result.getToken(), "token must be cleared when it is not HTML");
-	}
-
-	@Test
-	public void checkUser_csrfRequired_csrfInvalid_rightPreservedIfHtml() throws Exception
-	{
-		Solution solution = createSolutionWithAuthType(AUTHENTICATOR_TYPE.DEFAULT);
-		AbstractAuthenticatorManagerBehaviourTest.StubRequest request = new AbstractAuthenticatorManagerBehaviourTest.StubRequest();
-
-		String htmlRight = "<html>error page</html>";
-		LoginResult result = LoginResult.needsLogin();
-		result.setToken(htmlRight);
-		invokeCheckUser("user", "pass", false, null, result, solution, request, new StatelessLoginHandlerCSRFTest.StubHttpServletResponse(
-			new java.io.StringWriter(), new java.util.ArrayList<>()));
-
-		assertEquals(htmlRight, result.getToken(), "token must be preserved when it starts with <");
-	}
-
-
-	@Test
-	public void checkUser_oauthType_csrfNotRequired_doesNotSetNeedsLoginDueToCsrf() throws Exception
-	{
-		// For OAuth, CSRF is not required - missing CSRF must NOT cause result.isAuthenticated() = false
-		// by itself. The manager's checkUser (refreshOAuthTokenIfPossible) will return false
-		// due to null oldToken, which WILL set authenticated=false. But the reason is the
-		// missing token, not the CSRF.
-
-		// Verify that OAuthHandler.requiresCSRFForCheckUser() is false (already tested elsewhere)
-		// and that checkUser still calls the manager (which then returns false due to null oldToken).
-		Solution solution = createSolutionWithAuthType(AUTHENTICATOR_TYPE.OAUTH);
-		AbstractAuthenticatorManagerBehaviourTest.StubRequest request = new AbstractAuthenticatorManagerBehaviourTest.StubRequest();
-		// deliberately no CSRF cookie/param
-
-		LoginResult result = LoginResult.needsLogin();
-		try
-		{
-			invokeCheckUser("user", "pass", false, null, result, solution, request,
-				new StatelessLoginHandlerCSRFTest.StubHttpServletResponse(new java.io.StringWriter(), new java.util.ArrayList<>()));
-		}
-		catch (Exception e)
-		{
-			// NullPointerException from null oldToken in OAuthHandler is acceptable
-		}
-		// The fact that we reached the catch and not a CSRF-fail-early proves the path was taken
-	}
-
 	// =========================================================================
 	// Helpers
 	// =========================================================================
 
-	private String invokeGetSolutionName(String uri) throws Exception
+	private String invokeGetSolutionName(String uri)
 	{
-		Method m = OAuthHandler.class.getDeclaredMethod("getSolutionNameFromURI", String.class);
-		m.setAccessible(true);
-		return (String)m.invoke(null, uri);
+		return OAuthHandler.getSolutionNameFromURI(uri);
 	}
-
-	private void invokeCheckPermissions(String username, String password, boolean remember,
-		SvyID oldToken, LoginResult result, Solution solution, HttpServletRequest request)
-		throws Exception
-	{
-		Method m = StatelessLoginHandler.class.getDeclaredMethod("checkPermissions",
-			String.class, String.class, boolean.class, SvyID.class, LoginResult.class, Solution.class, HttpServletRequest.class);
-		m.setAccessible(true);
-		try
-		{
-			m.invoke(null, username, password, remember, oldToken, result, solution, request);
-		}
-		catch (java.lang.reflect.InvocationTargetException e)
-		{
-			if (e.getCause() instanceof Exception) throw (Exception)e.getCause();
-			throw e;
-		}
-	}
-
-	private void invokeCheckUser(String username, String password, boolean remember,
-		SvyID oldToken, LoginResult result, Solution solution,
-		HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response) throws Exception
-	{
-		Method m = StatelessLoginHandler.class.getDeclaredMethod("checkUser",
-			String.class, String.class, boolean.class, SvyID.class, LoginResult.class, Solution.class,
-			HttpServletRequest.class, jakarta.servlet.http.HttpServletResponse.class);
-		m.setAccessible(true);
-		try
-		{
-			m.invoke(null, username, password, remember, oldToken, result, solution, request, response);
-		}
-		catch (java.lang.reflect.InvocationTargetException e)
-		{
-			if (e.getCause() instanceof Exception) throw (Exception)e.getCause();
-			throw e;
-		}
-	}
-
 
 	private Solution createSolutionWithAuthType(AUTHENTICATOR_TYPE type) throws Exception
 	{

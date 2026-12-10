@@ -1,6 +1,7 @@
 package com.servoy.j2db.server.ngclient.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
@@ -65,15 +66,8 @@ public class QuerySanitizerTest extends Log4JToConsoleTest
 			sb.append('a');
 		Map<String, String[]> params = new HashMap<>();
 		params.put("k", new String[] { sb.toString() });
-		try
-		{
-			QuerySanitizer.buildQueryString(params, java.util.Collections.emptySet());
-			throw new AssertionError("Expected IllegalArgumentException for oversized parameter");
-		}
-		catch (IllegalArgumentException e)
-		{
-			// expected
-		}
+		assertThrows(IllegalArgumentException.class, () -> QuerySanitizer.buildQueryString(params, java.util.Collections.emptySet()),
+			"Expected IllegalArgumentException for oversized parameter");
 	}
 
 	@Test
@@ -85,14 +79,7 @@ public class QuerySanitizerTest extends Log4JToConsoleTest
 		{
 			params.put("k" + i, new String[] { "val" + i });
 		}
-		try
-		{
-			QuerySanitizer.buildQueryString(params, java.util.Collections.emptySet());
-			throw new AssertionError("Expected IllegalArgumentException for oversized total query");
-		}
-		catch (IllegalArgumentException e)
-		{
-			// expected
-		}
+		assertThrows(IllegalArgumentException.class, () -> QuerySanitizer.buildQueryString(params, java.util.Collections.emptySet()),
+			"Expected IllegalArgumentException for oversized total query");
 	}
 }

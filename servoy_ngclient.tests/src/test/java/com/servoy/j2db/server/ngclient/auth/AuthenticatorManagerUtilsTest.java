@@ -212,20 +212,14 @@ public class AuthenticatorManagerUtilsTest extends Log4JToConsoleTest
 	// Helpers
 	// =========================================================================
 
-	private void invokeAddCustomParameters(HttpServletRequest request, JSONObject json) throws Exception
+	private void invokeAddCustomParameters(HttpServletRequest request, JSONObject json)
 	{
-		Method m = AuthenticatorManager.class.getDeclaredMethod("addCustomParameters",
-			HttpServletRequest.class, JSONObject.class);
-		m.setAccessible(true);
-		m.invoke(null, request, json);
+		AuthenticatorManager.addCustomParameters(request, json);
 	}
 
-	private void invokeAddParsedState(String stateValue, JSONObject json) throws Exception
+	private void invokeAddParsedState(String stateValue, JSONObject json)
 	{
-		Method m = AuthenticatorManager.class.getDeclaredMethod("addParsedStateParameterToJson",
-			String.class, JSONObject.class);
-		m.setAccessible(true);
-		m.invoke(null, stateValue, json);
+		AuthenticatorManager.addParsedStateParameterToJson(stateValue, json);
 	}
 
 	private HttpServletRequest stubRequest(Map<String, String[]> params)
@@ -263,47 +257,12 @@ public class AuthenticatorManagerUtilsTest extends Log4JToConsoleTest
 	}
 
 	// =========================================================================
-	// DefaultLoginManager structural tests (no server call, so no blocking)
+	// DefaultLoginManager (no server call, so no blocking)
 	// =========================================================================
 
 	@Test
-	public void defaultLoginManager_requiresCSRFForCheckUser_notOverridden()
+	public void defaultLoginManager_requiresCSRFForCheckUser()
 	{
-		try
-		{
-			DefaultLoginManager.class.getDeclaredMethod("requiresCSRFForCheckUser");
-			fail("DefaultLoginManager must NOT override requiresCSRFForCheckUser");
-		}
-		catch (NoSuchMethodException e)
-		{
-			// expected â inherits default true from IAuthenticatorManager
-		}
 		assertTrue(new DefaultLoginManager(null).requiresCSRFForCheckUser());
-	}
-
-	@Test
-	public void defaultLoginManager_checkUser_methodExists() throws Exception
-	{
-		Method m = DefaultLoginManager.class.getDeclaredMethod("checkUser",
-			String.class, String.class, boolean.class, SvyID.class, LoginResult.class,
-			jakarta.servlet.http.HttpServletRequest.class, jakarta.servlet.http.HttpServletResponse.class);
-		assertNotNull(m);
-		assertTrue(java.lang.reflect.Modifier.isPublic(m.getModifiers()), "checkUser must be public");
-	}
-
-	@Test
-	public void defaultLoginManager_checkPermissions_methodExists() throws Exception
-	{
-		Method m = DefaultLoginManager.class.getDeclaredMethod("checkPermissions",
-			String.class, String.class, boolean.class, SvyID.class, LoginResult.class,
-			jakarta.servlet.http.HttpServletRequest.class);
-		assertNotNull(m);
-		assertTrue(java.lang.reflect.Modifier.isPublic(m.getModifiers()), "checkPermissions must be public");
-	}
-
-	@Test
-	public void defaultLoginManager_extendsAbstractAuthenticatorManager()
-	{
-		assertTrue(new DefaultLoginManager(null) instanceof AbstractAuthenticatorManager);
 	}
 }

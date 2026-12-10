@@ -289,7 +289,7 @@ public class AbstractAuthenticatorManagerBehaviourTest extends Log4JToConsoleTes
 		return solution;
 	}
 
-	static class StubRequest implements HttpServletRequest
+	public static class StubRequest implements HttpServletRequest
 	{
 		private final Map<String, String> params = new HashMap<>();
 		private final Map<String, String> headers = new HashMap<>();

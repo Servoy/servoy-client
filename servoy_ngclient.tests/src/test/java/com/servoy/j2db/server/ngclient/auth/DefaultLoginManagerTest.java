@@ -357,7 +357,8 @@ public class DefaultLoginManagerTest
 		});
 		StatelessLoginHandler.writeLoginPage(request, writeResponse, MAIN_SOLUTION_NAME, result);
 		String page = pageOutput.toString();
-		assertTrue(page.contains("login") || page.length() > 0, "Should write login page HTML");
+		// the standard login page (auth/login.html): its login form
+		assertTrue(page.contains("name=\"login_form\""), "Should write the standard login page");
 	}
 
 	// ===== Helper methods =====

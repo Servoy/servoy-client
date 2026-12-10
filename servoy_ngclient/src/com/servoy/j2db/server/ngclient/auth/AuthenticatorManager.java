@@ -163,7 +163,7 @@ public class AuthenticatorManager extends AbstractAuthenticatorManager
 		return false;
 	}
 
-	private static void addCustomParameters(HttpServletRequest request, JSONObject json)
+	static void addCustomParameters(HttpServletRequest request, JSONObject json)
 	{
 		Map<String, String[]> parameters = request.getParameterMap();
 		for (Map.Entry<String, String[]> entry : parameters.entrySet())
@@ -190,7 +190,7 @@ public class AuthenticatorManager extends AbstractAuthenticatorManager
 		}
 	}
 
-	private static void addParsedStateParameterToJson(String stateValue, JSONObject json)
+	static void addParsedStateParameterToJson(String stateValue, JSONObject json)
 	{
 		Map<String, String> params = Arrays.stream(stateValue.split("&"))
 			.map(p -> p.split("=", 2))

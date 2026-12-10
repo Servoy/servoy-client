@@ -767,13 +767,13 @@ public class StatelessLoginHandlerCSRFTest extends Log4JToConsoleTest
 		}
 	}
 
-	static class StubHttpServletResponse implements HttpServletResponse
+	public static class StubHttpServletResponse implements HttpServletResponse
 	{
 		private final StringWriter output;
 		private final List<Cookie> cookies;
 		private final Map<String, String> setHeaders = new HashMap<>();
 
-		StubHttpServletResponse(StringWriter output, List<Cookie> cookies)
+		public StubHttpServletResponse(StringWriter output, List<Cookie> cookies)
 		{
 			this.output = output;
 			this.cookies = cookies;

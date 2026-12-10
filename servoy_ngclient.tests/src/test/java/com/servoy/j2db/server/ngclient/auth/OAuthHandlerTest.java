@@ -186,7 +186,7 @@ public class OAuthHandlerTest
 	}
 
 	@Test
-	public void testGenerateOauthCall_withPKCE_plain() throws Exception
+	public void testGenerateOauthCall_withPKCE_plain_usesS256() throws Exception
 	{
 		JSONObject oauthConfig = new JSONObject();
 		oauthConfig.put("authorizationBaseUrl", "https://fakeoauth.example.com/authorize");
@@ -201,7 +201,8 @@ public class OAuthHandlerTest
 		HttpServletResponse response = createMockResponseWithWriter(output, new ArrayList<>());
 		OAuthHandler.generateOauthCall(request, response, oauthConfig);
 		String html = output.toString();
-		assertTrue(html.contains("fakeoauth.example.com") || html.contains("Auto Login") || html.isEmpty());
+		// plain is not supported: the authorization url asks for S256 and the code verifier is kept in the config
+		assertTrue(html.contains("code_challenge_method=S256"), "the authorization url must use S256");
 		assertTrue(oauthConfig.has("code_verifier"));
 	}
 
@@ -280,27 +281,21 @@ public class OAuthHandlerTest
 		assertTrue(html.contains("removeItem") || html.contains("window.location"));
 	}
 
-	// ===== handleLoginFailed tests (via reflection) =====
+	// ===== handleLoginFailed tests =====
 
 	@Test
 	public void testHandleLoginFailed_nullAuth_returnsImmediately() throws Exception
 	{
-		Method m = OAuthHandler.class.getDeclaredMethod("handleLoginFailed",
-			HttpServletRequest.class, HttpServletResponse.class, com.servoy.j2db.util.Pair.class, JSONObject.class);
-		m.setAccessible(true);
 		StringWriter output = new StringWriter();
 		HttpServletRequest request = createMockRequestForLoginPage();
 		HttpServletResponse response = createMockResponseWithWriter(output, new ArrayList<>());
-		m.invoke(null, request, response, null, null);
+		OAuthHandler.handleLoginFailed(request, response, null, null);
 		assertEquals("", output.toString());
 	}
 
 	@Test
 	public void testHandleLoginFailed_withLoginFailedUrl_redirects() throws Exception
 	{
-		Method m = OAuthHandler.class.getDeclaredMethod("handleLoginFailed",
-			HttpServletRequest.class, HttpServletResponse.class, com.servoy.j2db.util.Pair.class, JSONObject.class);
-		m.setAccessible(true);
 		final String[] redirectedTo = { null };
 		HttpServletRequest request = createMockRequestForLoginPage();
 		HttpServletResponse response = createProxy(HttpServletResponse.class, (proxy, method, args) -> {
@@ -314,23 +309,20 @@ public class OAuthHandlerTest
 		});
 		JSONObject auth = new JSONObject();
 		auth.put("login_failed_url", "https://example.com/login-failed");
-		m.invoke(null, request, response, null, auth);
+		OAuthHandler.handleLoginFailed(request, response, null, auth);
 		assertEquals("https://example.com/login-failed", redirectedTo[0]);
 	}
 
 	@Test
 	public void testHandleLoginFailed_noLoginFailedUrl_writesErrorPage() throws Exception
 	{
-		Method m = OAuthHandler.class.getDeclaredMethod("handleLoginFailed",
-			HttpServletRequest.class, HttpServletResponse.class, com.servoy.j2db.util.Pair.class, JSONObject.class);
-		m.setAccessible(true);
 		StringWriter output = new StringWriter();
 		HttpServletRequest request = createMockRequestForLoginPage();
 		HttpServletResponse response = createMockResponseWithWriter(output, new ArrayList<>());
 		JSONObject auth = new JSONObject();
-		m.invoke(null, request, response, null, auth);
-		String html = output.toString();
-		assertTrue(html.contains("error") || html.contains("contact") || html.contains("html") || html.isEmpty());
+		OAuthHandler.handleLoginFailed(request, response, null, auth);
+		// without a login failed url the error page (auth/error.html) is written
+		assertTrue(output.toString().contains("class=\"error-message\""), "the error page must be written");
 	}
 
 	// ===== redirectToAuthenticator / getConfig =====
@@ -374,11 +366,8 @@ public class OAuthHandlerTest
 		try
 		{
 			OAuthHandler.redirectToAuthenticator(createMockRequestForLoginPage(), response, mainSolution);
-			assertTrue(output.toString().contains("fakeoauth.example.com") || output.toString().contains("Auto Login"));
-		}
-		catch (Exception e)
-		{
-			// acceptable - path was exercised
+			// the auto login page goes to the authorization url of the config the authenticator returned
+			assertTrue(output.toString().contains("fakeoauth.example.com/authorize"), "the page must go to the authorization url");
 		}
 		finally
 		{
@@ -1344,10 +1333,8 @@ public class OAuthHandlerTest
 		HttpServletResponse response) throws Exception
 	{
 		OAuthHandler handler = new OAuthHandler(solution);
-		java.lang.reflect.Method m = OAuthHandler.class.getDeclaredMethod("refreshOAuthTokenIfPossible",
-			LoginResult.class, SvyID.class, HttpServletRequest.class, HttpServletResponse.class);
-		m.setAccessible(true);
-		return ((Boolean)m.invoke(handler, result, oldToken, request, response)).booleanValue();
+		// checkUser only delegates to refreshOAuthTokenIfPossible (the user name, password and remember flag are not used)
+		return handler.checkUser(null, null, false, oldToken, result, request, response);
 	}
 
 	@SuppressWarnings("unchecked")

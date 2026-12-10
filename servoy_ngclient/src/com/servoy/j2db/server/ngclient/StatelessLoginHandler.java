@@ -165,7 +165,7 @@ public class StatelessLoginHandler
 		return result;
 	}
 
-	private static void checkUser(String username, String password, boolean remember, SvyID oldToken, LoginResult result, Solution solution,
+	static void checkUser(String username, String password, boolean remember, SvyID oldToken, LoginResult result, Solution solution,
 		HttpServletRequest request, HttpServletResponse response)
 	{
 		boolean verified = false;
@@ -189,7 +189,7 @@ public class StatelessLoginHandler
 	/**
 	 * This method is similar to checkUser, except for the OAUTH authenticator when it only calls the authenticator (does not refresh the oauth provider token)
 	 */
-	private static void checkPermissions(String username, String password, boolean remember, SvyID oldToken, LoginResult result,
+	static void checkPermissions(String username, String password, boolean remember, SvyID oldToken, LoginResult result,
 		Solution solution, HttpServletRequest request) throws ServletException
 	{
 		log.atInfo().log(() -> "Checking permissions for user " + username + " with authenticator " + solution.getAuthenticator().name());

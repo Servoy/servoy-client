@@ -255,7 +255,7 @@ public abstract class AbstractAuthenticatorManager implements IAuthenticatorMana
 		response.getWriter().write(result);
 	}
 
-	private static Map<String, String> convertReturnValueToMap(String returnValue)
+	static Map<String, String> convertReturnValueToMap(String returnValue)
 	{
 		Map<String, String> map = new HashMap<>();
 		try

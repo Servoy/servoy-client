@@ -112,42 +112,6 @@ public class AuthenticatorManagerInstanceTest extends Log4JToConsoleTest
 	}
 
 	// =========================================================================
-	// Verify methods are no longer static where they should be instance methods
-	// =========================================================================
-
-	@Test
-	public void oauthHandler_refreshOAuthTokenIfPossible_isNotStatic() throws Exception
-	{
-		Method method = OAuthHandler.class.getDeclaredMethod("refreshOAuthTokenIfPossible",
-			LoginResult.class, SvyID.class, HttpServletRequest.class, HttpServletResponse.class);
-		assertFalse(Modifier.isStatic(method.getModifiers()), "refreshOAuthTokenIfPossible must not be static");
-	}
-
-	@Test
-	public void oauthHandler_refreshOAuthTokenIfPossible_isPrivate() throws Exception
-	{
-		Method method = OAuthHandler.class.getDeclaredMethod("refreshOAuthTokenIfPossible",
-			LoginResult.class, SvyID.class, HttpServletRequest.class, HttpServletResponse.class);
-		assertTrue(Modifier.isPrivate(method.getModifiers()), "refreshOAuthTokenIfPossible must be private");
-	}
-
-	@Test
-	public void abstractAuthenticatorManager_writeSecuredHtmlResponse_isProtected() throws Exception
-	{
-		Method method = AbstractAuthenticatorManager.class.getDeclaredMethod("writeSecuredHtmlResponse",
-			HttpServletRequest.class, HttpServletResponse.class, String.class, long.class, ContentSecurityPolicyConfig.class);
-		assertTrue(Modifier.isProtected(method.getModifiers()), "writeSecuredHtmlResponse must be protected");
-	}
-
-	@Test
-	public void abstractAuthenticatorManager_writeSecuredHtmlResponse_isStatic() throws Exception
-	{
-		Method method = AbstractAuthenticatorManager.class.getDeclaredMethod("writeSecuredHtmlResponse",
-			HttpServletRequest.class, HttpServletResponse.class, String.class, long.class, ContentSecurityPolicyConfig.class);
-		assertTrue(Modifier.isStatic(method.getModifiers()), "writeSecuredHtmlResponse must be static (shared utility)");
-	}
-
-	// =========================================================================
 	// requiresCSRFForCheckUser contract: only OAuth returns false
 	// =========================================================================
 
@@ -250,28 +214,6 @@ public class AuthenticatorManagerInstanceTest extends Log4JToConsoleTest
 	{
 		AuthenticatorManager manager = new AuthenticatorManager(null);
 		assertFalse(manager instanceof ITokenRevocable, "AuthenticatorManager must NOT implement ITokenRevocable");
-	}
-
-	// =========================================================================
-	// Verify StatelessLoginHandler.checkUser no longer references AUTHENTICATOR_TYPE
-	// (structural test via reflection â no if/else on type in the method)
-	// =========================================================================
-
-	@Test
-	public void statelessLoginHandler_checkUser_noAuthenticatorTypeReference() throws Exception
-	{
-		Method method = com.servoy.j2db.server.ngclient.StatelessLoginHandler.class.getDeclaredMethod(
-			"checkUser", String.class, String.class, boolean.class, SvyID.class, LoginResult.class,
-			Solution.class, HttpServletRequest.class, HttpServletResponse.class);
-		method.setAccessible(true);
-
-		// Verify the method signature does not have Solution.AUTHENTICATOR_TYPE in its bytecode
-		// We do this by checking the method doesn't have type-specific branching by examining
-		// that the parameter list uses IAuthenticatorManager (tested via factory) not AUTHENTICATOR_TYPE
-		// The real proof is that we got here without AUTHENTICATOR_TYPE imports being needed
-		assertNotNull(method, "checkUser method must exist");
-		assertEquals(Modifier.PRIVATE, method.getModifiers() & Modifier.PRIVATE, "checkUser must be private");
-		assertEquals(Modifier.STATIC, method.getModifiers() & Modifier.STATIC, "checkUser must be static");
 	}
 
 	// =========================================================================

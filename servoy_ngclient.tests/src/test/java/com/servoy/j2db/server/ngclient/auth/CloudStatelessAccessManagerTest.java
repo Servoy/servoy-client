@@ -266,7 +266,7 @@ public class CloudStatelessAccessManagerTest
 	}
 
 	@Test
-	public void testGetCloudLoginPage_cloudReturnsError_returnsNull() throws Exception
+	public void testGetCloudLoginPage_cloudReturnsError_fallsBackToStandardPage() throws Exception
 	{
 		lastCloudStatusCode = 500;
 		lastCloudResponse = new JSONObject().put("error", "Internal server error");
@@ -274,7 +274,7 @@ public class CloudStatelessAccessManagerTest
 		HttpServletRequest request = createMockRequest();
 		String result = invokeGetCloudLoginPage(request);
 
-		assertTrue(result == null || !result.contains("login_form"));
+		assertEquals(standardLoginPage(request), result);
 	}
 
 	// ===== checkCloudPermissions - with tenants =====
@@ -1002,7 +1002,8 @@ public class CloudStatelessAccessManagerTest
 
 		assertTrue(verified);
 		String output = writer.toString();
-		assertTrue(output.contains("<form>") || output.contains("<input") || output.contains("test"));
+		// the html the cloud returned is written (with the hidden fields the manager adds to its form)
+		assertTrue(output.contains("<input name='test'>"), "the cloud html must be written");
 	}
 
 	@Test
@@ -2579,7 +2580,7 @@ public class CloudStatelessAccessManagerTest
 	}
 
 	@Test
-	public void testGetCloudLoginPage_noHtmlInResponse_returnsNull() throws Exception
+	public void testGetCloudLoginPage_noHtmlInResponse_fallsBackToStandardPage() throws Exception
 	{
 		// Cloud returns 200 but no "html" key
 		JSONObject response = new JSONObject();
@@ -2590,8 +2591,8 @@ public class CloudStatelessAccessManagerTest
 		HttpServletRequest request = createMockRequest();
 		String result = invokeGetCloudLoginPage(request);
 
-		// Should return the loginHtml parameter (null in this case)
-		assertTrue(result == null);
+		// no cloud page: the standard login page
+		assertEquals(standardLoginPage(request), result);
 	}
 
 	@Test
@@ -2654,25 +2655,33 @@ public class CloudStatelessAccessManagerTest
 	@Test
 	public void testAddContentSecurityPolicyHeader_addsCloudUrlToScriptAndStyleSrc() throws Exception
 	{
-		HttpServletRequest request = createMockRequest();
+		// a browser that supports content security policy level 3, so the header is written
+		HttpServletRequest browserRequest = createMockRequest();
+		HttpServletRequest request = (HttpServletRequest)Proxy.newProxyInstance(HttpServletRequest.class.getClassLoader(),
+			new Class< ? >[] { HttpServletRequest.class }, (proxy, method, args) -> {
+				if ("getHeader".equals(method.getName()) && "user-agent".equals(args[0]))
+				{
+					return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+				}
+				return method.invoke(browserRequest, args);
+			});
 		Map<String, List<String>> responseHeaders = new HashMap<>();
 		HttpServletResponse mockResponse = createMockResponseWithHeaders(responseHeaders);
 
 		manager.addContentSecurityPolicyHeader(request, mockResponse);
 
-		// Since our mock request returns "Mozilla/5.0" for user-agent, CSP may or may not be generated
-		// depending on whether the user-agent is considered to support CSP level 3.
-		// The test verifies the method doesn't throw.
-		// If CSP is generated, it should contain the cloud URL in script-src and style-src
-		if (!responseHeaders.isEmpty())
+		// the cloud url, as CloudStatelessAccessManager.BASE_CLOUD_URL reads it
+		String cloudUrl = System.getProperty("servoy.api.url", "https://middleware-prod.unifiedui.servoy-cloud.eu");
+		List<String> cspValues = responseHeaders.get("Content-Security-Policy");
+		assertNotNull(cspValues, "the content security policy header must be written");
+		Map<String, String> directives = new HashMap<>();
+		for (String directive : cspValues.get(0).split(";"))
 		{
-			List<String> cspValues = responseHeaders.get("Content-Security-Policy");
-			if (cspValues != null && !cspValues.isEmpty())
-			{
-				String csp = cspValues.get(0);
-				assertTrue(csp.contains("script-src") || csp.contains("style-src"));
-			}
+			String[] parts = directive.trim().split(" ", 2);
+			directives.put(parts[0], parts.length > 1 ? parts[1] : "");
 		}
+		assertTrue(directives.get("script-src").contains(cloudUrl), "script-src must allow the cloud url: " + directives.get("script-src"));
+		assertTrue(directives.get("style-src").contains(cloudUrl), "style-src must allow the cloud url: " + directives.get("style-src"));
 	}
 
 	// ===== buildQueryString - additional coverage =====
@@ -3413,11 +3422,16 @@ public class CloudStatelessAccessManagerTest
 		return (T)Proxy.newProxyInstance(getClass().getClassLoader(), new Class< ? >[] { iface }, handler);
 	}
 
+	/** the login page of the manager: the cloud login page, or the standard login page when the cloud gives none */
 	private String invokeGetCloudLoginPage(HttpServletRequest request) throws Exception
 	{
-		Method m = CloudStatelessAccessManager.class.getDeclaredMethod("getCloudLoginPage", HttpServletRequest.class);
-		m.setAccessible(true);
-		return (String)m.invoke(manager, request);
+		return manager.getLoginHTML(request, null);
+	}
+
+	/** the standard login page, which the cloud manager falls back to */
+	private String standardLoginPage(HttpServletRequest request) throws Exception
+	{
+		return new DefaultLoginManager(cloudSolution).getLoginHTML(request, null);
 	}
 
 	private HttpClient createMockHttpClient()

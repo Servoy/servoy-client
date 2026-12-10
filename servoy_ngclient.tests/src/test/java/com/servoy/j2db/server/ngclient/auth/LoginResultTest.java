@@ -2,6 +2,7 @@ package com.servoy.j2db.server.ngclient.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -175,5 +176,44 @@ public class LoginResultTest
 		assertEquals("{\"msg\":\"hello\"}", result.getReturnValue());
 		assertEquals("<html/>", result.getCustomHtml());
 		assertTrue(result.isResponseHandled());
+	}
+
+	@Test
+	public void testIntegration_authenticatedWithTokenFlow()
+	{
+		LoginResult result = LoginResult.authenticated("jwt.token.value");
+		assertTrue(result.isAuthenticated());
+		assertNotNull(result.getToken());
+		assertNull(result.getCustomHtml());
+		assertFalse(result.isResponseHandled());
+	}
+
+	@Test
+	public void testIntegration_needsLoginFlow()
+	{
+		LoginResult result = LoginResult.needsLogin();
+		assertFalse(result.isAuthenticated());
+		assertNull(result.getToken());
+		assertNull(result.getCustomHtml());
+		assertFalse(result.isResponseHandled());
+	}
+
+	@Test
+	public void testIntegration_needsLoginWithCloudCustomHtml()
+	{
+		String cloudHtml = "<html><head></head><body>Cloud SSO page</body></html>";
+		LoginResult result = LoginResult.needsLogin(cloudHtml);
+		assertFalse(result.isAuthenticated());
+		assertNotNull(result.getCustomHtml());
+		assertTrue(result.getCustomHtml().startsWith("<"));
+	}
+
+	@Test
+	public void testIntegration_handledForOAuthExtractFromFragment()
+	{
+		LoginResult result = LoginResult.handled();
+		assertFalse(result.isAuthenticated());
+		assertTrue(result.isResponseHandled());
+		assertNull(result.getToken());
 	}
 }

@@ -213,7 +213,7 @@ public class OAuthHandler extends AbstractAuthenticatorManager implements IToken
 		return result;
 	}
 
-	private static void handleLoginFailed(HttpServletRequest req, HttpServletResponse resp, Pair<FlattenedSolution, Boolean> _fs, JSONObject auth)
+	static void handleLoginFailed(HttpServletRequest req, HttpServletResponse resp, Pair<FlattenedSolution, Boolean> _fs, JSONObject auth)
 	{
 		if (auth == null) return;
 		String loginFailedUrl = auth.optString(OAuthParameters.login_failed_url.name(), null);
@@ -326,7 +326,7 @@ public class OAuthHandler extends AbstractAuthenticatorManager implements IToken
 	//TODO refactor (Angular)IndexPageFilter?
 	public static final String SOLUTIONS_PATH = "/solution/";
 
-	private static String getSolutionNameFromURI(String uri)
+	static String getSolutionNameFromURI(String uri)
 	{
 		int solutionIndex = uri.indexOf(SOLUTIONS_PATH);
 		int solutionEndIndex = uri.indexOf("/", solutionIndex + SOLUTIONS_PATH.length() + 1);
