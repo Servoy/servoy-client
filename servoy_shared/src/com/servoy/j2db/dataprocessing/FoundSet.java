@@ -177,7 +177,7 @@ public abstract class FoundSet
 	public static final Map<String, JsMethod> jsFunctions = DefaultJavaScope.getJsFunctions(FoundSet.class);
 
 	// null until the first js function is accessed on this foundset
-	private volatile JsFunctionCache jsFunctionCache;
+	volatile JsFunctionCache jsFunctionCache;
 
 	protected final FoundSetManager fsm;
 	protected final RowManager rowManager;

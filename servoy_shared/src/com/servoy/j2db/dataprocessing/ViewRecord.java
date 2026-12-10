@@ -73,7 +73,7 @@ public final class ViewRecord implements IRecordInternal, IJSBaseSQLRecord, Scri
 	public static final Map<String, JsMethod> jsFunctions = DefaultJavaScope.getJsFunctions(ViewRecord.class);
 
 	// null until the first js function is accessed on this instance
-	private volatile JsFunctionCache jsFunctionCache;
+	volatile JsFunctionCache jsFunctionCache;
 
 	public static final String VIEW_RECORD = "ViewRecord"; //$NON-NLS-1$
 

@@ -18,7 +18,6 @@
 package com.servoy.j2db.dataprocessing;
 
 import static com.servoy.base.query.IQueryConstants.LEFT_OUTER_JOIN;
-import static com.servoy.j2db.testutils.JsFunctionCacheProbe.readCache;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -29,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Dimension;
+import java.lang.reflect.Field;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -534,5 +534,21 @@ class FoundSetJsFunctionIsolationTest
 			assertEquals(expected, ((Number)cx.evaluateString(top, "rfs.getMaxRecordIndex.apply(rfs, [])", "test", 1, null)).intValue());
 			assertEquals("true", Context.toString(cx.evaluateString(top, "String(rfs.getMaxRecordIndex instanceof Function)", "test", 1, null)));
 		}
+	}
+
+	/** the function cache of an owner, null until its first js function was looked up */
+	private static Object readCache(Object owner) throws ReflectiveOperationException
+	{
+		if (owner instanceof FoundSet foundSet) return foundSet.jsFunctionCache;
+		if (owner instanceof Record record) return record.jsFunctionCache;
+		if (owner instanceof FindState findState)
+		{
+			// FindState keeps its cache field private: it is Serializable without a declared serialVersionUID, and a
+			// private transient field is left out of the computed one, which a package-private field would change
+			Field field = FindState.class.getDeclaredField("jsFunctionCache");
+			field.setAccessible(true);
+			return field.get(findState);
+		}
+		throw new IllegalArgumentException("not a js function cache owner of this test: " + owner);
 	}
 }

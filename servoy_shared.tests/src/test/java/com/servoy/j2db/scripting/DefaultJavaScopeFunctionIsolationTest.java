@@ -79,7 +79,6 @@ import com.servoy.j2db.dataprocessing.datasource.ViewDataSource;
 import com.servoy.j2db.querybuilder.impl.QBColumns;
 import com.servoy.j2db.querybuilder.impl.QBJoins;
 import com.servoy.j2db.scripting.DefaultJavaScope.JsMethod;
-import com.servoy.j2db.testutils.JsFunctionCacheProbe;
 
 /**
  * SVY-21334: the js functions of a {@link DefaultJavaScope} must not be shared between owners (clients). The static cache only holds
@@ -251,17 +250,17 @@ class DefaultJavaScopeFunctionIsolationTest
 			ScriptableObject top = newTopLevel();
 			IsolationTestScope owner = new IsolationTestScope("a", top);
 
-			assertNull(JsFunctionCacheProbe.readCache(owner), "no cache allocated up front");
+			assertNull(owner.jsFunctionCache, "no cache allocated up front");
 
 			assertSame(Scriptable.NOT_FOUND, owner.get("nope", owner));
-			assertNull(JsFunctionCacheProbe.readCache(owner), "a non function lookup must not allocate the cache");
+			assertNull(owner.jsFunctionCache, "a non function lookup must not allocate the cache");
 
 			function(owner.get("hello", owner));
-			Object cache = JsFunctionCacheProbe.readCache(owner);
+			Object cache = owner.jsFunctionCache;
 			assertNotNull(cache, "first function access creates the cache");
 
 			function(owner.get("describe", owner));
-			assertSame(cache, JsFunctionCacheProbe.readCache(owner), "the same cache is kept for further functions");
+			assertSame(cache, owner.jsFunctionCache, "the same cache is kept for further functions");
 		}
 
 		@Test

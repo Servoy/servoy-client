@@ -56,7 +56,7 @@ public class MenuItemRecord implements IRecordInternal, Scriptable, IJSBaseRecor
 	public static final String MENUITEM_RELATION_NAME = "children_menu_items"; //$NON-NLS-1$
 
 	// null until the first js function is accessed on this instance
-	private volatile JsFunctionCache jsFunctionCache;
+	volatile JsFunctionCache jsFunctionCache;
 
 	private final Map<String, Object> values = new HashMap<>();
 	private final MenuFoundSet foundset;

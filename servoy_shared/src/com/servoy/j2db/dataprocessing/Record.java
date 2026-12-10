@@ -94,7 +94,7 @@ public class Record implements Scriptable, SymbolScriptable, IRecordInternal, IJ
 	public static final Map<String, JsMethod> jsFunctions = DefaultJavaScope.getJsFunctions(Record.class);
 
 	// null until the first js function is accessed on this record
-	private volatile JsFunctionCache jsFunctionCache;
+	volatile JsFunctionCache jsFunctionCache;
 
 	public static final ThreadLocal<Boolean> VALIDATE_CALCS = new ThreadLocal<Boolean>();
 

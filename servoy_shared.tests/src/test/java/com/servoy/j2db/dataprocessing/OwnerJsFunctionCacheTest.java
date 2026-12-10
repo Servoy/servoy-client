@@ -17,8 +17,6 @@
 
 package com.servoy.j2db.dataprocessing;
 
-import static com.servoy.j2db.testutils.JsFunctionCacheProbe.findField;
-import static com.servoy.j2db.testutils.JsFunctionCacheProbe.readCache;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -303,7 +301,7 @@ class OwnerJsFunctionCacheTest
 		@DisplayName("function cache field of a Serializable owner is transient")
 		void cacheFieldIsTransient(String ownerName, Class< ? > ownerClass) throws Exception
 		{
-			assertTrue(Modifier.isTransient(findField(ownerClass).getModifiers()), ownerName + ".jsFunctionCache must be transient");
+			assertTrue(Modifier.isTransient(ownerClass.getDeclaredField("jsFunctionCache").getModifiers()), ownerName + ".jsFunctionCache must be transient");
 		}
 
 		static Stream<Arguments> transientOwners()
@@ -335,5 +333,14 @@ class OwnerJsFunctionCacheTest
 			assertSame(copy, fn.getParentScope());
 			assertNotSame(ds.get("getMaxRowIndex", ds), fn);
 		}
+	}
+
+	/** the function cache of an owner, null until its first js function was looked up */
+	private static Object readCache(Object owner)
+	{
+		if (owner instanceof JSDataSet dataset) return dataset.jsFunctionCache;
+		if (owner instanceof MenuItemRecord menuItemRecord) return menuItemRecord.jsFunctionCache;
+		if (owner instanceof ViewRecord viewRecord) return viewRecord.jsFunctionCache;
+		throw new IllegalArgumentException("not a js function cache owner of this test: " + owner);
 	}
 }

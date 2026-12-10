@@ -76,7 +76,7 @@ public abstract class DefaultJavaScope extends DefaultScope implements IJavaScri
 
 	private boolean filled;
 	private final Map<String, JsMethod> jsFunctions;
-	private volatile JsFunctionCache jsFunctionCache;
+	volatile JsFunctionCache jsFunctionCache;
 
 	protected DefaultJavaScope(Scriptable scriptParent, Map<String, JsMethod> jsFunctions)
 	{

@@ -101,7 +101,7 @@ public class JSDataSet implements Wrapper, IDelegate<IDataSet>, Scriptable, Symb
 	public static final Map<String, JsMethod> jsFunctions = DefaultJavaScope.getJsFunctions(JSDataSet.class);
 
 	// null until the first js function is accessed on this instance
-	private transient volatile JsFunctionCache jsFunctionCache;
+	transient volatile JsFunctionCache jsFunctionCache;
 
 	private static JSDataSet prototype = new JSDataSet();
 
