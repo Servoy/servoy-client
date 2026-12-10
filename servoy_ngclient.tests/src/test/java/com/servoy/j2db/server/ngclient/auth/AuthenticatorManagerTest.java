@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -36,6 +35,8 @@ import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.server.shared.IServiceRegistry;
 import com.servoy.j2db.util.UUID;
+import com.servoy.j2db.persistence.ChangeHandler;
+import com.servoy.j2db.persistence.IValidateName;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -417,15 +418,14 @@ public class AuthenticatorManagerTest
 
 	// ===== Helper methods =====
 
+	/** the persistence objects of these tests get any name */
+	private static final IValidateName ANY_NAME = (nameToCheck, skipElementUuid, searchContext, sqlRelated) -> {
+	};
+
 	private void addLoginHtmlMedia(Solution solution, String htmlContent) throws Exception
 	{
-		Constructor<com.servoy.j2db.persistence.Media> mediaCtor = com.servoy.j2db.persistence.Media.class.getDeclaredConstructor(
-			com.servoy.j2db.persistence.ISupportChilds.class, UUID.class);
-		mediaCtor.setAccessible(true);
-		com.servoy.j2db.persistence.Media media = mediaCtor.newInstance(solution, UUID.randomUUID());
-		media.setName("login.html");
+		com.servoy.j2db.persistence.Media media = solution.createNewMedia(ANY_NAME, "login.html");
 		media.setPermMediaData(htmlContent.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-		solution.addChild(media);
 	}
 
 	private Solution createSolution(String name, int solutionType, String modulesNames) throws Exception
@@ -433,9 +433,10 @@ public class AuthenticatorManagerTest
 		SolutionMetaData metaData = new SolutionMetaData(UUID.randomUUID(), name, IRepository.SOLUTIONS, 1, 1);
 		metaData.setSolutionType(solutionType);
 
-		Constructor<Solution> ctor = Solution.class.getDeclaredConstructor(IRepository.class, SolutionMetaData.class);
-		ctor.setAccessible(true);
-		Solution sol = ctor.newInstance(createMockRepository(), metaData);
+		AuthenticatorManagerInstanceTest.AuthTestRepository repository = new AuthenticatorManagerInstanceTest.AuthTestRepository();
+		Solution sol = (Solution)repository.createRootObject(metaData);
+		sol.setChangeHandler(new ChangeHandler(repository));
+		sol.setRepository(createMockRepository());
 		if (modulesNames != null)
 		{
 			sol.setModulesNames(modulesNames);

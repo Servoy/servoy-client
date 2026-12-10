@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -40,6 +39,8 @@ import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.server.shared.IServiceRegistry;
 import com.servoy.j2db.util.UUID;
+import com.servoy.j2db.persistence.ChangeHandler;
+import com.servoy.j2db.persistence.IValidateName;
 
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.Cookie;
@@ -1335,6 +1336,10 @@ public class OAuthHandlerTest
 
 	// ===== Helper methods =====
 
+	/** the persistence objects of these tests get any name */
+	private static final IValidateName ANY_NAME = (nameToCheck, skipElementUuid, searchContext, sqlRelated) -> {
+	};
+
 	private boolean invokeRefreshOAuthTokenIfPossible(Solution solution, LoginResult result, SvyID oldToken, HttpServletRequest request,
 		HttpServletResponse response) throws Exception
 	{
@@ -1385,9 +1390,10 @@ public class OAuthHandlerTest
 	{
 		SolutionMetaData metaData = new SolutionMetaData(UUID.randomUUID(), name, IRepository.SOLUTIONS, 1, 1);
 		metaData.setSolutionType(solutionType);
-		Constructor<Solution> ctor = Solution.class.getDeclaredConstructor(IRepository.class, SolutionMetaData.class);
-		ctor.setAccessible(true);
-		Solution sol = ctor.newInstance(createMockRepository(), metaData);
+		AuthenticatorManagerInstanceTest.AuthTestRepository repository = new AuthenticatorManagerInstanceTest.AuthTestRepository();
+		Solution sol = (Solution)repository.createRootObject(metaData);
+		sol.setChangeHandler(new ChangeHandler(repository));
+		sol.setRepository(createMockRepository());
 		if (modulesNames != null)
 		{
 			sol.setModulesNames(modulesNames);
@@ -1397,14 +1403,8 @@ public class OAuthHandlerTest
 
 	private void addGetOAuthConfigMethod(Solution module) throws Exception
 	{
-		// Create a ScriptMethod with name "getOAuthConfig" and scope "globals" and add it as a child
-		Constructor<com.servoy.j2db.persistence.ScriptMethod> smCtor = com.servoy.j2db.persistence.ScriptMethod.class.getDeclaredConstructor(
-			com.servoy.j2db.persistence.ISupportChilds.class, UUID.class);
-		smCtor.setAccessible(true);
-		com.servoy.j2db.persistence.ScriptMethod sm = smCtor.newInstance(module, UUID.randomUUID());
-		sm.setName("getOAuthConfig");
-		sm.setScopeName("globals");
-		module.addChild(sm);
+		// a global method "getOAuthConfig" in the scope "globals"
+		module.createNewGlobalScriptMethod(ANY_NAME, "globals", "getOAuthConfig");
 	}
 
 	private IRepository createMockRepository()

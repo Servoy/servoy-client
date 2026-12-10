@@ -309,9 +309,7 @@ public class AuthenticatorManagerInstanceTest extends Log4JToConsoleTest
 	{
 		Solution solution = createSolutionWithAuthType(AUTHENTICATOR_TYPE.DEFAULT);
 		DefaultLoginManager manager = new DefaultLoginManager(solution);
-		java.lang.reflect.Field field = AbstractAuthenticatorManager.class.getDeclaredField("solution");
-		field.setAccessible(true);
-		assertEquals(solution, field.get(manager), "Manager must hold the solution instance");
+		assertEquals(solution, manager.solution, "Manager must hold the solution instance");
 	}
 
 	// =========================================================================

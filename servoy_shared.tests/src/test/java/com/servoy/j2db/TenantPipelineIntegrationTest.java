@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.beans.PropertyChangeEvent;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -24,6 +23,7 @@ import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.util.UUID;
+import com.servoy.j2db.testutils.InMemRepository;
 
 /**
  * Integration tests for the tenant value pipeline (SVY-21382):
@@ -445,10 +445,9 @@ public class TenantPipelineIntegrationTest
 	{
 		SolutionMetaData metaData = new SolutionMetaData(UUID.randomUUID(), name, IRepository.SOLUTIONS, 1, 1);
 		metaData.setSolutionType(solutionType);
-		Constructor<Solution> ctor = Solution.class.getDeclaredConstructor(IRepository.class, SolutionMetaData.class);
-		ctor.setAccessible(true);
-		IRepository mockRepo = createProxy(IRepository.class, (proxy, method, args) -> getDefaultReturnValue(method));
-		return ctor.newInstance(mockRepo, metaData);
+		Solution solution = (Solution)new InMemRepository().createRootObject(metaData);
+		solution.setRepository(createProxy(IRepository.class, (proxy, method, args) -> getDefaultReturnValue(method)));
+		return solution;
 	}
 
 	@SuppressWarnings("unchecked")

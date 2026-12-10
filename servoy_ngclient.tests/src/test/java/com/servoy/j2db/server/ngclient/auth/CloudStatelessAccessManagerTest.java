@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -3678,9 +3677,9 @@ public class CloudStatelessAccessManagerTest
 	{
 		SolutionMetaData metaData = new SolutionMetaData(UUID.randomUUID(), name, IRepository.SOLUTIONS, 1, 1);
 		metaData.setSolutionType(solutionType);
-		Constructor<Solution> ctor = Solution.class.getDeclaredConstructor(IRepository.class, SolutionMetaData.class);
-		ctor.setAccessible(true);
-		Solution sol = ctor.newInstance(createMockRepository(), metaData);
+		AuthenticatorManagerInstanceTest.AuthTestRepository repository = new AuthenticatorManagerInstanceTest.AuthTestRepository();
+		Solution sol = (Solution)repository.createRootObject(metaData);
+		sol.setRepository(createMockRepository());
 		if (modulesNames != null)
 		{
 			sol.setModulesNames(modulesNames);

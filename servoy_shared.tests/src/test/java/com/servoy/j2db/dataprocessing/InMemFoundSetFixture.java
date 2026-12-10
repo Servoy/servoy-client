@@ -24,7 +24,6 @@ import static org.mockito.Mockito.when;
 
 import java.rmi.RemoteException;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -39,23 +38,16 @@ import com.servoy.j2db.IApplication;
 import com.servoy.j2db.IPersistIndex;
 import com.servoy.j2db.J2DBGlobals;
 import com.servoy.j2db.PersistIndexCache;
-import com.servoy.j2db.persistence.AbstractRepository;
-import com.servoy.j2db.persistence.ChangeHandler;
 import com.servoy.j2db.persistence.Column;
-import com.servoy.j2db.persistence.ContentSpec;
 import com.servoy.j2db.persistence.IItemChangeListener;
 import com.servoy.j2db.persistence.IPersist;
-import com.servoy.j2db.persistence.IRepository;
-import com.servoy.j2db.persistence.IRootObject;
 import com.servoy.j2db.persistence.IServer;
 import com.servoy.j2db.persistence.ITable;
 import com.servoy.j2db.persistence.QuerySet;
 import com.servoy.j2db.persistence.QueryString;
 import com.servoy.j2db.persistence.RepositoryException;
-import com.servoy.j2db.persistence.RootObjectMetaData;
 import com.servoy.j2db.persistence.ServerSettings;
 import com.servoy.j2db.persistence.Solution;
-import com.servoy.j2db.persistence.StaticContentSpecLoader;
 import com.servoy.j2db.persistence.Table;
 import com.servoy.j2db.query.ColumnType;
 import com.servoy.j2db.query.ISQLCondition;
@@ -65,8 +57,8 @@ import com.servoy.j2db.query.QuerySelect;
 import com.servoy.j2db.query.SetCondition;
 import com.servoy.j2db.scripting.IExecutingEnviroment;
 import com.servoy.j2db.scripting.SolutionScope;
+import com.servoy.j2db.testutils.InMemRepository;
 import com.servoy.j2db.util.SafeArrayList;
-import com.servoy.j2db.util.UUID;
 
 /**
  * A real {@link FoundSetManager} on in memory data, without a client: the application is a mock that answers what the foundset code asks (the
@@ -125,10 +117,7 @@ final class InMemFoundSetFixture
 	/** a new empty solution in an in memory repository, whose create-new methods work */
 	static Solution newSolution(String name) throws RepositoryException
 	{
-		Repository repository = new Repository();
-		Solution solution = (Solution)repository.createNewRootObject(name, IRepository.SOLUTIONS, UUID.randomUUID());
-		solution.setChangeHandler(new ChangeHandler(repository));
-		return solution;
+		return InMemRepository.newSolution(name);
 	}
 
 	/** the server of the in memory datasources, as a server proxy of the solution */
@@ -264,81 +253,5 @@ final class InMemFoundSetFixture
 			}
 		}
 		return result;
-	}
-
-	/** an in memory repository holding one solution */
-	private static final class Repository extends AbstractRepository
-	{
-		private RootObjectMetaData metaData;
-		private IRootObject rootObject;
-
-		Repository()
-		{
-			super(null);
-		}
-
-		@Override
-		public IRootObject createNewRootObject(String name, int objectTypeId, UUID uuid) throws RepositoryException
-		{
-			metaData = createRootObjectMetaData(uuid, name, objectTypeId, 1, 1);
-			rootObject = createRootObject(metaData);
-			return rootObject;
-		}
-
-		@Override
-		protected Collection<RootObjectMetaData> loadRootObjectMetaDatas()
-		{
-			return Arrays.asList(metaData);
-		}
-
-		@Override
-		protected IRootObject loadRootObject(RootObjectMetaData romd, int releaseNumber)
-		{
-			return rootObject;
-		}
-
-		@Override
-		protected ContentSpec loadContentSpec()
-		{
-			return StaticContentSpecLoader.getContentSpec();
-		}
-
-		@Override
-		public void setUserProperties(int systemUserId, @SuppressWarnings("rawtypes") Map props)
-		{
-		}
-
-		@Override
-		public void setRootObjectActiveRelease(UUID rootObjectId, int releaseNumber)
-		{
-		}
-
-		@Override
-		public long[] getActiveRootObjectsLastModified(UUID[] rootObjectIds)
-		{
-			return null;
-		}
-
-		@Override
-		public byte[] getMediaBlob(int blob_id)
-		{
-			return null;
-		}
-
-		@Override
-		public Properties getUserProperties(int user_id)
-		{
-			return null;
-		}
-
-		@Override
-		public void restoreObjectToCurrentRelease(IPersist persist)
-		{
-		}
-
-		@Override
-		public void updateRootObject(IRootObject root)
-		{
-		}
 	}
 }

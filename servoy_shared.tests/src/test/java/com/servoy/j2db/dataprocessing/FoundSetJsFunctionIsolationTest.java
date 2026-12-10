@@ -29,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Dimension;
-import java.lang.reflect.Method;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -355,9 +354,7 @@ class FoundSetJsFunctionIsolationTest
 			NativeJavaMethod originalFunction = function(original.get("getDataSource", top));
 			assertNotNull(readCache(original));
 
-			Method cloneMethod = FoundSet.class.getDeclaredMethod("clone");
-			cloneMethod.setAccessible(true);
-			FoundSet copy = (FoundSet)cloneMethod.invoke(original);
+			FoundSet copy = (FoundSet)original.clone();
 
 			assertNull(readCache(copy), "clone must start with an empty function cache");
 			assertNotNull(readCache(original), "clone must not reset the cache of the original");
