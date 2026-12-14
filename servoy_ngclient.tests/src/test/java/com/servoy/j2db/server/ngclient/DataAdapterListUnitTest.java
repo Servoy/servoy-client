@@ -59,7 +59,6 @@ import com.servoy.j2db.EncryptionHandler;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.IDebugClient;
 import com.servoy.j2db.dataprocessing.FoundSetEvent;
-import com.servoy.j2db.dataprocessing.IDataAdapter;
 import com.servoy.j2db.dataprocessing.IFoundSetEventListener;
 import com.servoy.j2db.dataprocessing.IFoundSetInternal;
 import com.servoy.j2db.dataprocessing.IModificationListener;
@@ -1209,15 +1208,6 @@ class DataAdapterListUnitTest
 		void existingValueIsNotReplacedByZero()
 		{
 			assertEquals("7", DataAdapterList.processValue("7", "maxRecordIndex", null));
-		}
-
-		@Test
-		void dataAdapterIsNeverTreatedAsAnAggregate()
-		{
-			IDataAdapter adapter = mock(IDataAdapter.class);
-			when(adapter.getDataProviderID()).thenReturn("agg");
-
-			assertFalse(dal.isCountOrAvgOrSumAggregateDataProvider(adapter));
 		}
 	}
 

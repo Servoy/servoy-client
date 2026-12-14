@@ -41,7 +41,6 @@ import com.servoy.j2db.FormAndTableDataProviderLookup;
 import com.servoy.j2db.IDebugClient;
 import com.servoy.j2db.dataprocessing.FireCollector;
 import com.servoy.j2db.dataprocessing.FoundSetEvent;
-import com.servoy.j2db.dataprocessing.IDataAdapter;
 import com.servoy.j2db.dataprocessing.IFoundSetEventListener;
 import com.servoy.j2db.dataprocessing.IFoundSetInternal;
 import com.servoy.j2db.dataprocessing.IModificationListener;
@@ -1215,11 +1214,6 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 	protected Object getValueObjectForTagResolver(IRecord recordToUse, String dataProviderId)
 	{
 		return getValueObject(recordToUse, dataProviderId);
-	}
-
-	public boolean isCountOrAvgOrSumAggregateDataProvider(IDataAdapter dataAdapter)
-	{
-		return isCountOrAvgOrSumAggregateDataProvider(dataAdapter.getDataProviderID(), null);
 	}
 
 	private static boolean isCountOrAvgOrSumAggregateDataProvider(String dataProvider, IDataProviderLookup dataProviderLookup)
