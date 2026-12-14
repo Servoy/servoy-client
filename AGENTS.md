@@ -117,6 +117,7 @@ How the tests are found and run:
 - A test project's `pom.xml` repeats none of it. The only additions, each explained in its pom: `servoy_ngclient.tests` puts `com.servoy.eclipse.extension.compatibility` in the test runtime, `servoy_mcp_tests` wires SLF4J to log4j2 (SpiFly) so its log assertions see the log. A new test project copies the pom of `servoy_shared.tests`.
 - This repo has no integration test projects: every test is a unit test in the fragment of its plugin. A test that needs a running Servoy Developer does not belong here.
 - Run them from Eclipse with `tools["eclipse-ide"].runJUnitTests` (`projectName` + `packageName` or `className`), or with Maven: `mvn clean verify -pl <test project> -am`.
+- Coverage while writing tests: add `withCoverage: "true"` to `runJUnitTests`. The result's `coverage.report` lists per source file the uncovered and partly covered lines (EclEmma, current workspace source) in seconds; use it to find untested branches and to check that a test reaches the path it claims. It covers only the classes you ran. The module figure comes from Maven: `mvn clean verify -Pplugins -pl <test project> -am`, then `mvn -Pplugins,coverage-report org.jacoco:jacoco-maven-plugin:merge org.jacoco:jacoco-maven-plugin:report -pl <production bundle>` (see the root `pom.xml`); with `-Pcoverage-report` alone the modules are not in the reactor.
 
 How a test reaches the code under test (reflection only as the last resort):
 
