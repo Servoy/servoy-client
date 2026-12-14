@@ -130,10 +130,12 @@ public class SelectNGSolutionFilter implements Filter
 					{
 						if (putComma) w.println(",");
 						else putComma = true;
-						String titleText = (s.getTitleText() != null ? "'" + s.getTitleText() + "'" : null);
+						String titleText = s.getTitleText();
 						if (titleText != null && (titleText.contains("#") || titleText.startsWith("i18n:"))) titleText = null; // it wouldn't look nice in the list of solutions to pick + client can't convert those
 
-						w.print("        { name : '" + s.getName() + "', titleText : " + titleText + ", requiresAuth : " + s.requireAuthentication() + " }");
+						w.print(
+							"        { name : '" + s.getName() + "', titleText : " + (titleText != null ? "'" + titleText + "'" : null) + ", requiresAuth : " +
+								s.requireAuthentication() + " }");
 					}
 					if (putComma) w.println("");
 					w.println("    ]");
