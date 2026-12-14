@@ -545,14 +545,16 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 			{
 				allLinksOfDP = new ArrayList<>();
 				dataProviderToLinkedComponentProperty.put(dpID, allLinksOfDP);
-				if ("maxRecordIndex".equalsIgnoreCase(dpID) || "lazyMaxRecordIndex".equalsIgnoreCase(dpID))
+			}
+			if ("maxRecordIndex".equalsIgnoreCase(dpID) || "lazyMaxRecordIndex".equalsIgnoreCase(dpID))
+			{
+				if (maxRecIndexPropertyValueListener == null)
 				{
-					if (maxRecIndexPropertyValueListener == null)
-					{
-						maxRecIndexPropertyValueListener = new DLPropertyValueFoundsetFoundsetListener();
-					}
-					maxRecIndexPropertyValueListener.addPropertyValueToList(propertyValue);
+					maxRecIndexPropertyValueListener = new DLPropertyValueFoundsetFoundsetListener();
+					// the DAL may already have a record; the listener must follow the foundset of that record
+					maxRecIndexPropertyValueListener.setRecord(record);
 				}
+				maxRecIndexPropertyValueListener.addPropertyValueToList(propertyValue);
 			}
 			if (allLinksOfDP.remove(propertyValue))
 			{
@@ -1453,7 +1455,7 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 
 		public void addPropertyValueToList(IDataLinkedPropertyValue propertyValue)
 		{
-			propertyValues.add(propertyValue);
+			if (!propertyValues.contains(propertyValue)) propertyValues.add(propertyValue);
 		}
 
 		public boolean removePropertyValueFromListAndCheckEmpty(IDataLinkedPropertyValue propertyValue)
