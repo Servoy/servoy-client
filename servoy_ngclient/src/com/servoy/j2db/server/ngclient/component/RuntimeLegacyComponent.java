@@ -176,7 +176,7 @@ public class RuntimeLegacyComponent implements Scriptable, IInstanceOf
 					return "RuntimeSpinner";
 				case Field.LIST_BOX :
 				case Field.MULTISELECT_LISTBOX :
-					return ";RuntimeListBox";
+					return "RuntimeListBox";
 				case Field.IMAGE_MEDIA :
 					return "RuntimeMediaField";
 				case Field.HTML_AREA :
@@ -683,7 +683,12 @@ public class RuntimeLegacyComponent implements Scriptable, IInstanceOf
 //			{
 //				scriptable.put(StaticContentSpecLoader.PROPERTY_ANCHORS.getPropertyName(), null, Integer.valueOf(IAnchorConstants.DEFAULT));
 //			}
-			scriptable.put(propertyName, null, value);
+			boolean isGeometry = "location".equals(propertyName) || "size".equals(propertyName);
+			// a component without size/location in its spec only has a css position; do not store the raw arguments array as a model property
+			if (!isGeometry || webComponentSpec.getProperty(propertyName) != null)
+			{
+				scriptable.put(propertyName, null, value);
+			}
 
 			if (component.getFormElement().getForm().getUseCssPosition().booleanValue())
 			{
@@ -724,8 +729,10 @@ public class RuntimeLegacyComponent implements Scriptable, IInstanceOf
 		{
 			if (propertyName.equals("absoluteFormLocationY") && component.getFormElement().getPersistIfAvailable() instanceof IFormElement) //$NON-NLS-1$
 			{
-				int y = ((Integer)scriptable.get("locationY", null)).intValue();
 				IFormElement fe = (IFormElement)component.getFormElement().getPersistIfAvailable();
+				// locationY is NOT_FOUND for a component without location in its spec and without a pixel css position top; then use the design location
+				Object locationY = scriptable.get("locationY", null);
+				int y = locationY instanceof Number number ? number.intValue() : fe.getLocation().y;
 				Form f = component.getFormElement().getForm();
 				Part p = f.getPartAt(fe.getLocation().y);
 				int partStartY = 0;

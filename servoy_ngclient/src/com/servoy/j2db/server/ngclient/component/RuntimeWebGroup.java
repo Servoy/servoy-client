@@ -461,9 +461,9 @@ public class RuntimeWebGroup implements Scriptable
 		for (RuntimeWebComponent component : runtimeWebComponents)
 		{
 			Object f = component.get("getAbsoluteFormLocationY", scope);
-			if (f != null && f != Scriptable.NOT_FOUND)
+			if (f instanceof Function func)
 			{
-				y = Math.min(y == -1 ? Integer.MAX_VALUE : y, (int)((Function)f).call(cx, scope, thisObj, args));
+				y = Math.min(y == -1 ? Integer.MAX_VALUE : y, (int)func.call(cx, scope, thisObj, args));
 			}
 		}
 		return y;
@@ -474,7 +474,7 @@ public class RuntimeWebGroup implements Scriptable
 		for (RuntimeWebComponent component : runtimeWebComponents)
 		{
 			Object f = component.get("putClientProperty", scope);
-			if (f != null && f != Scriptable.NOT_FOUND) ((Function)f).call(cx, scope, thisObj, args);
+			if (f instanceof Function func) func.call(cx, scope, thisObj, args);
 		}
 
 	}
