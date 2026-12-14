@@ -365,7 +365,10 @@ public abstract class AbstractSolutionTest extends Log4JToConsoleTest
 		@Override
 		public URL getUrlForPath(String path) throws MalformedURLException
 		{
-			return null;
+			// same as sablo's JarPackageReader: a jar: url to the entry, so server scripts (serverscript in the spec) are found when running from the jar
+			String entryName = pathPrefix + (path.startsWith("/") ? path.substring(1) : path);
+			if (file.getEntry(entryName) == null) return null;
+			return new URL("jar:" + new File(file.getName()).toURI().toString() + "!/" + entryName);
 		}
 
 		@Override
