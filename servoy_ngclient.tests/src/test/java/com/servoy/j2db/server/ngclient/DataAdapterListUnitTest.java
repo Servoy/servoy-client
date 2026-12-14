@@ -68,12 +68,14 @@ import com.servoy.j2db.dataprocessing.ISwingFoundSet;
 import com.servoy.j2db.dataprocessing.ModificationEvent;
 import com.servoy.j2db.persistence.AggregateVariable;
 import com.servoy.j2db.persistence.ChangeHandler;
+import com.servoy.j2db.persistence.ColumnWrapper;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IColumnTypes;
 import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.ITable;
 import com.servoy.j2db.persistence.IValidateName;
 import com.servoy.j2db.persistence.Relation;
+import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.ScriptMethod;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.Table;
@@ -1202,6 +1204,26 @@ class DataAdapterListUnitTest
 			dal.setRecord(record, false);
 
 			assertNull(dal.getStringValue("agg"));
+		}
+
+		@Test
+		void missingRelatedCountAggregateIsZero() throws Exception
+		{
+			// a related dataprovider (a_to_b.agg) is found as a global dataprovider wrapped in a ColumnWrapper
+			AggregateVariable aggregate = solution.createNewAggregateVariable(NO_VALIDATION, table, "agg", QueryAggregate.COUNT, "name");
+			when(flattenedSolution.getGlobalDataProvider("a_to_b.agg")).thenReturn(new ColumnWrapper(aggregate));
+			dal.setRecord(record, false);
+
+			assertEquals("0", dal.getStringValue("a_to_b.agg"));
+		}
+
+		@Test
+		void failingDataproviderLookupLeavesTheValueNull() throws Exception
+		{
+			when(flattenedSolution.getGlobalDataProvider("broken")).thenThrow(new RepositoryException("lookup failed"));
+			dal.setRecord(record, false);
+
+			assertNull(dal.getStringValue("broken"));
 		}
 
 		@Test
