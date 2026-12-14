@@ -53,7 +53,7 @@ public class ComponentTypeFormElementValue
 		this.element = element;
 		this.apisOnAll = apisOnAll;
 		this.recordBasedProperties = recordBasedProperties;
-		recordBasedProperties.seal();
+		if (recordBasedProperties != null) recordBasedProperties.seal();
 		this.propertyPath = propertyPath;
 	}
 

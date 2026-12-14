@@ -339,7 +339,7 @@ public class ComponentPropertyType extends DefaultPropertyType<ComponentTypeSabl
 	public ComponentTypeSabloValue toSabloComponentValue(ComponentTypeFormElementValue formElementValue, PropertyDescription pd, INGFormElement formElement,
 		WebFormComponent component, DataAdapterList dal)
 	{
-		if (!formElementValue.isSecurityViewable(dal.getApplication().getFlattenedSolution()))
+		if (formElementValue == null || !formElementValue.isSecurityViewable(dal.getApplication().getFlattenedSolution()))
 		{
 			return null;
 		}
