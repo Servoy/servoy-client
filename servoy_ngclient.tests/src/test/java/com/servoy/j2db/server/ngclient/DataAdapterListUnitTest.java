@@ -1231,6 +1231,13 @@ class DataAdapterListUnitTest
 		{
 			assertEquals("7", DataAdapterList.processValue("7", "maxRecordIndex", null));
 		}
+
+		@Test
+		void missingValueWithoutALookupIsNotTreatedAsAnAggregate()
+		{
+			// processValue is public static; without a lookup it cannot know an aggregate, so the value stays null
+			assertNull(DataAdapterList.processValue(null, "agg", null));
+		}
 	}
 
 	@Nested
