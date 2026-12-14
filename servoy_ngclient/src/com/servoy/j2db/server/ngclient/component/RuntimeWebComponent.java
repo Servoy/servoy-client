@@ -501,15 +501,16 @@ public class RuntimeWebComponent implements IBaseRuntimeComponent, Scriptable, I
 		// check if we have a setter/getter for this property
 		if (name != null && name.length() > 0)
 		{
+			// functions that get() handles itself, they are not in the apiFunctions of the spec
+			switch (name)
+			{
+				case "getFormName" :
+				case "getDesignTimeProperty" :
+				case "getDesignProperties" :
+					return true;
+			}
 			String uName = new StringBuffer(name.substring(0, 1).toUpperCase()).append(name.substring(1)).toString();
 			return (apiFunctions.containsKey("set" + uName) && apiFunctions.containsKey("get" + uName));
-		}
-		switch (name)
-		{
-			case "getFormName" :
-			case "getDesigntimeProperty" :
-			case "getDesignProperties" :
-				return true;
 		}
 		return false;
 	}
