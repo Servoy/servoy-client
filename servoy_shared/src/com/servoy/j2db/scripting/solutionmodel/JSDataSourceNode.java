@@ -314,7 +314,7 @@ public class JSDataSourceNode implements IJSScriptParent<TableNode>, IConstantsO
 			String name = JSMethod.parseName(code);
 			ScriptMethod method = tablenode.createNewFoundsetMethod(new ScriptNameValidator(fs), name, null);
 			method.setDeclaration(code);
-			((FoundSetManager)application.getFoundSetManager()).reloadFoundsetMethod(dataSource, method);
+			application.getFoundSetManager().reloadFoundsetMethod(dataSource, method);
 
 			return new JSMethod(this, method, application, true);
 		}

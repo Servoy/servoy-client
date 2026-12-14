@@ -3456,7 +3456,7 @@ public abstract class FoundSet
 	@JSFunction
 	public void sort(String sortString, Boolean defer) throws ServoyException
 	{
-		sort(((FoundSetManager)getFoundSetManager()).getSortColumns(getTable(), sortString), getBooleanAsbool(defer, false));
+		sort(getFoundSetManager().getSortColumns(getTable(), sortString), getBooleanAsbool(defer, false));
 	}
 
 	/**
@@ -5867,7 +5867,7 @@ public abstract class FoundSet
 
 	public void setSort(String sortString) throws ServoyException
 	{
-		sort(((FoundSetManager)getFoundSetManager()).getSortColumns(getTable(), sortString), false);
+		sort(getFoundSetManager().getSortColumns(getTable(), sortString), false);
 	}
 
 	public String getSort()
@@ -7421,7 +7421,7 @@ public abstract class FoundSet
 				}
 			}
 		}
-		lastSortColumns = ((FoundSetManager)getFoundSetManager()).getSortColumns(getTable(), fs.getSort());
+		lastSortColumns = getFoundSetManager().getSortColumns(getTable(), fs.getSort());
 		fireDifference(oldNumberOfRows, getSize(), changes);
 
 		setMultiSelect(fs.isMultiSelect());

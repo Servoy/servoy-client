@@ -58,7 +58,7 @@ public class SubSummaryFoundSet implements IFoundSetInternal
 
 		this.data = data;
 
-		rowManager = ((FoundSetManager)fsm).getRowManager(fsm.getDataSource(table));
+		rowManager = fsm.getRowManager(fsm.getDataSource(table));
 //		rowManager.register(this); not needed in printing foundset
 
 		sheet = fsm.getSQLGenerator().getNewTableSQLSheet(fsm.getDataSource(table));

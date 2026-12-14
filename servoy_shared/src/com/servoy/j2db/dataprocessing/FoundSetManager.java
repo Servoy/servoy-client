@@ -3922,7 +3922,7 @@ public class FoundSetManager implements IFoundSetManagerInternal
 		ColumnInfo ci = column.getColumnInfo();
 		if (ci != null && ci.getConverterName() != null && ci.getConverterName().trim().length() != 0)
 		{
-			IColumnConverter columnConverter = ((FoundSetManager)application.getFoundSetManager()).getColumnConverterManager()
+			IColumnConverter columnConverter = application.getFoundSetManager().getColumnConverterManager()
 				.getConverter(
 					ci.getConverterName());
 			if (columnConverter instanceof ITypedColumnConverter)

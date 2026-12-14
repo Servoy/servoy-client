@@ -264,7 +264,7 @@ public class JSDatabaseManager implements IJSDatabaseManager
 	{
 		int _recordIndex = Utils.getAsInteger(recordIndex);
 		application.checkAuthorized();
-		return ((FoundSetManager)application.getFoundSetManager()).acquireLock(foundset, _recordIndex - 1, lockName);
+		return application.getFoundSetManager().acquireLock(foundset, _recordIndex - 1, lockName);
 	}
 
 	/**
@@ -833,7 +833,7 @@ public class JSDatabaseManager implements IJSDatabaseManager
 				return false;
 			}
 
-			return (((FoundSetManager)application.getFoundSetManager()).updateTableFilterParam(serverName, filterName, table,
+			return (application.getFoundSetManager().updateTableFilterParam(serverName, filterName, table,
 				dataproviderTableFilterdefinition));
 		}
 		catch (Exception ex)
@@ -874,7 +874,7 @@ public class JSDatabaseManager implements IJSDatabaseManager
 		{
 			try
 			{
-				return (((FoundSetManager)application.getFoundSetManager()).getTableFilterParams(serverName, filterName));
+				return (application.getFoundSetManager().getTableFilterParams(serverName, filterName));
 			}
 			catch (Exception ex)
 			{
@@ -1131,7 +1131,7 @@ public class JSDatabaseManager implements IJSDatabaseManager
 				try
 				{
 					SQLSheet sheet = fs.getSQLSheet();
-					IConverterManager<IColumnConverter> columnConverterManager = ((FoundSetManager)fs.getFoundSetManager()).getColumnConverterManager();
+					IConverterManager<IColumnConverter> columnConverterManager = fs.getFoundSetManager().getColumnConverterManager();
 					SQLStatement trackingInfo = null;
 					if (fsm.getEditRecordList().hasAccess(sheet.getTable(), IRepository.TRACKING_VIEWS))
 					{
@@ -3281,8 +3281,8 @@ public class JSDatabaseManager implements IJSDatabaseManager
 		application.checkAuthorized();
 		if (IServer.REPOSITORY_SERVER.equals(sourceName)) return false;
 		if (IServer.REPOSITORY_SERVER.equals(destinationName)) return false;
-		if (((FoundSetManager)application.getFoundSetManager()).hasTransaction()) return false;
-		if (((FoundSetManager)application.getFoundSetManager()).hasLocks(null)) return false;
+		if (application.getFoundSetManager().hasTransaction()) return false;
+		if (application.getFoundSetManager().hasLocks(null)) return false;
 		IServer server = null;
 		try
 		{
@@ -4006,7 +4006,7 @@ public class JSDatabaseManager implements IJSDatabaseManager
 	public boolean js_hasLocks(String lockName) throws ServoyException
 	{
 		application.checkAuthorized();
-		return ((FoundSetManager)application.getFoundSetManager()).hasLocks(lockName);
+		return application.getFoundSetManager().hasLocks(lockName);
 	}
 
 	/**
@@ -4048,7 +4048,7 @@ public class JSDatabaseManager implements IJSDatabaseManager
 	public boolean js_releaseAllLocks(String lockName) throws ServoyException
 	{
 		application.checkAuthorized();
-		return ((FoundSetManager)application.getFoundSetManager()).releaseAllLocks(lockName);
+		return application.getFoundSetManager().releaseAllLocks(lockName);
 	}
 
 	/*
@@ -4181,12 +4181,12 @@ public class JSDatabaseManager implements IJSDatabaseManager
 	 */
 	public boolean js_getNullColumnValidatorEnabled()
 	{
-		return ((FoundSetManager)application.getFoundSetManager()).isNullColumnValidatorEnabled();
+		return application.getFoundSetManager().isNullColumnValidatorEnabled();
 	}
 
 	public void js_setNullColumnValidatorEnabled(boolean enable)
 	{
-		((FoundSetManager)application.getFoundSetManager()).setNullColumnValidatorEnabled(enable);
+		application.getFoundSetManager().setNullColumnValidatorEnabled(enable);
 	}
 
 	/**
@@ -4260,7 +4260,7 @@ public class JSDatabaseManager implements IJSDatabaseManager
 			if (autoSave) Debug.trace("Auto save enable"); //$NON-NLS-1$
 			else Debug.trace("Auto save disabled"); //$NON-NLS-1$
 		}
-		return ((FoundSetManager)application.getFoundSetManager()).getEditRecordList().setAutoSave(autoSave);
+		return application.getFoundSetManager().getEditRecordList().setAutoSave(autoSave);
 	}
 
 	/**
@@ -4789,7 +4789,7 @@ public class JSDatabaseManager implements IJSDatabaseManager
 								Object sval = src_rec.getValue(c.getDataProviderID());
 								try
 								{
-									int type = ((FoundSetManager)application.getFoundSetManager()).getConvertedTypeForColumn(c, false);
+									int type = application.getFoundSetManager().getConvertedTypeForColumn(c, false);
 									dest.setValue(c.getDataProviderID(), Column.getAsRightType(type, c.getFlags(), sval, c.getLength(), true, true));
 								}
 								catch (Exception e)

@@ -196,13 +196,13 @@ public class ClientStub implements IClient
 										// possibly switched from multiple servers to the same destination server.
 										for (String srv : ((DataServerProxy)ds).getReverseMappedServerNames(sname))
 										{
-											((FoundSetManager)client.getFoundSetManager()).notifyDataChange(DataSourceUtils.createDBTableDataSource(srv, tname),
+											client.getFoundSetManager().notifyDataChange(DataSourceUtils.createDBTableDataSource(srv, tname),
 												pksDataSet, action, insertColumndata);
 										}
 										return;
 									}
 									// not switched
-									((FoundSetManager)client.getFoundSetManager()).notifyDataChange(DataSourceUtils.createDBTableDataSource(sname, tname),
+									client.getFoundSetManager().notifyDataChange(DataSourceUtils.createDBTableDataSource(sname, tname),
 										pksDataSet, action, insertColumndata);
 								}
 							});

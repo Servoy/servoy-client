@@ -19,7 +19,6 @@ package com.servoy.j2db.component;
 
 import com.servoy.j2db.IServiceProvider;
 import com.servoy.j2db.Messages;
-import com.servoy.j2db.dataprocessing.FoundSetManager;
 import com.servoy.j2db.dataprocessing.IFoundSetManagerInternal;
 import com.servoy.j2db.dataprocessing.IUIConverter;
 import com.servoy.j2db.dataprocessing.TagResolver;
@@ -192,7 +191,7 @@ public class ComponentFormat
 		ParsedFormat parsedFormat = FormatParser.parseFormatProperty(formatProperty, null, application);
 		if (parsedFormat.getUIConverterName() != null)
 		{
-			IUIConverter uiConverter = ((FoundSetManager)application.getFoundSetManager()).getUIConverterManager().getConverter(
+			IUIConverter uiConverter = application.getFoundSetManager().getUIConverterManager().getConverter(
 				parsedFormat.getUIConverterName());
 			if (uiConverter != null)
 			{

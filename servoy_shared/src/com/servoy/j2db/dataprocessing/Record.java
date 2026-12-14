@@ -1001,7 +1001,7 @@ public class Record implements Scriptable, SymbolScriptable, IRecordInternal, IJ
 			{
 				try
 				{
-					RowManager rowManager = ((FoundSetManager)parent.getFoundSetManager()).getRowManager(usedColumn.dataSource);
+					RowManager rowManager = parent.getFoundSetManager().getRowManager(usedColumn.dataSource);
 					if (rowManager != null)
 					{
 						rowManager.addCalculationDependency(usedColumn.pkHashKey, usedColumn.dataProviderId, parent.getDataSource(), getPKHashKey(), calc);

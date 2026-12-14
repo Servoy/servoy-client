@@ -1723,7 +1723,7 @@ public abstract class BasicFormController
 			return false;
 		}
 
-		if (formModel.getRelationName() == null && !form.getUseSeparateFoundSet() && !((FoundSetManager)application.getFoundSetManager()).isShared(formModel))
+		if (formModel.getRelationName() == null && !form.getUseSeparateFoundSet() && !application.getFoundSetManager().isShared(formModel))
 		{
 			//make sure to place the shared foundset back if not separate.
 			((FoundSetManager)application.getFoundSetManager()).giveMeFoundSet(this);
