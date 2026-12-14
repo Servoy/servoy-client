@@ -216,7 +216,7 @@ public class HTMLTagsConverter
 			}
 			counter++;
 		}
-		return 0;
+		return -1;
 	}
 
 	public static String decryptInlineScript(String encryptedJavascript, JSONObject params, FlattenedSolution fs)
