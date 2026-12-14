@@ -1,0 +1,16 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<prerequisites>
+		<maven>3.9.0</maven>
+	</prerequisites>
+	<parent>
+		<groupId>com.servoy</groupId>
+		<artifactId>servoy-client</artifactId>
+		<version>2027.3.0-SNAPSHOT</version>
+	</parent>
+	<artifactId>servoy_debug.tests</artifactId>
+	<packaging>eclipse-test-plugin</packaging>
+	<!-- The unit tests of servoy_debug: a fragment of it, each test in the package of the class it tests. The test run is
+	     configured once in the parent pom. -->
+</project>

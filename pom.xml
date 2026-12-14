@@ -72,6 +72,7 @@
 				<module>servoy_headless_client.tests</module>
 				<module>servoy_ngclient.tests</module>
 				<module>servoy_debug</module>
+				<module>servoy_debug.tests</module>
 			</modules>
 		</profile>
 		<!-- JaCoCo report step, run after a build that executed the tests (target/jacoco.exec in each test module):
