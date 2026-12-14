@@ -364,7 +364,7 @@ public class AngularIndexPageWriter
 			{
 				try
 				{
-					return Integer.valueOf(clientnr);
+					return Integer.valueOf(parts[1]);
 				}
 				catch (Exception e)
 				{
