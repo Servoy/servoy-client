@@ -19,7 +19,6 @@ import org.json.JSONException;
 import org.json.JSONWriter;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.Wrapper;
-import org.sablo.BaseWebObject;
 import org.sablo.IWebObjectContext;
 import org.sablo.specification.PropertyDescription;
 import org.sablo.specification.property.IBrowserConverterContext;
@@ -76,7 +75,7 @@ public class FoundsetReferencePropertyType extends ReferencePropertyType<IFoundS
 				if (ref == null)
 				{
 					// otherwise see if the foundset manager knows of a foundset that uses this ID
-					BaseWebObject webObject = dataConverterContext.getWebObject();
+					IWebObjectContext webObject = dataConverterContext.getWebObject();
 					if (webObject instanceof IContextProvider)
 					{
 						ref = ((IContextProvider)webObject).getDataConverterContext().getApplication().getFoundSetManager().findFoundset(refID.intValue());

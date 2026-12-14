@@ -25,8 +25,10 @@ import com.servoy.j2db.BasicFormController.JSForm;
 import com.servoy.j2db.DesignModeCallbacks;
 import com.servoy.j2db.FormController.RuntimeSupportScriptProviders;
 import com.servoy.j2db.dataprocessing.FoundSet;
+import com.servoy.j2db.dataprocessing.FoundSetEvent;
 import com.servoy.j2db.dataprocessing.IFoundSet;
 import com.servoy.j2db.dataprocessing.IFoundSetInternal;
+import com.servoy.j2db.dataprocessing.SortColumn;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.ISupportScriptProviders;
 import com.servoy.j2db.persistence.ITable;
@@ -793,5 +795,89 @@ public class TestFormController implements IWebFormController
 	{
 		// TODO Auto-generated method stub
 
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see com.servoy.j2db.dataprocessing.IFoundSetListener#newValue(com.servoy.j2db.dataprocessing.FoundSetEvent)
+	 */
+	@Override
+	public void newValue(FoundSetEvent e)
+	{
+		// TODO Auto-generated method stub
+
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see com.servoy.j2db.dataprocessing.IFoundSetListener#getTableName()
+	 */
+	@Override
+	public String getTableName()
+	{
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see com.servoy.j2db.dataprocessing.IFoundSetListener#getServerName()
+	 */
+	@Override
+	public String getServerName()
+	{
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see com.servoy.j2db.dataprocessing.IFoundSetListener#getDefaultSortColumns()
+	 */
+	@Override
+	public List<SortColumn> getDefaultSortColumns()
+	{
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see com.servoy.j2db.dataprocessing.IFoundSetListener#wantSharedFoundSet()
+	 */
+	@Override
+	public boolean wantSharedFoundSet()
+	{
+		// TODO Auto-generated method stub
+		return false;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see com.servoy.j2db.dataprocessing.IFoundSetListener#getGlobalRelationNamedFoundset()
+	 */
+	@Override
+	public String getGlobalRelationNamedFoundset()
+	{
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see com.servoy.j2db.dataprocessing.IFoundSetListener#getSharedFoundsetName()
+	 */
+	@Override
+	public String getSharedFoundsetName()
+	{
+		// TODO Auto-generated method stub
+		return null;
 	}
 }

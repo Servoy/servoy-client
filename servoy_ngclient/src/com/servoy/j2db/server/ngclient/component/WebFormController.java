@@ -69,6 +69,7 @@ import com.servoy.j2db.server.ngclient.WebFormComponent;
 import com.servoy.j2db.server.ngclient.WebFormUI;
 import com.servoy.j2db.server.ngclient.eventthread.NGClientWebsocketSessionWindows;
 import com.servoy.j2db.server.ngclient.property.IDataLinkedPropertyValue;
+import com.servoy.j2db.server.ngclient.property.INGWebObjectContext;
 import com.servoy.j2db.server.ngclient.property.types.IDataLinkedType.TargetDataLinks;
 import com.servoy.j2db.server.ngclient.property.types.NGTabSeqPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.ReadonlySabloValue;
@@ -110,9 +111,9 @@ public class WebFormController extends BasicFormController implements IWebFormCo
 		{
 			formUI.setParentWindowName((String)parentContainer);
 		}
-		else if (parentContainer instanceof WebFormComponent)
+		else if (parentContainer instanceof INGWebObjectContext parentContext)
 		{
-			formUI.setParentContainer((WebFormComponent)parentContainer);
+			formUI.setParentContainer(parentContext);
 		}
 	}
 

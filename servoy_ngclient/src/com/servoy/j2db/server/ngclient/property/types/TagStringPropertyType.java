@@ -26,7 +26,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONWriter;
 import org.mozilla.javascript.Scriptable;
-import org.sablo.BaseWebObject;
 import org.sablo.IWebObjectContext;
 import org.sablo.specification.PropertyDescription;
 import org.sablo.specification.property.IBrowserConverterContext;
@@ -148,7 +147,7 @@ public class TagStringPropertyType extends DefaultPropertyType<BasicTagStringTyp
 			return previousValue;
 		}
 
-		BaseWebObject webObject = dataConverterContext.getWebObject();
+		IWebObjectContext webObject = dataConverterContext.getWebObject();
 		return createNewTagStringTypeSabloValue((String)newValue, (previousValue != null ? previousValue.getDataAdapterList() : null), false, false, pd,
 			webObject instanceof WebFormComponent ? ((WebFormComponent)webObject) : null,
 			((IContextProvider)dataConverterContext.getWebObject()).getDataConverterContext().getApplication(), false);

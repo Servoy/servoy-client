@@ -22,7 +22,7 @@ import java.util.Collection;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONWriter;
-import org.sablo.BaseWebObject;
+import org.sablo.IWebObjectContext;
 import org.sablo.specification.PropertyDescription;
 import org.sablo.specification.property.IBrowserConverterContext;
 import org.sablo.specification.property.IClassPropertyType;
@@ -70,7 +70,7 @@ public class RecordPropertyType extends UUIDReferencePropertyType<IRecordInterna
 		if (newJSONValue instanceof JSONObject)
 		{
 			JSONObject jsonRecord = (JSONObject)newJSONValue;
-			BaseWebObject webObject = converterContext.getWebObject();
+			IWebObjectContext webObject = converterContext.getWebObject();
 			if (webObject != null && jsonRecord.has(FoundsetTypeSabloValue.ROW_ID_COL_KEY))
 			{
 				String rowIDValue = jsonRecord.optString(FoundsetTypeSabloValue.ROW_ID_COL_KEY);
@@ -91,7 +91,7 @@ public class RecordPropertyType extends UUIDReferencePropertyType<IRecordInterna
 						}
 					}
 				}
-				Collection<PropertyDescription> properties = webObject.getSpecification().getProperties(FoundsetPropertyType.INSTANCE);
+				Collection<PropertyDescription> properties = webObject.getUnderlyingWebObject().getSpecification().getProperties(FoundsetPropertyType.INSTANCE);
 				// FIXME: why do we check here only the root properties of webObject's model (PD)? what if the record is from a foundset property that is nested inside objects/arrays?
 				// actually the following loop I think is more a fallback, as normally, client sent records will have a foundsetId and would be identified above
 				// this searches in all foundset properties for a record based on it's index hint and pk hash; can we remove this loop completely?

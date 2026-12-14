@@ -66,6 +66,7 @@ import com.servoy.j2db.server.ngclient.FormElementHelper.FormComponentCache;
 import com.servoy.j2db.server.ngclient.component.RuntimeLegacyComponent;
 import com.servoy.j2db.server.ngclient.component.RuntimeWebComponent;
 import com.servoy.j2db.server.ngclient.component.RuntimeWebGroup;
+import com.servoy.j2db.server.ngclient.property.INGWebObjectContext;
 import com.servoy.j2db.server.ngclient.property.types.NGEnabledPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.NGEnabledSabloValue;
 import com.servoy.j2db.server.ngclient.property.types.ReadonlyPropertyType;
@@ -647,7 +648,7 @@ public class WebFormUI extends Container implements IWebFormUI, IContextProvider
 		return null;
 	}
 
-	public void setParentContainer(WebFormComponent parentContainer)
+	public void setParentContainer(INGWebObjectContext parentContainer)
 	{
 		if (this.parentContainerOrWindowName == parentContainer) return;
 		cleanupListeners();
@@ -659,7 +660,7 @@ public class WebFormUI extends Container implements IWebFormUI, IContextProvider
 			parentReadOnlyListener = new ReadOnlyPropertyChangeListener();
 			parentContainer.addPropertyChangeListener(READONLY, parentReadOnlyListener);
 			getController().pushParentReadOnly(
-				getApplication().getFormManager().getChildReadonlyStateWhenShowingInHierarchy(getController(), parentContainer.dataAdapterList.getForm()));
+				getApplication().getFormManager().getChildReadonlyStateWhenShowingInHierarchy(getController(), parentContainer.getDataAdapterList().getForm()));
 		}
 		NGEnabledSabloValue ngSabloValue = (NGEnabledSabloValue)getRawPropertyValue(ENABLED);
 		ngSabloValue.flagChanged(this, ENABLED);
@@ -670,9 +671,9 @@ public class WebFormUI extends Container implements IWebFormUI, IContextProvider
 	 */
 	private void cleanupListeners()
 	{
-		if (parentContainerOrWindowName instanceof WebFormComponent && parentReadOnlyListener != null)
+		// setParentContainer adds the listener to any INGWebObjectContext, so remove it from any such parent (not only a WebFormComponent)
+		if (parentContainerOrWindowName instanceof INGWebObjectContext parent && parentReadOnlyListener != null)
 		{
-			WebFormComponent parent = (WebFormComponent)parentContainerOrWindowName;
 			parent.removePropertyChangeListener(READONLY, parentReadOnlyListener);
 		}
 	}

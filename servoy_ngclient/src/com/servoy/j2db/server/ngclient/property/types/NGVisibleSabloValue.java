@@ -78,7 +78,7 @@ public class NGVisibleSabloValue extends VisibleSabloValue implements ISmartProp
 	@Override
 	public void valueChanged()
 	{
-		flagChanged(context.getWebObject(), context.getPropertyName());
+		flagChanged(context.getWebObject().getUnderlyingWebObject(), context.getPropertyName());
 	}
 
 	public boolean getComponentValue()

@@ -21,7 +21,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONWriter;
 import org.mozilla.javascript.Function;
-import org.sablo.BaseWebObject;
+import org.sablo.IWebObjectContext;
 import org.sablo.specification.PropertyDescription;
 import org.sablo.specification.property.IBrowserConverterContext;
 import org.sablo.specification.property.IClassPropertyType;
@@ -68,7 +68,7 @@ public class FunctionRefType extends UUIDReferencePropertyType<Function>
 	{
 		JSONUtils.addKeyIfPresent(writer, key);
 		writer.object();
-		BaseWebObject webObject = converterContext.getWebObject();
+		IWebObjectContext webObject = converterContext.getWebObject();
 		if (webObject instanceof WebFormComponent wfc)
 		{
 			String name = wfc.getDataAdapterList().getForm().getName();

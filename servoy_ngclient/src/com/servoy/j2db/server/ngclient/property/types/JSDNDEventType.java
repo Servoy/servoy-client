@@ -22,7 +22,7 @@ import java.util.WeakHashMap;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONWriter;
-import org.sablo.BaseWebObject;
+import org.sablo.IWebObjectContext;
 import org.sablo.specification.PropertyDescription;
 import org.sablo.specification.property.IBrowserConverterContext;
 import org.sablo.specification.property.IClassPropertyType;
@@ -66,7 +66,7 @@ public class JSDNDEventType extends UUIDReferencePropertyType<JSDNDEvent> implem
 			event = getReference(jsonObject.optString("jseventhash"), converterContext); //$NON-NLS-1$
 			if (event == null)
 			{
-				BaseWebObject webObject = converterContext.getWebObject();
+				IWebObjectContext webObject = converterContext.getWebObject();
 				event = new JSDNDEvent();
 				JSEventType.fillJSEvent(event, jsonObject, webObject, null);
 			}

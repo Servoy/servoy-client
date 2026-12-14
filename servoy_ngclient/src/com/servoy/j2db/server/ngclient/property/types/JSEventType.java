@@ -27,6 +27,7 @@ import org.json.JSONObject;
 import org.json.JSONWriter;
 import org.mozilla.javascript.Scriptable;
 import org.sablo.BaseWebObject;
+import org.sablo.IWebObjectContext;
 import org.sablo.specification.PropertyDescription;
 import org.sablo.specification.property.IBrowserConverterContext;
 import org.sablo.specification.property.IClassPropertyType;
@@ -84,7 +85,7 @@ public class JSEventType extends UUIDReferencePropertyType<JSEvent> implements I
 			event = getReference(jsonObject.optString("jseventhash"), converterContext); //$NON-NLS-1$
 			if (event == null)
 			{
-				BaseWebObject webObject = converterContext.getWebObject();
+				IWebObjectContext webObject = converterContext.getWebObject();
 				event = new JSEvent();
 				fillJSEvent(event, jsonObject, webObject, null);
 			}
@@ -104,7 +105,7 @@ public class JSEventType extends UUIDReferencePropertyType<JSEvent> implements I
 	 * @return
 	 */
 	@SuppressWarnings("nls")
-	public static void fillJSEvent(JSBaseEvent event, JSONObject jsonObject, BaseWebObject webObject, IWebFormController controller)
+	public static void fillJSEvent(JSBaseEvent event, JSONObject jsonObject, IWebObjectContext webObject, IWebFormController controller)
 	{
 		event.setType(jsonObject.optString("eventType"));
 		String formName = controller != null ? controller.getName() : "";
@@ -142,7 +143,7 @@ public class JSEventType extends UUIDReferencePropertyType<JSEvent> implements I
 
 			// so this is just a fallback and we do give priority to the form name determined on client through $window.createJSEvent(...) an put into
 			// "jsonObject" (see if above) - to target the correct form - closest one to event
-			formName = webObject.getName();
+			formName = webObject.getUnderlyingWebObject().getName();
 		}
 
 		if (elementName.isEmpty())
@@ -172,7 +173,8 @@ public class JSEventType extends UUIDReferencePropertyType<JSEvent> implements I
 						{
 							// quickly create a scriptable wrapper around the component so that the source can be set to a value that we expect.
 							FormElement fe = ((WebFormComponent)webObject).getFormElement();
-							RuntimeWebComponent runtimeComponent = new RuntimeWebComponent((WebFormComponent)webObject, webObject.getSpecification());
+							RuntimeWebComponent runtimeComponent = new RuntimeWebComponent((WebFormComponent)webObject,
+								webObject.getUnderlyingWebObject().getSpecification());
 							if (fe.isLegacy() || ((fe.getForm().getView() == IForm.LIST_VIEW ||
 								fe.getForm().getView() == FormController.LOCKED_LIST_VIEW ||
 								fe.getForm().getView() == FormController.TABLE_VIEW || fe.getForm().getView() == FormController.LOCKED_TABLE_VIEW) &&

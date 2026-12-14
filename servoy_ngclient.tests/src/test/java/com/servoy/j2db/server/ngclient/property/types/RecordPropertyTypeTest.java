@@ -80,6 +80,8 @@ class RecordPropertyTypeTest
 		spec = mock(WebObjectSpecification.class);
 		when(spec.getProperties(FoundsetPropertyType.INSTANCE)).thenReturn(List.of());
 		when(component.getSpecification()).thenReturn(spec);
+		// a real web object is its own underlying web object; the converter context now hands out IWebObjectContext
+		when(component.getUnderlyingWebObject()).thenReturn(component);
 		context = mock(IBrowserConverterContext.class);
 		when(context.getWebObject()).thenReturn(component);
 

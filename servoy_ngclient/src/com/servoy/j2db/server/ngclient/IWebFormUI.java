@@ -23,6 +23,7 @@ import java.util.List;
 import org.json.JSONException;
 import org.json.JSONWriter;
 import org.sablo.IChangeListener;
+import org.sablo.IWebObjectContext;
 import org.sablo.WebComponent;
 import org.sablo.specification.WebObjectSpecification;
 import org.sablo.specification.property.IBrowserConverterContext;
@@ -31,12 +32,13 @@ import org.sablo.websocket.utils.JSONUtils.IToJSONConverter;
 import com.servoy.j2db.IBasicFormUI;
 import com.servoy.j2db.IView;
 import com.servoy.j2db.server.ngclient.component.RuntimeWebComponent;
+import com.servoy.j2db.server.ngclient.property.INGWebObjectContext;
 
 /**
  * @author jcompagner
  *
  */
-public interface IWebFormUI extends IBasicFormUI, IView, IChangeListener
+public interface IWebFormUI extends IBasicFormUI, IView, IChangeListener, IWebObjectContext
 {
 
 	boolean writeAllComponentsProperties(JSONWriter w, IToJSONConverter<IBrowserConverterContext> converter) throws JSONException;
@@ -51,7 +53,7 @@ public interface IWebFormUI extends IBasicFormUI, IView, IChangeListener
 
 	void setReadOnly(boolean readOnly);
 
-	void setParentContainer(WebFormComponent parentContainer);
+	void setParentContainer(INGWebObjectContext parentContainer);
 
 	String getParentWindowName();
 

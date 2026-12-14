@@ -55,7 +55,7 @@ public class NGEnabledSabloValue extends EnabledSabloValue implements ISmartProp
 		boolean val = super.getValue();
 		if (val)
 		{
-			BaseWebObject webObject = context.getWebObject();
+			IWebObjectContext webObject = context.getWebObject();
 			if (webObject instanceof IWebFormUI && ((IWebFormUI)webObject).getParentContainer() instanceof WebComponent)
 			{
 				val = ((WebComponent)((IWebFormUI)webObject).getParentContainer()).isEnabled();
@@ -134,6 +134,6 @@ public class NGEnabledSabloValue extends EnabledSabloValue implements ISmartProp
 	@Override
 	public void valueChanged()
 	{
-		flagChanged(context.getWebObject(), context.getPropertyName());
+		flagChanged(context.getWebObject().getUnderlyingWebObject(), context.getPropertyName());
 	}
 }

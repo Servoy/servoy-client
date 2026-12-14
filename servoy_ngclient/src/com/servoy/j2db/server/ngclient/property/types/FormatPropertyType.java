@@ -25,7 +25,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONWriter;
 import org.mozilla.javascript.Scriptable;
-import org.sablo.BaseWebObject;
 import org.sablo.IPropertyDescriptionProvider;
 import org.sablo.IWebObjectContext;
 import org.sablo.specification.IYieldingType;
@@ -185,7 +184,7 @@ public class FormatPropertyType extends DefaultPropertyType<FormatTypeSabloValue
 
 		if (type.equals("NUMBER") || type.equals("INTEGER") || format.parsedFormat.isNumberValidator())
 		{
-			BaseWebObject webObject = dataConverterContext.getWebObject();
+			IWebObjectContext webObject = dataConverterContext.getWebObject();
 			Locale clientLocale;
 			if (webObject instanceof IContextProvider)
 			{

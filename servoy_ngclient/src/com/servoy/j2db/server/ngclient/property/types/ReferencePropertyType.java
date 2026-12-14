@@ -24,7 +24,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-import org.sablo.BaseWebObject;
+import org.sablo.IWebObjectContext;
 import org.sablo.specification.property.IBrowserConverterContext;
 import org.sablo.specification.property.types.DefaultPropertyType;
 
@@ -88,7 +88,7 @@ public abstract class ReferencePropertyType<T, RT> extends DefaultPropertyType<T
 	private IServiceProvider getApplication(IBrowserConverterContext converterContext)
 	{
 		// we try to keep weak refs separate per client - in the client's runtime properties map
-		BaseWebObject webObject = (converterContext != null ? converterContext.getWebObject() : null);
+		IWebObjectContext webObject = (converterContext != null ? converterContext.getWebObject() : null);
 
 		IServiceProvider app = null;
 		if (webObject instanceof IContextProvider)

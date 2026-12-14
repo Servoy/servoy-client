@@ -29,7 +29,6 @@ import org.mozilla.javascript.Context;
 import org.mozilla.javascript.Function;
 import org.mozilla.javascript.NativeArray;
 import org.mozilla.javascript.NativeDate;
-import org.sablo.BaseWebObject;
 import org.sablo.IWebObjectContext;
 import org.sablo.specification.PropertyDescription;
 import org.sablo.specification.property.IBrowserConverterContext;
@@ -208,7 +207,7 @@ public class MapPropertyType extends DefaultPropertyType<JSONObject>
 			{
 				// this is a copy of what is in the class FunctionRefType.toJSON
 				JSONObject value = new JSONObject();
-				BaseWebObject webObject = dataConverterContext.getWebObject();
+				IWebObjectContext webObject = dataConverterContext.getWebObject();
 				if (webObject instanceof WebFormComponent wfc)
 				{
 					String name = wfc.getDataAdapterList().getForm().getName();
@@ -412,7 +411,7 @@ public class MapPropertyType extends DefaultPropertyType<JSONObject>
 				{
 					// this is a copy of what is in the class FunctionRefType.toJSON
 					JSONObject value = new JSONObject();
-					BaseWebObject webObject = dataConverterContext.getWebObject();
+					IWebObjectContext webObject = dataConverterContext.getWebObject();
 					if (webObject instanceof WebFormComponent wfc)
 					{
 						String name = wfc.getDataAdapterList().getForm().getName();

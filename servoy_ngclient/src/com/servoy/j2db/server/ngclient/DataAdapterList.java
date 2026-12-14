@@ -21,8 +21,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.mozilla.javascript.Function;
 import org.mozilla.javascript.Scriptable;
-import org.sablo.BaseWebObject;
-import org.sablo.Container;
 import org.sablo.IllegalChangeFromClientException;
 import org.sablo.WebComponent;
 import org.sablo.eventthread.IEventDispatcher;
@@ -39,7 +37,6 @@ import org.slf4j.LoggerFactory;
 
 import com.servoy.base.util.ITagResolver;
 import com.servoy.j2db.ApplicationException;
-import com.servoy.j2db.BasicFormController;
 import com.servoy.j2db.FormAndTableDataProviderLookup;
 import com.servoy.j2db.IDebugClient;
 import com.servoy.j2db.dataprocessing.FireCollector;
@@ -77,6 +74,7 @@ import com.servoy.j2db.server.ngclient.property.FoundsetLinkedConfig;
 import com.servoy.j2db.server.ngclient.property.FoundsetLinkedTypeSabloValue;
 import com.servoy.j2db.server.ngclient.property.IDataLinkedPropertyValue;
 import com.servoy.j2db.server.ngclient.property.IFindModeAwarePropertyValue;
+import com.servoy.j2db.server.ngclient.property.INGWebObjectContext;
 import com.servoy.j2db.server.ngclient.property.types.DataproviderTypeSabloValue;
 import com.servoy.j2db.server.ngclient.property.types.IDataLinkedType.TargetDataLinks;
 import com.servoy.j2db.server.ngclient.property.types.NGConversions;
@@ -257,11 +255,12 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 				ScriptMethod scriptMethod = formController.getApplication().getFlattenedSolution().getScriptMethod(functionName);
 				if (scriptMethod != null)
 				{
-					scope = formController.getApplication().getScriptEngine().getScopesScope().getGlobalScope(scriptMethod.getScopeName());
-				}
-				if (scope != null)
-				{
-					f = ((GlobalScope)scope).getFunctionByName(noPrefixFunctionName);
+					GlobalScope gs = formController.getApplication().getScriptEngine().getScopesScope().getGlobalScope(scriptMethod.getScopeName());
+					if (gs != null)
+					{
+						f = gs.getFunctionByName(noPrefixFunctionName);
+						scope = gs;
+					}
 				}
 			}
 
@@ -287,7 +286,7 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 	{
 		// this is an executeInlineScript called from component/service client-side code
 		ArrayList<Object> javaArguments = new ArrayList<Object>();
-		BrowserConverterContext dataConverterContext = new BrowserConverterContext((WebFormUI)formController.getFormUI(), PushToServerEnum.allow);
+		BrowserConverterContext dataConverterContext = new BrowserConverterContext(formController.getFormUI(), PushToServerEnum.allow);
 		for (int i = 0; i < arguments.length(); i++)
 		{
 			Object argObj = ServoyJSONObject.jsonNullToNull(arguments.get(i));
@@ -318,26 +317,6 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 			javaArguments.add(argObj);
 		}
 		return javaArguments.toArray();
-	}
-
-	private static boolean containsForm(IWebFormUI parent, IWebFormUI child)
-	{
-		if (parent == child) return true;
-		Object childParentContainer = child.getParentContainer();
-		if (childParentContainer instanceof WebFormComponent)
-		{
-			Container p = ((WebFormComponent)childParentContainer).getParent();
-			if (p instanceof IWebFormUI)
-			{
-				if (p.equals(parent))
-				{
-					return true;
-				}
-				else return containsForm(parent, (IWebFormUI)p);
-			}
-		}
-
-		return false;
 	}
 
 	public void updateRelatedVisibleForms(List<Pair<String, String>> oldForms, List<Pair<String, String>> newForms)
@@ -371,7 +350,7 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 						if (newVisibleForm.getRight() != null)
 						{
 							newFormController.loadRecords(record != null
-								? record.getRelatedFoundSet(newVisibleForm.getRight(), ((BasicFormController)newFormController).getDefaultSortColumns())
+								? record.getRelatedFoundSet(newVisibleForm.getRight(), newFormController.getDefaultSortColumns())
 								: null);
 						}
 						updateParentContainer(newFormController, newVisibleForm.getRight(), formController.isFormVisible());
@@ -1274,7 +1253,7 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 		if (this.findMode != findMode)
 		{
 			this.findMode = findMode;
-			((BaseWebObject)formController.getFormUI()).setProperty("findmode", findMode);
+			formController.getFormUI().setProperty("findmode", findMode);
 			for (IFindModeAwarePropertyValue x : findModeAwareProperties)
 			{
 				x.findModeChanged(findMode);
@@ -1319,10 +1298,10 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 
 	private void updateParentContainer(IWebFormController relatedController, String relationName, boolean visible)
 	{
-		if (((BasicFormController)relatedController).isDestroyed()) return;
+		if (relatedController.isDestroyed()) return;
 		if (visible)
 		{
-			WebFormComponent parentContainer = null;
+			INGWebObjectContext parentContainer = null;
 			Collection<WebComponent> components = formController.getFormUI().getComponents();
 			for (WebComponent component : components)
 			{
@@ -1340,7 +1319,7 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 							Object form = tab.get("containsFormId");
 							if (Utils.equalObjects(form, relatedController.getName()) && Utils.equalObjects(relation, relationName))
 							{
-								parentContainer = (WebFormComponent)component;
+								parentContainer = (INGWebObjectContext)component;
 								break;
 							}
 						}
@@ -1753,7 +1732,7 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 		{
 			leafRelatedFormController.loadRecords(
 				(this.dal.getRecord() != null ? this.dal.getRecord().getRelatedFoundSet(fullRelationName,
-					((BasicFormController)leafRelatedFormController).getDefaultSortColumns()) : null));
+					leafRelatedFormController.getDefaultSortColumns()) : null));
 		}
 
 		@Override

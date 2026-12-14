@@ -22,13 +22,14 @@ import java.util.Map;
 import com.servoy.j2db.DesignModeCallbacks;
 import com.servoy.j2db.IFormController;
 import com.servoy.j2db.dataprocessing.IFoundSetInternal;
+import com.servoy.j2db.dataprocessing.IFoundSetListener;
 import com.servoy.j2db.server.ngclient.component.RuntimeWebComponent;
 
 /**
  * @author jcompagner
  *
  */
-public interface IWebFormController extends IFormController
+public interface IWebFormController extends IFormController, IFoundSetListener
 {
 	@Override
 	public IWebFormUI getFormUI();

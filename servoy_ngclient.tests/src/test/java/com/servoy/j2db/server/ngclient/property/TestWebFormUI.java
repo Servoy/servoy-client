@@ -24,6 +24,7 @@ import java.awt.Font;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.print.PrinterJob;
+import java.beans.PropertyChangeListener;
 import java.util.Collection;
 import java.util.List;
 
@@ -31,9 +32,13 @@ import javax.swing.border.Border;
 
 import org.json.JSONException;
 import org.json.JSONWriter;
+import org.sablo.BaseWebObject;
+import org.sablo.IWebObjectContext;
 import org.sablo.WebComponent;
+import org.sablo.specification.PropertyDescription;
 import org.sablo.specification.WebObjectSpecification;
 import org.sablo.specification.property.IBrowserConverterContext;
+import org.sablo.specification.property.IPropertyType;
 import org.sablo.websocket.utils.JSONUtils.IToJSONConverter;
 
 import com.servoy.j2db.IApplication;
@@ -773,7 +778,7 @@ public class TestWebFormUI implements IWebFormUI
 	 * @see com.servoy.j2db.server.ngclient.IWebFormUI#setParentContainer(com.servoy.j2db.server.ngclient.WebFormComponent)
 	 */
 	@Override
-	public void setParentContainer(WebFormComponent parentContainer)
+	public void setParentContainer(INGWebObjectContext parentContainer)
 	{
 		// TODO Auto-generated method stub
 
@@ -916,7 +921,7 @@ public class TestWebFormUI implements IWebFormUI
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.servoy.j2db.server.ngclient.IWebFormUI#addContainerCSSStyle(java.lang.String, java.lang.String, java.lang.String)
 	 */
 	@Override
@@ -928,7 +933,7 @@ public class TestWebFormUI implements IWebFormUI
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.servoy.j2db.server.ngclient.IWebFormUI#removeContainerCSSStyle(java.lang.String, java.lang.String)
 	 */
 	@Override
@@ -936,5 +941,113 @@ public class TestWebFormUI implements IWebFormUI
 	{
 		// TODO Auto-generated method stub
 
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see org.sablo.IWebObjectContext#getProperty(java.lang.String)
+	 */
+	@Override
+	public Object getProperty(String name)
+	{
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see org.sablo.IWebObjectContext#setProperty(java.lang.String, java.lang.Object)
+	 */
+	@Override
+	public boolean setProperty(String propertyName, Object value)
+	{
+		// TODO Auto-generated method stub
+		return false;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see org.sablo.IWebObjectContext#getRawPropertyValue(java.lang.String)
+	 */
+	@Override
+	public Object getRawPropertyValue(String name)
+	{
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see org.sablo.IWebObjectContext#getUnderlyingWebObject()
+	 */
+	@Override
+	public BaseWebObject getUnderlyingWebObject()
+	{
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see org.sablo.IWebObjectContext#getParentContext()
+	 */
+	@Override
+	public IWebObjectContext getParentContext()
+	{
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see org.sablo.IWebObjectContext#addPropertyChangeListener(java.lang.String, java.beans.PropertyChangeListener)
+	 */
+	@Override
+	public void addPropertyChangeListener(String propertyName, PropertyChangeListener listener)
+	{
+		// TODO Auto-generated method stub
+
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see org.sablo.IWebObjectContext#removePropertyChangeListener(java.lang.String, java.beans.PropertyChangeListener)
+	 */
+	@Override
+	public void removePropertyChangeListener(String propertyName, PropertyChangeListener listener)
+	{
+		// TODO Auto-generated method stub
+
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see org.sablo.IPropertyDescriptionProvider#getPropertyDescription(java.lang.String)
+	 */
+	@Override
+	public PropertyDescription getPropertyDescription(String name)
+	{
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 *
+	 * @see org.sablo.IPropertyDescriptionProvider#getProperties(org.sablo.specification.property.IPropertyType)
+	 */
+	@Override
+	public Collection<PropertyDescription> getProperties(IPropertyType< ? > type)
+	{
+		// TODO Auto-generated method stub
+		return null;
 	}
 }
