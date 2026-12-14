@@ -340,6 +340,8 @@ public class MiniMap<K, V> implements Map<K, V>, Serializable
 					{
 						keys[keyIndex] = null;
 						values[keyIndex] = null;
+						size--;
+						index--;
 					}
 
 					int keyIndex = -1;

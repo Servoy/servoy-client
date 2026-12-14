@@ -28,4 +28,6 @@ Import-Package: com.servoy.j2db.util,
  org.junit.platform.commons;version="[6.0.0,7.0.0)",
  org.junit.platform.commons.annotation;version="[6.0.0,7.0.0)",
  org.junit.platform.suite.api;version="[6.0.0,7.0.0)",
+ org.mockito,
+ org.mockito.stubbing,
  org.sablo.websocket.utils
