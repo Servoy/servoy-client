@@ -268,8 +268,9 @@ public class BorderPropertyType extends DefaultPropertyType<Border>
 			if (border instanceof RoundedBorder)
 			{
 				float[] radius = ((RoundedBorder)border).getRadius();
-				borderStyle.put(BORDER_RADIUS, radius[0] + "px " + radius[2] + "px " + radius[4] + "px " + radius[6] + "px /" + radius[1] + "px " + radius[3] +
-					"px " + radius[5] + "px " + radius[7] + "px");
+				// radius holds the 4 horizontal radii (top-left, top-right, bottom-right, bottom-left) followed by the 4 vertical ones, see RoundedBorder.getArcWidth()/getArcHeight()
+				borderStyle.put(BORDER_RADIUS, radius[0] + "px " + radius[1] + "px " + radius[2] + "px " + radius[3] + "px /" + radius[4] + "px " + radius[5] +
+					"px " + radius[6] + "px " + radius[7] + "px");
 				String styles[] = ((RoundedBorder)border).getBorderStyles();
 				borderStyle.put(BORDER_STYLE, styles[0] + " " + styles[1] + " " + styles[2] + " " + styles[3]);
 			}
