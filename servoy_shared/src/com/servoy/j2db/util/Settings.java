@@ -17,10 +17,6 @@
 package com.servoy.j2db.util;
 
 
-import java.awt.Component;
-import java.awt.Frame;
-import java.awt.Point;
-import java.awt.Rectangle;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.FileInputStream;
@@ -28,10 +24,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.lang.reflect.Method;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -39,7 +33,6 @@ import java.util.Map;
 import java.util.Properties;
 
 import javax.crypto.Cipher;
-import javax.swing.JFrame;
 
 import com.servoy.j2db.J2DBGlobals;
 
@@ -506,181 +499,6 @@ public final class Settings extends SortedProperties
 	public static Settings getInstance()
 	{
 		return me;
-	}
-
-	/**
-	 * Load the bounds from a certain component
-	 */
-	public synchronized boolean loadBounds(Component component, String solutionName)
-	{
-		if (component == null || component.getName() == null) return false;
-
-		String bounds = getProperty("rect_" + (solutionName != null ? solutionName + "_" : "") + component.getName() + "_bounds"); //$NON-NLS-1$ //$NON-NLS-2$
-		if (bounds != null)
-		{
-			Rectangle r = PersistHelper.createRectangle(bounds);
-
-			if (component instanceof JFrame)
-			{
-				Object oState = get("window_state_" + component.getName()); //$NON-NLS-1$
-				if (oState != null)
-				{
-					int state = Utils.getAsInteger(oState);
-					boolean maximized = (state & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH;
-					if (maximized)
-					{
-						// set the bounds for when the window is no longer maximized (to avoid 0 size & stuff)
-						component.setLocation(r.x + MAXIMIZED_INVIZIBLE_BORDER_PIXELS, // the location is also needed in order to maximize
-							r.y + MAXIMIZED_INVIZIBLE_BORDER_PIXELS); // the window on the correct display (if there is more than 1 monitor)
-						component.setSize(INITIAL_CLIENT_WIDTH, INITIAL_CLIENT_HEIGHT);
-					}
-					((JFrame)component).setExtendedState(state);
-					if (maximized)
-					{
-						return true;
-					}
-				}
-			}
-
-			try
-			{
-				if (UIUtils.isOnScreen(r))
-				{
-					component.setBounds(r);
-					component.validate();
-					return true;
-				} // else falls of the screens
-
-			}
-			catch (Exception e)
-			{
-				Debug.error(e);//just in case isOnScreen() its called and fails in headless env.
-			}
-
-		}
-		return false;
-	}
-
-	/**
-	 * Load the bounds from a certain component
-	 */
-	public synchronized boolean loadBounds(Component component)
-	{
-		return loadBounds(component, null);
-	}
-
-	/**
-	 * Save the bounds from a certain component
-	 */
-	public synchronized void saveBounds(Component component, String solutionName)
-	{
-		if (component == null || component.getName() == null) return;
-		if (component instanceof JFrame)
-		{
-			try
-			{
-				Method method = component.getClass().getMethod("getExtendedState", (Class[])null); //$NON-NLS-1$
-				Object o = method.invoke(component, (Object[])null);
-				put("window_state_" + component.getName(), o == null ? "" : o.toString()); //$NON-NLS-1$ //$NON-NLS-2$
-			}
-			catch (Exception ex)
-			{
-			}
-		}
-
-		//in case of having a previously saved property 'point', delete it
-		remove("point_" + (solutionName != null ? solutionName + "_" : "") + component.getName() + "_location");
-
-		Point l = component.getLocation();
-		Debug.trace("location of " + component.getName() + " " + l); //$NON-NLS-1$ //$NON-NLS-2$
-		put("rect_" + (solutionName != null ? solutionName + "_" : "") + component.getName() + "_bounds", //$NON-NLS-1$//$NON-NLS-2$
-			PersistHelper.createRectangleString(component.getBounds()));
-	}
-
-	public synchronized void saveBounds(Component component)
-	{
-		saveBounds(component, null);
-	}
-
-	public synchronized boolean loadLocation(Component component, String solutionName)
-	{
-		if (component == null || component.getName() == null) return false;
-
-		String location = getProperty("point_" + (solutionName != null ? solutionName + "_" : "") + component.getName() + "_location"); //$NON-NLS-1$ //$NON-NLS-2$
-		if (location != null)
-		{
-			Point l = PersistHelper.createPoint(location);
-
-			try
-			{
-				Rectangle r = new Rectangle(l.x, l.y, 1, 1);
-				if (UIUtils.isOnScreen(r))
-				{
-					component.setLocation(l);
-					return true;
-				} // else falls of the screens
-
-			}
-			catch (Exception e)
-			{
-				Debug.error(e);//just in case isOnScreen() its called and fails in headless env.
-			}
-		}
-
-		return false;
-	}
-
-	/**
-	 * Load the location from a certain component
-	 */
-	public synchronized boolean loadLocation(Component component)
-	{
-		return loadLocation(component, null);
-	}
-
-
-	public synchronized void saveLocation(Component component, String solutionName)
-	{
-		if (component == null || component.getName() == null) return;
-
-		//in case of having a previously saved property 'rect', delete it
-		remove("rect_" + (solutionName != null ? solutionName + "_" : "") + component.getName() + "_bounds");
-
-		Point l = component.getLocation();
-		Debug.trace("location of " + component.getName() + " " + l); //$NON-NLS-1$ //$NON-NLS-2$
-		put("point_" + (solutionName != null ? solutionName + "_" : "") + component.getName() + "_location", PersistHelper.createPointString(l)); //$NON-NLS-1$ //$NON-NLS-2$
-	}
-
-	public synchronized void saveLocation(Component component)
-	{
-		saveLocation(component, null);
-	}
-
-	public synchronized void deleteBounds(String componentName, String solutionName)
-	{
-		remove("rect_" + (solutionName != null ? solutionName + "_" : "") + componentName + "_bounds");
-		remove("point_" + (solutionName != null ? solutionName + "_" : "") + componentName + "_location");
-		remove("window_state_" + componentName);
-	}
-
-	public synchronized void deleteAllBounds()
-	{
-		ArrayList deleteList = new ArrayList();
-		Enumeration e = keys();
-		while (e.hasMoreElements())
-		{
-			String element = (String)e.nextElement();
-			if (element.startsWith("rect_") || element.startsWith("window_state_") || element.startsWith("point_")) //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-			{
-				deleteList.add(element);
-			}
-		}
-		Iterator it = deleteList.iterator();
-		while (it.hasNext())
-		{
-			Object element = it.next();
-			remove(element);
-		}
 	}
 
 	@Override

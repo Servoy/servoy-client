@@ -69,7 +69,6 @@ import com.servoy.j2db.util.ScopesUtils;
 import com.servoy.j2db.util.ServoyException;
 import com.servoy.j2db.util.ServoyScheduledExecutor;
 import com.servoy.j2db.util.ThreadingRemoteInvocationHandler;
-import com.servoy.j2db.util.toolbar.IToolbarPanel;
 
 /**
  * Interface Impl.
@@ -229,15 +228,6 @@ public class ClientPluginAccessProvider implements IClientPluginAccess
 	 */
 	@Deprecated
 	public Window getWindow(String windowName)
-	{
-		return null;
-	}
-
-	/**
-	 * @deprecated
-	 */
-	@Deprecated
-	public IToolbarPanel getToolbarPanel()
 	{
 		return null;
 	}

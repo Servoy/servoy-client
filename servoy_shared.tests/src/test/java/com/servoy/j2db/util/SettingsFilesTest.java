@@ -18,14 +18,11 @@
 package com.servoy.j2db.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.awt.Component;
-import java.awt.Rectangle;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -47,9 +44,8 @@ import com.servoy.j2db.J2DBGlobals;
 /**
  * The settings beyond the variable substitution of {@link SettingsTest}:
  * loading from a file or url, storing with encrypted passwords, the user and
- * prefixed properties, the saved bounds of windows and the system properties
- * and precision the settings set. Every test uses its own settings, not the
- * shared instance.
+ * prefixed properties, and the system properties and precision the settings
+ * set. Every test uses its own settings, not the shared instance.
  */
 @SuppressWarnings("nls")
 class SettingsFilesTest {
@@ -108,7 +104,8 @@ class SettingsFilesTest {
 		assertThrows(IOException.class, () -> settings.load(new ByteArrayInputStream(
 				"db.password=encrypted:bm90IGVuY3J5cHRlZA==\n".getBytes(StandardCharsets.ISO_8859_1))));
 
-		assertEquals("encrypted:bm90IGVuY3J5cHRlZA==", settings.getProperty("db.password"), "the value is not replaced by a wrong decryption");
+		assertEquals("encrypted:bm90IGVuY3J5cHRlZA==", settings.getProperty("db.password"),
+				"the value is not replaced by a wrong decryption");
 	}
 
 	@Test
@@ -212,55 +209,6 @@ class SettingsFilesTest {
 		settings.removeAllUserProperties();
 
 		assertTrue(settings.getAsProperties().isEmpty());
-	}
-
-	@Test
-	void theBoundsOfAWindowAreSavedPerSolutionAndDeleted() {
-		Component window = new Component() {
-		};
-		window.setName("main");
-		window.setBounds(new Rectangle(10, 20, 300, 200));
-
-		settings.saveBounds(window, "crm");
-		settings.saveBounds(window);
-
-		assertEquals(PersistHelper.createRectangleString(new Rectangle(10, 20, 300, 200)),
-				settings.getProperty("rect_crm_main_bounds"));
-		assertEquals(PersistHelper.createRectangleString(new Rectangle(10, 20, 300, 200)),
-				settings.getProperty("rect_main_bounds"));
-
-		settings.saveLocation(window, "crm");
-		assertNull(settings.getProperty("rect_crm_main_bounds"), "a saved location replaces the saved bounds");
-		assertEquals(PersistHelper.createPointString(new java.awt.Point(10, 20)),
-				settings.getProperty("point_crm_main_location"));
-
-		settings.deleteBounds("main", "crm");
-		assertNull(settings.getProperty("point_crm_main_location"));
-		assertEquals(PersistHelper.createRectangleString(new Rectangle(10, 20, 300, 200)),
-				settings.getProperty("rect_main_bounds"));
-
-		settings.setProperty("window_state_main", "6");
-		settings.setProperty("kept", "1");
-		settings.deleteAllBounds();
-		assertEquals(Map.of("kept", "1"), new HashMap<>(settings));
-	}
-
-	@Test
-	void aComponentWithoutNameOrSavedBoundsIsNotPlaced() {
-		Component unnamed = new Component() {
-		};
-		assertFalse(settings.loadBounds(unnamed));
-		assertFalse(settings.loadLocation(unnamed));
-		assertFalse(settings.loadBounds(null, "crm"));
-		settings.saveBounds(unnamed);
-		settings.saveLocation(null);
-		assertTrue(settings.isEmpty());
-
-		Component named = new Component() {
-		};
-		named.setName("dialog");
-		assertFalse(settings.loadBounds(named, "crm"));
-		assertFalse(settings.loadLocation(named, "crm"));
 	}
 
 	@Test

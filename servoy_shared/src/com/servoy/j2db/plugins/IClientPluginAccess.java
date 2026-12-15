@@ -38,7 +38,6 @@ import com.servoy.j2db.solutionmodel.ISolutionModel;
 import com.servoy.j2db.util.ILogLevel;
 import com.servoy.j2db.util.IStyleSheet;
 import com.servoy.j2db.util.IUIBlocker;
-import com.servoy.j2db.util.toolbar.IToolbarPanel;
 
 /**
  * Default client plugin api
@@ -229,15 +228,6 @@ public interface IClientPluginAccess extends IPluginAccess, IUIBlocker, ILogLeve
 	 */
 	@Deprecated
 	public Window getWindow(String windowName);
-
-	/**
-	 * Get the toolbar panel (used to control toolbars).
-	 *
-	 * @return IToolbarPanel
-	 * @deprecated
-	 */
-	@Deprecated
-	public IToolbarPanel getToolbarPanel();
 
 	/**
 	 * Output something on the out stream and in log. (if running in debugger view console)

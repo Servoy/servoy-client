@@ -16,8 +16,6 @@
  */
 package com.servoy.j2db.util;
 
-import java.awt.Component;
-import java.awt.ComponentOrientation;
 import java.util.Locale;
 
 import com.servoy.j2db.persistence.Solution;
@@ -31,37 +29,6 @@ public class OrientationApplier
 {
 	public static final String LTR = "ltr"; //$NON-NLS-1$
 	public static final String RTL = "rtl"; //$NON-NLS-1$
-
-	/**
-	 * Sets the orientation to an AWT component.
-	 * @param comp the component.
-	 * @param l the locale (needed if the orientation is {@link Solution#TEXT_ORIENTATION_LOCALE_SPECIFIC}).
-	 * @param orientation the orientation to set. One of the constants defined in {@link Solution}.
-	 */
-	public static void setOrientationToAWTComponent(Component comp, Locale l, int orientation)
-	{
-		/*
-		 * swing bug # 4701238 - says that, unfortunately, some components such as JLabel and JButton decide their text orientation based on the type of the
-		 * first character in the text, while others (JTextArea, JEditorPane...) based on the component orientation - inconsistent behavior, but hopefully
-		 * solved in the future in swing
-		 */
-
-		switch (orientation)
-		{
-			case Solution.TEXT_ORIENTATION_DEFAULT :
-				comp.applyComponentOrientation(ComponentOrientation.UNKNOWN);
-				break;
-			case Solution.TEXT_ORIENTATION_LEFT_TO_RIGHT :
-				comp.applyComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
-				break;
-			case Solution.TEXT_ORIENTATION_RIGHT_TO_LEFT :
-				comp.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-				break;
-			case Solution.TEXT_ORIENTATION_LOCALE_SPECIFIC :
-				comp.applyComponentOrientation(ComponentOrientation.getOrientation(l));
-				break;
-		}
-	}
 
 	/**
 	 * Calculates & returns the value for the "dir" attribute that must be added to HTML tags for the

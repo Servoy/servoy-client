@@ -46,7 +46,6 @@
 		<exclude name="util/*JSON*" />
 		<exclude name="util/SecuritySupport.java" />
 		<exclude name="util/ImageLoader.java" />
-		<exclude name="util/EnablePanel.java" />
 		<exclude name="util/Debug.java" />
 	</source>
 </module>
