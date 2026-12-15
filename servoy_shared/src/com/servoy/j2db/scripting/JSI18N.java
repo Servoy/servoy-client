@@ -103,7 +103,18 @@ public class JSI18N implements IJSI18N
 
 	/**
 	 * Set/Overwrite the locale for this client.
-	 * All forms not yet loaded will change (execute this in solution startup or first form).
+	 *
+	 * In the NG client the change takes effect right away, also for forms that are already shown.
+	 * All loaded forms translate their i18n texts again: properties set to an i18n: key or with %%i18n:...%% tags, also when code set them as 'i18n:key'.
+	 * Value lists are rebuilt, formats set to an i18n: key are parsed again and the browser gets the new locale for number and date formatting.
+	 * Forms that are not loaded yet use the new locale when they are created.
+	 *
+	 * What does not change:
+	 * - text that code set as an already translated value, for example from i18n.getI18NMessage(); set it again after the locale change.
+	 * - messages set with i18n.setI18NMessage(); they belong to the old locale, so set them again for the new locale.
+	 * - setting the locale that is already active does nothing.
+	 *
+	 * In the headless client all later i18n lookups and formats use the new locale.
 	 *
 	 * The language must be a lowercase 2 letter code defined by ISO-639.
 	 * see ISO 639-1 codes at http://en.wikipedia.org/wiki/List_of_ISO_639-1_code
@@ -113,10 +124,14 @@ public class JSI18N implements IJSI18N
 	 * NOTE: For more information on i18n, see the chapter on Internationalization in the Servoy Developer User's Guide, and the chapter on Internationalization-I18N in the Programming Guide.
 	 *
 	 * @sample
-	 * //Warning: already created form elements with i18n text lookup will not change,
-	 * //so call this method in the solution startup method or in methods from first form
+	 * // switch the language of the running client, for example after the user picked another language
+	 * // in the NG client the loaded forms show their i18n texts in the new language right away
+	 * i18n.setLocale('nl','NL');
 	 *
-	 * i18n.setLocale('en','US');
+	 * // text that code set as a translated value keeps the old language, so set it again
+	 * elements.lbl_welcome.text = i18n.getI18NMessage('myapp.welcome');
+	 * // text set as an i18n key follows the new language by itself
+	 * elements.lbl_title.text = 'i18n:myapp.title';
 	 *
 	 * @param language The lowercase 2 letter code
 	 *
@@ -155,7 +170,18 @@ public class JSI18N implements IJSI18N
 
 	/**
 	 * Set/Overwrite the locale for this client.
-	 * All forms not yet loaded will change (execute this in solution startup or first form).
+	 *
+	 * In the NG client the change takes effect right away, also for forms that are already shown.
+	 * All loaded forms translate their i18n texts again: properties set to an i18n: key or with %%i18n:...%% tags, also when code set them as 'i18n:key'.
+	 * Value lists are rebuilt, formats set to an i18n: key are parsed again and the browser gets the new locale for number and date formatting.
+	 * Forms that are not loaded yet use the new locale when they are created.
+	 *
+	 * What does not change:
+	 * - text that code set as an already translated value, for example from i18n.getI18NMessage(); set it again after the locale change.
+	 * - messages set with i18n.setI18NMessage(); they belong to the old locale, so set them again for the new locale.
+	 * - setting the locale that is already active does nothing.
+	 *
+	 * In the headless client all later i18n lookups and formats use the new locale.
 	 *
 	 * The language must be a lowercase 2 letter code defined by ISO-639.
 	 * see ISO 639-1 codes at http://en.wikipedia.org/wiki/List_of_ISO_639-1_code
@@ -169,10 +195,12 @@ public class JSI18N implements IJSI18N
 	 * NOTE: For more information on i18n, see the chapter on Internationalization in the Servoy Developer User's Guide, and the chapter on Internationalization-I18N in the Programming Guide.
 	 *
 	 * @sample
-	 * //Warning: already created form elements with i18n text lookup will not change,
-	 * //so call this method in the solution startup method or in methods from first form
+	 * // switch the language of the running client, with a private extension
+	 * // in the NG client the loaded forms show their i18n texts in the new language right away
+	 * i18n.setLocale('nl','NL',['health']);
 	 *
-	 * i18n.setLocale('en','US');
+	 * // text that code set as a translated value keeps the old language, so set it again
+	 * elements.lbl_welcome.text = i18n.getI18NMessage('myapp.welcome');
 	 * @param language The lowercase 2 letter code
 	 * @param country The upper case 2 letter code
 	 * @param extensions array of private extensions strings
@@ -545,7 +573,9 @@ public class JSI18N implements IJSI18N
 
 	/**
 	 * Sets the value of i18n key for client scope,if value null the setting is removed.
-	 * All forms not yet loaded will change (execute this in solution startup or first form)
+	 * When a value is set, form elements that already show this key do not change; elements created later use the new value (execute this in solution startup or first form).
+	 * With value null, all messages set with this method are removed, and in the NG client the loaded forms translate their texts again.
+	 * The value is set for the current locale only. After i18n.setLocale() changes the locale, it is not there anymore, so set it again.
 	 *
 	 * @sample
 	 * //sets the value of i18n key for client scope; if value null the setting is removed
