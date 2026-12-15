@@ -193,22 +193,6 @@ public final class Utils
 	}
 
 	/**
-	 * Change the passed class name to its corresponding file name. E.G. change &quot;Utilities&quot; to &quot;Utilities.class&quot;.
-	 *
-	 * @param name Class name to be changed.
-	 *
-	 * @throws IllegalArgumentException If a null <TT>name</TT> passed.
-	 */
-	public static String changeClassNameToFileName(String name)
-	{
-		if (name == null)
-		{
-			throw new IllegalArgumentException("Class Name == null"); //$NON-NLS-1$
-		}
-		return name.replace('.', '/').concat(".class"); //$NON-NLS-1$
-	}
-
-	/**
 	 * Change the passed file name to its corresponding class name. E.G. change &quot;Utilities.class&quot; to &quot;Utilities&quot;.
 	 *
 	 * @param name Class name to be changed. If this does not represent a Java class then <TT>null</TT> is returned.
@@ -1894,22 +1878,6 @@ public final class Utils
 		return null;
 	}
 
-	public static <T extends Closeable> T closeQuietly(T closeable)
-	{
-		try
-		{
-			if (closeable != null)
-			{
-				closeable.close();
-			}
-		}
-		catch (IOException e)
-		{
-			//ignore
-		}
-		return null;
-	}
-
 	public static <T extends Connection> T closeConnection(T connection)
 	{
 		try
@@ -2995,17 +2963,6 @@ public final class Utils
 		return IdentDocumentValidator.isJavaIdentifier(s);
 	}
 
-	public static boolean isValidJavaSimpleOrQualifiedName(String s)
-	{
-		boolean ok = true;
-		StringTokenizer tokenizer = new StringTokenizer(s, ".", false); //$NON-NLS-1$
-		while (tokenizer.hasMoreTokens())
-		{
-			ok = IdentDocumentValidator.isJavaIdentifier(tokenizer.nextToken());
-		}
-		return ok;
-	}
-
 	public static int getArchitecture()
 	{
 		return getArchitecture(System.getProperty("os.arch")); //$NON-NLS-1$
@@ -3166,19 +3123,6 @@ public final class Utils
 		cal.set(Calendar.MINUTE, 00);//x:00
 		cal.set(Calendar.SECOND, 00);
 		cal.set(Calendar.MILLISECOND, 000);
-	}
-
-	/**
-	 * Set Calendar time part to 23:59:59:999
-	 *
-	 * @param cal
-	 */
-	public static void applyMaxTime(Calendar cal)
-	{
-		cal.set(Calendar.HOUR_OF_DAY, 23); //h:23
-		cal.set(Calendar.MINUTE, 59);//x:59
-		cal.set(Calendar.SECOND, 59);
-		cal.set(Calendar.MILLISECOND, 999);
 	}
 
 	public static List<String> getTokenElementsAsList(String value, String delim, boolean trim)
