@@ -55,7 +55,6 @@ import com.servoy.j2db.persistence.AbstractBase;
 import com.servoy.j2db.persistence.AbstractPersistFactory;
 import com.servoy.j2db.persistence.AbstractRepository;
 import com.servoy.j2db.persistence.AggregateVariable;
-import com.servoy.j2db.persistence.Bean;
 import com.servoy.j2db.persistence.ChangeHandler;
 import com.servoy.j2db.persistence.Column;
 import com.servoy.j2db.persistence.ColumnInfo;
@@ -161,7 +160,6 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 	private volatile SimplePersistFactory persistFactory;
 
 	private final ConcurrentMap<Form, FlattenedForm[]> flattenedFormCache;
-	private volatile ConcurrentMap<Bean, Object> beanDesignInstances;
 
 	private volatile ISolutionModelPersistIndex index;
 
@@ -591,75 +589,60 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 		return mainSolution != null;
 	}
 
-	private boolean isLoadingSolution = false;
-
 	public void setSolution(SolutionMetaData sol, boolean loadLoginSolution, boolean loadMainSolution, IActiveSolutionHandler activeSolutionHandler)
 		throws RepositoryException, RemoteException
 	{
 		if (sol == null) throw new IllegalArgumentException("use close method!"); //$NON-NLS-1$
 
-		isLoadingSolution = true;
-		try
+		copySolution = null;
+		persistFactory = null;
+		mainSolution = null;
+		if (index != null)
 		{
-			copySolution = null;
-			persistFactory = null;
-			mainSolution = null;
-			if (index != null)
-			{
-				index.destroy();
-				index = null;
-			}
-			mainSolutionMetaData = sol;
+			index.destroy();
+			index = null;
+		}
+		mainSolutionMetaData = sol;
 
-			if (loadLoginSolution)
+		if (loadLoginSolution)
+		{
+			// get login solution
+			Solution[] loginSolutionAndModules = activeSolutionHandler.loadLoginSolutionAndModules(mainSolutionMetaData);
+			if (loginSolutionAndModules != null && loginSolutionAndModules.length > 0)
 			{
-				// get login solution
-				Solution[] loginSolutionAndModules = activeSolutionHandler.loadLoginSolutionAndModules(mainSolutionMetaData);
-				if (loginSolutionAndModules != null && loginSolutionAndModules.length > 0)
+				if (loginFlattenedSolution == null)
 				{
-					if (loginFlattenedSolution == null)
-					{
-						loginFlattenedSolution = new ExtendsConfiguratingFlattenedSolution();
-					}
-					loginFlattenedSolution.setSolutionAndModules(loginSolutionAndModules[0].getName(), loginSolutionAndModules);
-					loginFlattenedSolution.setParentSolution(this);
+					loginFlattenedSolution = new ExtendsConfiguratingFlattenedSolution();
 				}
-			}
-
-			// get regular solution if available
-			if (loadMainSolution && activeSolutionHandler.haveRepositoryAccess()) // local or already access to repository
-			{
-				// Note: referencedModules includes main solution
-				List<RootObjectReference> referencedModules = activeSolutionHandler.getRepository().getActiveSolutionModuleMetaDatas(
-					mainSolutionMetaData.getRootObjectUuid());
-				if (referencedModules != null && referencedModules.size() != 0)
-				{
-					List<RootObjectMetaData> solutionAndModuleMetaDatas = new ArrayList<RootObjectMetaData>();
-					for (RootObjectReference moduleReference : referencedModules)
-					{
-						RootObjectMetaData moduleMetaData = moduleReference.getMetaData();
-						if (moduleMetaData == null)
-						{
-							throw new RepositoryException(Messages.getString("servoy.client.module.notfound", new Object[] { moduleReference.toString() })); //$NON-NLS-1$
-						}
-						solutionAndModuleMetaDatas.add(moduleMetaData);
-					}
-
-					Solution[] mods = activeSolutionHandler.loadActiveSolutions(
-						solutionAndModuleMetaDatas.toArray(new RootObjectMetaData[solutionAndModuleMetaDatas.size()]));
-					setSolutionAndModules(mainSolutionMetaData.getName(), mods);
-				}
+				loginFlattenedSolution.setSolutionAndModules(loginSolutionAndModules[0].getName(), loginSolutionAndModules);
+				loginFlattenedSolution.setParentSolution(this);
 			}
 		}
-		finally
-		{
-			isLoadingSolution = false;
-		}
-	}
 
-	public boolean isLoadingSolution()
-	{
-		return isLoadingSolution;
+		// get regular solution if available
+		if (loadMainSolution && activeSolutionHandler.haveRepositoryAccess()) // local or already access to repository
+		{
+			// Note: referencedModules includes main solution
+			List<RootObjectReference> referencedModules = activeSolutionHandler.getRepository().getActiveSolutionModuleMetaDatas(
+				mainSolutionMetaData.getRootObjectUuid());
+			if (referencedModules != null && referencedModules.size() != 0)
+			{
+				List<RootObjectMetaData> solutionAndModuleMetaDatas = new ArrayList<RootObjectMetaData>();
+				for (RootObjectReference moduleReference : referencedModules)
+				{
+					RootObjectMetaData moduleMetaData = moduleReference.getMetaData();
+					if (moduleMetaData == null)
+					{
+						throw new RepositoryException(Messages.getString("servoy.client.module.notfound", new Object[] { moduleReference.toString() })); //$NON-NLS-1$
+					}
+					solutionAndModuleMetaDatas.add(moduleMetaData);
+				}
+
+				Solution[] mods = activeSolutionHandler.loadActiveSolutions(
+					solutionAndModuleMetaDatas.toArray(new RootObjectMetaData[solutionAndModuleMetaDatas.size()]));
+				setSolutionAndModules(mainSolutionMetaData.getName(), mods);
+			}
+		}
 	}
 
 	protected void setSolutionAndModules(String mainSolutionName, Solution[] mods) throws RemoteException
@@ -1623,7 +1606,6 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 		globalProviders.clear();
 		allProvidersForTable = null;
 		dataProviderLookups = null;
-		beanDesignInstances = null;
 		allObjectscache = null;
 		flushFlattenedFormCache();
 	}
@@ -1933,42 +1915,6 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 		}
 
 		if (copySolution != null) copySolution.updateLastModifiedTime();
-	}
-
-	public synchronized void flushBeanDesignInstance(Bean b)
-	{
-		if (beanDesignInstances != null)
-		{
-			beanDesignInstances.remove(b);
-		}
-	}
-
-	/**
-	 * set bean design instance if not set yet.
-	 * @return new value or old value if instance was already set
-	 */
-	public synchronized Object setBeanDesignInstance(Bean b, Object arg)
-	{
-		if (beanDesignInstances == null)
-		{
-			beanDesignInstances = new ConcurrentHashMap<Bean, Object>();
-		}
-		else
-		{
-			Object object = beanDesignInstances.get(b);
-			if (object != null)
-			{
-				return object;
-			}
-		}
-
-		beanDesignInstances.put(b, arg);
-		return arg;
-	}
-
-	public synchronized Object getBeanDesignInstance(Bean b)
-	{
-		return beanDesignInstances == null ? null : beanDesignInstances.get(b);
 	}
 
 	// return only the global script methods.
