@@ -31,7 +31,7 @@ import com.servoy.j2db.util.UUID;
  * Only entry point to access the application server from a client.
  * @author rgansevles
  */
-public interface IApplicationServer extends Remote
+public interface IApplicationServer
 {
 	@Deprecated
 	public static final String SERVICE_NAME = IApplicationServer.class.getName();

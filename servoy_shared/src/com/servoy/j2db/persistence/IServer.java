@@ -17,7 +17,6 @@
 package com.servoy.j2db.persistence;
 
 
-import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.Collection;
 import java.util.Collections;
@@ -31,7 +30,7 @@ import com.servoy.j2db.dataprocessing.datasource.JSConnectionDefinition;
  *
  * @author jblok
  */
-public interface IServer extends Remote
+public interface IServer
 {
 	public static final String REPOSITORY_SERVER = "repository_server"; //$NON-NLS-1$
 	public static final String INMEM_SERVER = "_sv_inmem"; //$NON-NLS-1$

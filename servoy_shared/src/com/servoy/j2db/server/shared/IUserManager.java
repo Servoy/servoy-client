@@ -16,7 +16,6 @@
  */
 package com.servoy.j2db.server.shared;
 
-import java.rmi.Remote;
 import java.rmi.RemoteException;
 
 import com.servoy.j2db.ISolutionSecurityManager;
@@ -31,7 +30,7 @@ import com.servoy.j2db.util.UUID;
  *
  * @author acostescu
  */
-public interface IUserManager extends ISolutionSecurityManager, Remote
+public interface IUserManager extends ISolutionSecurityManager
 {
 	public String getUserUID(String clientId, String username) throws ServoyException, RemoteException;
 

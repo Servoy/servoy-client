@@ -16,7 +16,6 @@
  */
 package com.servoy.j2db;
 
-import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.Map;
 import java.util.Set;
@@ -28,7 +27,7 @@ import com.servoy.j2db.util.UUID;
 /**
  * Interface that gives the general solution security functionality (allows the solution to use the user/security functionality without altering it).
  */
-public interface ISolutionSecurityManager extends Remote
+public interface ISolutionSecurityManager
 {
 	/**
 	 * @return user_uid

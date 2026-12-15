@@ -16,7 +16,6 @@
  */
 package com.servoy.j2db.dataprocessing;
 
-import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.Date;
 
@@ -24,7 +23,7 @@ import java.util.Date;
  * Client host interface
  * @author jblok
  */
-public interface IClientHost extends Remote
+public interface IClientHost
 {
 	public void pushClientInfo(String clientId, ClientInfo clientInfo) throws RemoteException;
 

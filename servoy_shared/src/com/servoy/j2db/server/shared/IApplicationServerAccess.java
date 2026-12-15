@@ -16,7 +16,6 @@
  */
 package com.servoy.j2db.server.shared;
 
-import java.rmi.Remote;
 import java.rmi.RemoteException;
 
 import com.servoy.j2db.dataprocessing.IDataServer;
@@ -24,7 +23,7 @@ import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.util.UUID;
 
-public interface IApplicationServerAccess extends Remote
+public interface IApplicationServerAccess
 {
 	public IRepository getRepository() throws RemoteException;
 
