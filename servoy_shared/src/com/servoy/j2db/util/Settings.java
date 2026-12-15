@@ -112,7 +112,8 @@ public final class Settings extends SortedProperties
 
 	private final static Settings me = new Settings();
 
-	private Settings()
+	// package visible so that a unit test can use its own settings instead of the shared instance
+	Settings()
 	{
 	}
 

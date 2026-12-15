@@ -72,6 +72,8 @@ public class InternalizeTest
 	@Test
 	public void testSizeAndMakingRoom()
 	{
+		// start from an empty cache: other tests of the package intern values too (a size of 0 clears it)
+		Internalize.setMaxSize(0);
 		Internalize.setMaxSize(5);
 
 		// insert 5 values
