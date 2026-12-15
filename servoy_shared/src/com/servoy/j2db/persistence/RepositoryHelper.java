@@ -45,9 +45,6 @@ public class RepositoryHelper
 {
 	public static final int MAX_SQL_NAME_LENGTH = 50;
 
-	public static final int BASIC_FILTER = 0;
-	public static final int ADVANCED_FILTER = 1;
-	public static final int WEB_FILTER = 2;
 
 	public static String limitSQLName(String name)
 	{
@@ -308,46 +305,6 @@ public class RepositoryHelper
 	//-- STATIC HELPER METHODS ------------------------------------------------------------------------------------
 
 
-	private static boolean hideForFilter(String name)
-	{
-		int filter = ADVANCED_FILTER; // TODO application.getFilter();
-		boolean retval = false;
-		if ((filter & ADVANCED_FILTER) == BASIC_FILTER) //basic
-		{
-			if (name.equals("useSeparateFoundSet")) //$NON-NLS-1$
-			{
-				retval = true;
-			}
-		}
-		if ((filter & WEB_FILTER) == WEB_FILTER) //web
-		{
-			//button
-			if (name.equals("rolloverImageMediaID")) retval = true; //$NON-NLS-1$
-			else if (name.equals("rolloverCursor")) retval = true; //$NON-NLS-1$
-//			else if (name.equals("verticalAlignment")) 								retval = true; //$NON-NLS-1$
-			else if (name.equals("rotation")) retval = true; //$NON-NLS-1$
-			else if (name.equals("showFocus")) retval = true; //$NON-NLS-1$
-//			else if (name.startsWith("onFocus"))	 								retval = true; //$NON-NLS-1$
-			else if (name.equals("anchors")) retval = true; //$NON-NLS-1$
-			//field
-//			else if (name.equals("onAction") && persist instanceof Field)	retval = true; //$NON-NLS-1$
-			else if (name.equals("selectOnEnter")) retval = true; //$NON-NLS-1$
-			//form
-			else if (name.endsWith("CmdMethodID")) retval = true; //$NON-NLS-1$
-			//portal
-			else if (name.equals("resizeble")) retval = true; //$NON-NLS-1$
-			else if (name.equals("reorderable")) retval = true; //$NON-NLS-1$
-			else if (name.equals("multiLine")) retval = true; //$NON-NLS-1$
-			else if (name.equals("intercellSpacing")) retval = true; //$NON-NLS-1$
-			else if (name.equals("showVerticalLines")) retval = true; //$NON-NLS-1$
-			else if (name.equals("showHorizontalLines")) retval = true; //$NON-NLS-1$
-			//tabpanel
-			// HIDE/Show (only top) is supported, else if (name.equals("tabOrientation"))									retval = true;
-			else if (name.equals("scrollTabs")) retval = true; //$NON-NLS-1$
-		}
-		return retval;
-	}
-
 	@SuppressWarnings("nls")
 	public static boolean forceHideInDocs(String name, Class< ? > persistClass, int displayType)
 	{
@@ -572,10 +529,6 @@ public class RepositoryHelper
 			return false;
 		}
 		if (name.equals("beanClassName"))
-		{
-			return false;
-		}
-		if (hideForFilter(name))
 		{
 			return false;
 		}
