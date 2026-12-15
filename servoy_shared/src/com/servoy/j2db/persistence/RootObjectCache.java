@@ -152,29 +152,6 @@ public class RootObjectCache
 		}
 	}
 
-	public void renameRootObject(UUID rootObjectUUID, String name) throws RepositoryException
-	{
-		AbstractRepository.lock();
-		PersistIndexCache.flush();
-		try
-		{
-			RootObjectMetaData metaData = getRootObjectMetaData(rootObjectUUID);
-			RootObjectKey newKey = new RootObjectKey(name, metaData.getObjectTypeId());
-			if (rootObjectsByName.containsKey(newKey))
-			{
-				throw new RepositoryException("root object with name='" + name + "' and type=" + metaData.getObjectTypeId() + " already exists");
-			}
-			RootObjectKey oldKey = new RootObjectKey(metaData.getName(), metaData.getObjectTypeId());
-			Object cacheRecord = rootObjectsByName.remove(oldKey);
-			metaData.setName(name);
-			rootObjectsByName.put(newKey, cacheRecord);
-		}
-		finally
-		{
-			AbstractRepository.unlock();
-		}
-	}
-
 	public IRootObject getActiveRootObject(UUID rootObjectUUID) throws RepositoryException
 	{
 		return getRootObject(rootObjectUUID, 0);

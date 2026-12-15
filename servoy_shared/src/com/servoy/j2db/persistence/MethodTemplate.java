@@ -415,11 +415,6 @@ public class MethodTemplate implements IMethodTemplate
 		return addTodoBlock;
 	}
 
-	public boolean isPrivateMethod()
-	{
-		return privateMethod;
-	}
-
 	public void setPrivateMethod(boolean privateMethod)
 	{
 		this.privateMethod = privateMethod;

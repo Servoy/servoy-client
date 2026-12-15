@@ -44,7 +44,6 @@ import com.servoy.base.persistence.IBaseColumn;
 import com.servoy.base.persistence.constants.IColumnTypeConstants;
 import com.servoy.base.query.BaseColumnType;
 import com.servoy.base.query.BaseQueryTable;
-import com.servoy.base.query.TypeInfo;
 import com.servoy.j2db.IServiceProvider;
 import com.servoy.j2db.J2DBGlobals;
 import com.servoy.j2db.Messages;
@@ -119,16 +118,6 @@ public class Column extends BaseColumn implements Serializable, IColumn, ISuppor
 			sb.append("<pre><font color=\"red\">NOT NULL</font></pre>"); //$NON-NLS-1$
 		}
 		return sb.toString();
-	}
-
-	public String getTextualPropertyInfo()
-	{
-		ColumnInfo ci = getColumnInfo();
-		if (ci != null)
-		{
-			return ci.getTextualPropertyInfo(false);
-		}
-		return null;
 	}
 
 	public static String getDisplayTypeString(int type)
@@ -784,11 +773,6 @@ public class Column extends BaseColumn implements Serializable, IColumn, ISuppor
 		return columnType;
 	}
 
-	public TypeInfo getTypeInfo()
-	{
-		return new TypeInfo(getColumnType(), getNativeTypename());
-	}
-
 	@Override
 	public int getType()
 	{
@@ -1296,14 +1280,6 @@ public class Column extends BaseColumn implements Serializable, IColumn, ISuppor
 			return ci.getTextualPropertyInfo(false);
 		}
 		return note;
-	}
-
-	/**
-	 * @param string
-	 */
-	public void setNote(String string)
-	{
-		note = string;
 	}
 
 	public int getSequenceType()
