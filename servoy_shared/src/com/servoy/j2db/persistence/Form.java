@@ -32,7 +32,6 @@ import com.servoy.base.scripting.annotations.ServoyClientSupport;
 import com.servoy.base.util.DataSourceUtilsBase;
 import com.servoy.j2db.IForm;
 import com.servoy.j2db.util.DataSourceUtils;
-import com.servoy.j2db.util.SortedList;
 import com.servoy.j2db.util.UUID;
 import com.servoy.j2db.util.Utils;
 
@@ -270,20 +269,6 @@ public class Form extends AbstractContainer implements ITableDisplay, ISupportSc
 	public void setUseMinHeight(Boolean useMinHeight)
 	{
 		putCustomProperty(new String[] { IContentSpecConstants.PROPERTY_USE_MIN_HEIGHT }, useMinHeight);
-	}
-
-	public int getMinWidth()
-	{
-		int minWidth = 0;
-		for (IPersist persist : getAllObjectsAsList())
-		{
-			if (persist instanceof IFormElement)
-			{
-				int persistWidth = CSSPositionUtils.getLocation((IFormElement)persist).x + CSSPositionUtils.getSize((IFormElement)persist).width;
-				if (persistWidth > minWidth) minWidth = persistWidth;
-			}
-		}
-		return minWidth;
 	}
 
 	@Override
@@ -643,36 +628,6 @@ public class Form extends AbstractContainer implements ITableDisplay, ISupportSc
 		return totalHeight;
 	}
 
-	/**
-	 * Get a part end position.
-	 *
-	 * @param partElementId the part element_id
-	 * @return the position
-	 */
-	public int getPartEndYPos(String partElementId)
-	{
-		int totalHeight = 50000;
-		//check if parts should be changed
-		//change for example the form size if summed height from all part is smaller
-		Iterator<Part> it = getParts();
-		while (it.hasNext())
-		{
-			Part p = it.next();
-			if (p.getUUID().toString().equals(partElementId))
-			{
-				totalHeight = p.getHeight();
-			}
-			int h = p.getHeight();
-			if (h > totalHeight)
-			{
-				return h;
-			}
-			if (!it.hasNext()) totalHeight = 50000;
-		}
-		//calculate the minimum height for a specific part
-		return totalHeight;
-	}
-
 	public Part getPartAt(int y)
 	{
 		// this should return the same part as for component creation
@@ -703,49 +658,6 @@ public class Form extends AbstractContainer implements ITableDisplay, ISupportSc
 	/*
 	 * _____________________________________________________________ Methods for Field handling
 	 */
-
-	/**
-	 * Get the all the tab seq elements on a form sorted by taborder.
-	 *
-	 * @return the fields
-	 */
-	public Iterator<ISupportTabSeq> getTabSeqElementsByTabOrder()
-	{
-		SortedList<ISupportTabSeq> sl = new SortedList<ISupportTabSeq>(TabSeqComparator.INSTANCE);
-		Iterator<Field> fields = getFields();
-		while (fields.hasNext())
-		{
-			sl.add(fields.next());
-		}
-		Iterator<GraphicalComponent> gcs = getGraphicalComponents();
-		while (gcs.hasNext())
-		{
-			GraphicalComponent gc = gcs.next();
-			if (gc.getOnActionMethodID() != null)
-			{
-				sl.add(gc);
-			}
-		}
-		Iterator<TabPanel> tbs = getTabPanels();
-		while (tbs.hasNext())
-		{
-			TabPanel tb = tbs.next();
-			sl.add(tb);
-		}
-		Iterator<Bean> beans = getBeans();
-		while (beans.hasNext())
-		{
-			Bean b = beans.next();
-			sl.add(b);
-		}
-		Iterator<Portal> portals = getPortals();
-		while (portals.hasNext())
-		{
-			Portal p = portals.next();
-			sl.add(p);
-		}
-		return sl.iterator();
-	}
 
 	/*
 	 * _____________________________________________________________ Methods for ScriptVariable handling
@@ -983,29 +895,6 @@ public class Form extends AbstractContainer implements ITableDisplay, ISupportSc
 		{
 			//ignore
 		}
-	}
-
-	/**
-	 * FOR INTERNAL USE ONLY, DO NOT CALL.
-	 *
-	 * @exclude
-	 */
-	public Dimension getMinMaxUsedFormIndex()
-	{
-		int min = 10000;
-		int max = 0;
-		Iterator<IPersist> it5 = getAllObjects();
-		while (it5.hasNext())
-		{
-			IPersist element = it5.next();
-			if (element instanceof IFormElement)
-			{
-				int indx = ((IFormElement)element).getFormIndex();
-				if (indx > max) max = indx;
-				if (indx < min) min = indx;
-			}
-		}
-		return new Dimension(min, max);
 	}
 
 	/**
@@ -2624,20 +2513,6 @@ public class Form extends AbstractContainer implements ITableDisplay, ISupportSc
 		Iterator<Part> it = getParts();
 		if (it.hasNext()) return "absolute layout";
 		return "abstract form (no layout)";
-	}
-
-	/**
-	 * Verify the presence of the associated UI
-	 *
-	 * @return true if the form is abstract (no UI) otherwise return false
-	 */
-	public boolean isAbstractForm()
-	{
-		if (isResponsiveLayout()) return false;
-		if (getUseCssPosition().booleanValue() == true) return false;
-		Iterator<Part> it = getParts();
-		if (it.hasNext()) return false; //abstract form has no parts
-		return true;
 	}
 
 	private transient Map<String, IPersist> superPersistCache = null;
