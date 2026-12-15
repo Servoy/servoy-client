@@ -578,6 +578,7 @@ public class ServerConfig implements Serializable, Comparable<ServerConfig>
 			this.quoteList = serverConfig.quoteList;
 			this.clientOnlyConnections = serverConfig.clientOnlyConnections;
 			this.initializationString = serverConfig.initializationString;
+			this.sortingNullprecedence = serverConfig.sortingNullprecedence;
 		}
 
 		public Builder setServerName(String serverName)
@@ -749,8 +750,8 @@ public class ServerConfig implements Serializable, Comparable<ServerConfig>
 				dataModelCloneFrom,
 				enabled,
 				skipSysTables,
-				queryProcedures,
 				prefixTables,
+				queryProcedures,
 				idleTimeout,
 				selectINValueCountLimit,
 				dialectClass,
