@@ -17,14 +17,19 @@
 
 package com.servoy.j2db.scripting;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ContextFactory;
 import org.mozilla.javascript.NativeJavaMethod;
 import org.mozilla.javascript.ScriptableObject;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author jcomp
@@ -39,6 +44,13 @@ public class ServoyJavaMembersTest
 	{
 		Context cx = ContextFactory.getGlobal().enterContext();
 		scope = cx.initStandardObjects();
+	}
+
+	@AfterEach
+	protected void tearDown()
+	{
+		// leave the context entered in setUp, so the next tests of this thread run without one
+		Context.exit();
 	}
 
 	@Test

@@ -467,38 +467,4 @@ public class ImageLoader
 		}
 		return pg.getColorModel() != null && pg.getColorModel().hasAlpha();
 	}
-
-	// This method returns a buffered image with the contents of an image
-	public static BufferedImage imageToBufferedImage(Image image)
-	{
-		if (image instanceof BufferedImage)
-		{
-			return (BufferedImage)image;
-		}
-
-		// This code ensures that all the pixels in the image are loaded
-		image = new ImageIcon(image).getImage();
-
-		// Determine if the image has transparent pixels
-		boolean hasAlpha = imageHasAlpha(image, 0);
-
-		BufferedImage bimage = null;
-
-
-		// Create a buffered image
-		int width = image.getWidth(null);
-		width = width > 0 ? width : 1;
-		int height = image.getHeight(null);
-		height = height > 0 ? height : 1;
-		bimage = new BufferedImage(width, height, hasAlpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
-
-		// Copy image to buffered image
-		Graphics g = bimage.createGraphics();
-
-		// Paint the image onto the buffered image
-		g.drawImage(image, 0, 0, null);
-		g.dispose();
-
-		return bimage;
-	}
 }

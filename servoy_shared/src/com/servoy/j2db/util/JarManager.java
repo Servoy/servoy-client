@@ -49,28 +49,6 @@ public abstract class JarManager
 	public static final String JAVA_BEAN_ATTRIBUTE = "Java-Bean";
 	public static final String SERVOY_PLUGIN_ATTRIBUTE = "Servoy-Plugin";
 
-	public static void addCommonPackageToDefinitions(Extension< ? >[] extensions, Map<String, List<ExtensionResource>> packageJarMapping)
-	{
-		ExtensionResource lastJar = null;
-		List<String> workingClassNames = new ArrayList<String>();
-
-		//group by jarFileName
-		for (Extension< ? > ext : extensions)
-		{
-			if (lastJar != null && !ext.jar.jarFileName.equals(lastJar))
-			{
-				addCommonPackageToDefinitions(lastJar, workingClassNames, packageJarMapping);
-				workingClassNames = new ArrayList<String>();
-			}
-			workingClassNames.add(ext.instanceClass.getName());
-			lastJar = ext.jar;
-		}
-		if (workingClassNames.size() != 0)
-		{
-			addCommonPackageToDefinitions(lastJar, workingClassNames, packageJarMapping);
-		}
-	}
-
 	protected static void addCommonPackageToDefinitions(ExtensionResource ext, List<String> workingClassNames,
 		Map<String, List<ExtensionResource>> packageJarMapping)
 	{

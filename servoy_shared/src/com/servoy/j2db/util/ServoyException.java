@@ -552,7 +552,9 @@ public class ServoyException extends Exception implements IReturnedTypesProvider
 			default :
 				if (errorCode == 0 && getCause() != null)
 				{
-					return super.getMessage();
+					// the exception is made without a message and gets its cause later (initCause), so tell what the cause is
+					String message = super.getMessage();
+					return message != null ? message : getCause().toString();
 				}
 
 				return Messages.getString("servoy.applicationException.errorCode", new Object[] { new Integer(errorCode) }); //$NON-NLS-1$

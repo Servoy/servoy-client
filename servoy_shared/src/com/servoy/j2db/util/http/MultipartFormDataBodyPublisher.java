@@ -2,7 +2,6 @@ package com.servoy.j2db.util.http;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.math.BigInteger;
 import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
@@ -20,7 +19,6 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.StringJoiner;
 import java.util.concurrent.Flow.Subscriber;
-import java.util.function.Supplier;
 
 /**
  * multipart/form-data BodyPublisher.
@@ -123,77 +121,6 @@ public class MultipartFormDataBodyPublisher implements BodyPublisher
 	}
 
 	/**
-	 * Add part with {@link InputStream}
-	 *
-	 * @param name
-	 *            field name
-	 * @param filename
-	 *            file name
-	 * @param supplier
-	 *            field value
-	 * @return this
-	 */
-	public MultipartFormDataBodyPublisher addStream(String name, String filename, Supplier<InputStream> supplier)
-	{
-		return this.add(new StreamPart(name, filename, () -> Channels.newChannel(supplier.get())));
-	}
-
-	/**
-	 * Add part with {@link InputStream}
-	 *
-	 * @param name
-	 *            field name
-	 * @param filename
-	 *            file name
-	 * @param supplier
-	 *            field value
-	 * @param contentType
-	 *            Content-Type
-	 * @return this
-	 */
-	public MultipartFormDataBodyPublisher addStream(String name, String filename, Supplier<InputStream> supplier,
-		String contentType)
-	{
-		return this.add(new StreamPart(name, filename, () -> Channels.newChannel(supplier.get()), contentType));
-	}
-
-	/**
-	 * Add part with {@link ReadableByteChannel}
-	 *
-	 * @param name
-	 *            field name
-	 * @param filename
-	 *            file name
-	 * @param supplier
-	 *            field value
-	 * @return this
-	 */
-	public MultipartFormDataBodyPublisher addChannel(String name, String filename,
-		Supplier<ReadableByteChannel> supplier)
-	{
-		return this.add(new StreamPart(name, filename, supplier));
-	}
-
-	/**
-	 * Add part with {@link ReadableByteChannel}
-	 *
-	 * @param name
-	 *            field name
-	 * @param filename
-	 *            file name
-	 * @param supplier
-	 *            field value
-	 * @param contentType
-	 *            Content-Type
-	 * @return this
-	 */
-	public MultipartFormDataBodyPublisher addChannel(String name, String filename,
-		Supplier<ReadableByteChannel> supplier, String contentType)
-	{
-		return this.add(new StreamPart(name, filename, supplier, contentType));
-	}
-
-	/**
 	 * Get Content-Type
 	 *
 	 * @return Content-Type
@@ -261,52 +188,6 @@ class StringPart implements Part
 	{
 		var input = new ByteArrayInputStream(this.value.getBytes(this.charset));
 		return Channels.newChannel(input);
-	}
-}
-
-@SuppressWarnings("nls")
-class StreamPart implements Part
-{
-	private final String name;
-	private final String filename;
-	private final Supplier<ReadableByteChannel> supplier;
-	private final String contentType;
-
-	StreamPart(String name, String filename, Supplier<ReadableByteChannel> supplier, String contentType)
-	{
-		this.name = name;
-		this.filename = filename;
-		this.supplier = supplier;
-		this.contentType = contentType;
-	}
-
-	StreamPart(String name, String filename, Supplier<ReadableByteChannel> supplier)
-	{
-		this(name, filename, supplier, "application/octet-stream");
-	}
-
-	@Override
-	public String name()
-	{
-		return this.name;
-	}
-
-	@Override
-	public Optional<String> filename()
-	{
-		return Optional.of(filename);
-	}
-
-	@Override
-	public Optional<String> contentType()
-	{
-		return Optional.of(this.contentType);
-	}
-
-	@Override
-	public ReadableByteChannel open() throws IOException
-	{
-		return this.supplier.get();
 	}
 }
 

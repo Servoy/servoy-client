@@ -42,7 +42,6 @@
 		<exclude name="util/OpenProperties.java" />
 		<exclude name="util/SlidingWindowAppender.java" />
 		<exclude name="util/Log4JHTMLTableLayout.java" />
-		<exclude name="util/TableSorter.java" />
 		<exclude name="util/SwingHelper.java" />
 		<exclude name="util/*JSON*" />
 		<exclude name="util/SecuritySupport.java" />
