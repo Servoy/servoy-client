@@ -427,13 +427,22 @@ public class WebCustomType extends AbstractBase implements IChildWebObject, ISup
 						}
 						else if (customTypesJSON instanceof JSONArray arr)
 						{
-							for (int i = 0; i < arr.length(); i++)
+							int arrLength = arr.length();
+							for (int i = 0; i < arrLength; i++)
 							{
 								if (arr.opt(i) instanceof JSONObject jsonObject)
 								{
+									// an element without svyUUID would get a new random uuid in the constructor, not be found in arr and be
+									// inserted as an extra element, so the array would grow on every pass (SVY-21677)
+									UUID childUUID = Utils.getAsUUID(jsonObject.optString(IChildWebObject.UUID_KEY, null), false);
+									if (childUUID == null)
+									{
+										childUUID = UUID.randomUUID();
+										jsonObject.put(IChildWebObject.UUID_KEY, childUUID.toString());
+									}
 									WebCustomType.createNewInstance(this, (childPd.getType() instanceof ICustomType< ? >)
 										? ((ICustomType< ? >)childPd.getType()).getCustomJSONTypeDefinition() : childPd, propertyName, i,
-										Utils.getAsUUID(jsonObject.optString(IChildWebObject.UUID_KEY, null), false));
+										childUUID);
 								}
 							}
 						}
