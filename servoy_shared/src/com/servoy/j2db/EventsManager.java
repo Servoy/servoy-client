@@ -40,10 +40,10 @@ import com.servoy.j2db.util.Utils;
  */
 public class EventsManager implements IEventsManager, Scriptable
 {
-	private final ClientState application;
+	private final IServiceProvider application;
 	private final Map<EventType, List<Pair<String, Function>>> callbacks = new HashMap<>();
 
-	public EventsManager(ClientState clientState)
+	public EventsManager(IServiceProvider clientState)
 	{
 		this.application = clientState;
 	}
