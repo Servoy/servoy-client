@@ -71,7 +71,7 @@ import com.servoy.j2db.util.SafeArrayList;
  * @author Servoy
  */
 @SuppressWarnings("nls")
-final class InMemFoundSetFixture {
+public final class InMemFoundSetFixture {
 	private final Map<String, IDataSet> dataSets = new HashMap<>();
 	/**
 	 * what performUpdates answers for the statements, by default the statements
@@ -88,7 +88,7 @@ final class InMemFoundSetFixture {
 	 * @param topLevel the top level scope of the script engine, the parent of the
 	 *                 solution scope
 	 */
-	InMemFoundSetFixture(Solution solution, Scriptable topLevel) throws RemoteException {
+	public InMemFoundSetFixture(Solution solution, Scriptable topLevel) throws RemoteException {
 		FlattenedSolution flattened = new FlattenedSolution() {
 			{
 				setSolutionAndModules(solution.getName(), new Solution[] { solution });
@@ -131,14 +131,14 @@ final class InMemFoundSetFixture {
 	 * a new empty solution in an in memory repository, whose create-new methods
 	 * work
 	 */
-	static Solution newSolution(String name) throws RepositoryException {
+	public static Solution newSolution(String name) throws RepositoryException {
 		return InMemRepository.newSolution(name);
 	}
 
 	/**
 	 * the server of the in memory datasources, as a server proxy of the solution
 	 */
-	static IServer inMemServer() throws RemoteException, RepositoryException {
+	public static IServer inMemServer() throws RemoteException, RepositoryException {
 		IServer server = mock(IServer.class);
 		when(server.getSettings()).thenReturn(ServerSettings.DEFAULT);
 		when(server.isValid()).thenReturn(Boolean.TRUE);
@@ -161,11 +161,11 @@ final class InMemFoundSetFixture {
 		updatesAnswer = answer;
 	}
 
-	FoundSetManager getFoundSetManager() {
+	public FoundSetManager getFoundSetManager() {
 		return foundSetManager;
 	}
 
-	void close() {
+	public void close() {
 		J2DBGlobals.setServiceProvider(null);
 	}
 
