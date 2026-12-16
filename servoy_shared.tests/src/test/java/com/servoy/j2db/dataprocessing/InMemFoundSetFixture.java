@@ -80,6 +80,11 @@ public final class InMemFoundSetFixture {
 	private java.util.function.Function<ISQLStatement[], Object[]> updatesAnswer = statements -> statements;
 	/** what performCustomQuery answers, by default nothing (null) */
 	private java.util.function.Function<Object[], IDataSet> customQueryAnswer = args -> null;
+	/**
+	 * what performQuery and insertQueryResult answer for a select, null for the
+	 * default answer from the in memory datasets
+	 */
+	private java.util.function.Function<ISQLSelect, IDataSet> queryAnswer = select -> null;
 	private final FoundSetManager foundSetManager;
 
 	/**
@@ -168,6 +173,14 @@ public final class InMemFoundSetFixture {
 	 *               an exception for a failed one, or anything else for a succeeded
 	 *               one; it may also throw to fail the whole call
 	 */
+	/**
+	 * @param answer the dataset the data server answers on performQuery and
+	 *               insertQueryResult for a select, or null for the default answer
+	 */
+	void answerQueryWith(java.util.function.Function<ISQLSelect, IDataSet> answer) {
+		queryAnswer = answer;
+	}
+
 	void answerUpdatesWith(java.util.function.Function<ISQLStatement[], Object[]> answer) {
 		updatesAnswer = answer;
 	}
@@ -198,6 +211,10 @@ public final class InMemFoundSetFixture {
 				QuerySet querySet = new QuerySet();
 				querySet.setSelect(new QueryString("select from test", false));
 				return querySet;
+			case "insertQueryResult":
+				IDataSet result = queryAnswer.apply((ISQLSelect) args[3]);
+				return result == null ? null
+						: insertDataSet(result, (String) args[9], (String) args[10], (String[]) args[14]).getTable();
 			case "performQuery":
 				return performQuery(args, invocation.getMethod().getParameterTypes());
 			default:
@@ -233,6 +250,10 @@ public final class InMemFoundSetFixture {
 			if (arg instanceof ISQLSelect select) {
 				sqlSelect = select;
 			}
+		}
+		IDataSet answered = sqlSelect == null ? null : queryAnswer.apply(sqlSelect);
+		if (answered != null) {
+			return answered;
 		}
 		if (sqlSelect == null) {
 			// a sql string: the datasource is not known, answer the first dataset
