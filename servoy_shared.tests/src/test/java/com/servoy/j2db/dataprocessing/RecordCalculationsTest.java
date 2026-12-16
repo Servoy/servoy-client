@@ -203,4 +203,57 @@ class RecordCalculationsTest {
 		Object relations = scope.get("allrelations", scope);
 		assertEquals(0, ((Object[]) Context.jsToJava(relations, Object[].class)).length);
 	}
+
+	@Test
+	void aCalculationOnAnAggregateIsComputedAgainWhenTheAggregatesChange() throws Exception {
+		solution.createNewAggregateVariable(com.servoy.j2db.persistence.DummyValidator.INSTANCE,
+				fsm.getTable("mem:items"), "total_qty", com.servoy.j2db.query.QueryAggregate.SUM, "qty");
+		int[] sum = { 8 };
+		fixture.answerQueryWith(select -> {
+			if (select instanceof com.servoy.j2db.query.QuerySelect querySelect && querySelect.getColumns() != null
+					&& !querySelect.getColumns().isEmpty()
+					&& querySelect.getColumns().get(0) instanceof com.servoy.j2db.query.QueryAggregate aggregate
+					&& "total_qty".equals(aggregate.getAlias())) {
+				BufferedDataSet result = new BufferedDataSet(new String[] { "total_qty" },
+						new int[] { IColumnTypes.INTEGER });
+				result.addRow(new Object[] { Integer.valueOf(sum[0]) });
+				return result;
+			}
+			return null;
+		});
+		calculation("sumlabel", "return 'sum ' + total_qty;");
+		FoundSet foundSet = items();
+		IRecordInternal record = foundSet.getRecord(0);
+		assertEquals("sum 8", record.getValue("sumlabel"));
+
+		sum[0] = 10;
+		assertEquals("sum 8", record.getValue("sumlabel"), "cached while the aggregate did not change");
+		foundSet.fireAggregateChangeWithEvents(null);
+		assertEquals("sum 10", record.getValue("sumlabel"), "computed again after the aggregates changed");
+	}
+
+	@Test
+	void aCalculationOnARelatedFoundSetIsComputedAgainWhenItGetsARecord() throws Exception {
+		BufferedDataSet parts = new BufferedDataSet(new String[] { "partpk", "itempk" },
+				new int[] { IColumnTypes.INTEGER, IColumnTypes.INTEGER });
+		parts.addRow(new Object[] { Integer.valueOf(100), Integer.valueOf(1) });
+		fsm.insertToDataSource("parts", parts, null, new WrappedObjectReference<String[]>(new String[] { "partpk" }),
+				true, false);
+		com.servoy.j2db.persistence.Relation relation = solution.createNewRelation(
+				com.servoy.j2db.persistence.DummyValidator.INSTANCE, "item_parts", "mem:items", "mem:parts",
+				com.servoy.base.query.IQueryConstants.INNER_JOIN);
+		relation.createNewRelationItem(fsm,
+				((com.servoy.j2db.persistence.Table) fsm.getTable("mem:items")).getColumn("pk"),
+				com.servoy.base.query.IBaseSQLCondition.EQUALS_OPERATOR,
+				((com.servoy.j2db.persistence.Table) fsm.getTable("mem:parts")).getColumn("itempk"));
+		relation.setAllowCreationRelatedRecords(true);
+		calculation("partcount", "return 'parts ' + item_parts.getSize();");
+		IRecordInternal record = items().getRecord(0);
+		assertEquals("parts 1", record.getValue("partcount"));
+
+		IFoundSetInternal related = record.getRelatedFoundSet("item_parts");
+		int index = related.newRecord(0, true);
+		related.getRecord(index).setValue("partpk", Integer.valueOf(101));
+		assertEquals("parts 2", record.getValue("partcount"), "the new related record flags the calculation");
+	}
 }
