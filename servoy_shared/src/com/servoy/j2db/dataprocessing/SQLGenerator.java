@@ -1158,12 +1158,6 @@ public class SQLGenerator
 		return sheet;
 	}
 
-	//explicitly ask for new, any related is still be a cached one!! (only used by subsumaryFS)
-	public synchronized SQLSheet getNewTableSQLSheet(String dataSource) throws ServoyException
-	{
-		return createTableSQL(dataSource, false);
-	}
-
 
 	/**
 	 * @param uri
