@@ -78,6 +78,8 @@ final class InMemFoundSetFixture {
 	 * themselves (every statement succeeds)
 	 */
 	private java.util.function.Function<ISQLStatement[], Object[]> updatesAnswer = statements -> statements;
+	/** what performCustomQuery answers, by default nothing (null) */
+	private java.util.function.Function<Object[], IDataSet> customQueryAnswer = args -> null;
 	private final FoundSetManager foundSetManager;
 
 	/**
@@ -145,6 +147,11 @@ final class InMemFoundSetFixture {
 		return server;
 	}
 
+	/** @param answer the dataset the data server answers on performCustomQuery, given the arguments of that call */
+	void answerCustomQueryWith(java.util.function.Function<Object[], IDataSet> answer) {
+		customQueryAnswer = answer;
+	}
+
 	/**
 	 * @param answer what the data server answers on performUpdates: per statement
 	 *               an exception for a failed one, or anything else for a succeeded
@@ -174,6 +181,8 @@ final class InMemFoundSetFixture {
 				return insertDataSet((IDataSet) args[1], (String) args[2], (String) args[3], (String[]) args[7]);
 			case "performUpdates":
 				return updatesAnswer.apply((ISQLStatement[]) args[1]);
+			case "performCustomQuery":
+				return customQueryAnswer.apply(args);
 			case "getSQLQuerySet":
 				QuerySet querySet = new QuerySet();
 				querySet.setSelect(new QueryString("select from test", false));
