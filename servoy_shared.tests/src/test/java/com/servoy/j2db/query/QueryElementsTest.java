@@ -61,8 +61,7 @@ class QueryElementsTest {
 	private static final QueryColumn STATUS = column("status", Types.VARCHAR, 0);
 
 	/**
-	 * a column with a uuid, as Column.queryColumn creates it: a query column
-	 * without uuid is only equal to itself
+	 * a column with a uuid, as Column.queryColumn creates it
 	 */
 	private static QueryColumn column(String name, int sqlType, int flags) {
 		return new QueryColumn(ORDERS, UUID.randomUUID(), name, ColumnType.getInstance(sqlType, 20, 0), null, flags,

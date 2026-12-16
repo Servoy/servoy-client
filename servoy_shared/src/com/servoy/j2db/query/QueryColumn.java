@@ -16,6 +16,8 @@
  */
 package com.servoy.j2db.query;
 
+import java.util.Objects;
+
 import com.servoy.base.query.BaseColumnType;
 import com.servoy.base.query.BaseQueryColumn;
 import com.servoy.base.query.BaseQueryTable;
@@ -158,7 +160,8 @@ public final class QueryColumn extends BaseQueryColumn implements IWriteReplaceE
 	{
 		if (super.equals(obj))
 		{
-			return uuid != null && uuid.equals(((QueryColumn)obj).uuid);
+			// both without a uuid (an in memory table, or deserialized) or both with the same uuid
+			return Objects.equals(uuid, ((QueryColumn)obj).uuid);
 		}
 		return false;
 	}

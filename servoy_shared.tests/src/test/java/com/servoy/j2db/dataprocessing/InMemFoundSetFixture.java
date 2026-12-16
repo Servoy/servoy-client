@@ -89,6 +89,14 @@ public final class InMemFoundSetFixture {
 	 *                 solution scope
 	 */
 	public InMemFoundSetFixture(Solution solution, Scriptable topLevel) throws RemoteException {
+		this(solution, topLevel, new Properties());
+	}
+
+	/**
+	 * @param settings the settings of the foundset manager configuration, like
+	 *                 servoy.foundset.statementBatching
+	 */
+	public InMemFoundSetFixture(Solution solution, Scriptable topLevel, Properties settings) throws RemoteException {
 		FlattenedSolution flattened = new FlattenedSolution() {
 			{
 				setSolutionAndModules(solution.getName(), new Solution[] { solution });
@@ -118,7 +126,7 @@ public final class InMemFoundSetFixture {
 			return null;
 		}).when(application).invokeLater(any(Runnable.class));
 
-		foundSetManager = new FoundSetManager(application, new FoundSetManagerConfig(new Properties()),
+		foundSetManager = new FoundSetManager(application, new FoundSetManagerConfig(settings),
 				new SwingFoundSetFactory());
 		when(application.getFoundSetManager()).thenReturn(foundSetManager);
 		foundSetManager.init();
@@ -147,7 +155,10 @@ public final class InMemFoundSetFixture {
 		return server;
 	}
 
-	/** @param answer the dataset the data server answers on performCustomQuery, given the arguments of that call */
+	/**
+	 * @param answer the dataset the data server answers on performCustomQuery,
+	 *               given the arguments of that call
+	 */
 	void answerCustomQueryWith(java.util.function.Function<Object[], IDataSet> answer) {
 		customQueryAnswer = answer;
 	}
@@ -198,7 +209,9 @@ public final class InMemFoundSetFixture {
 	private IDataServer.InsertResult insertDataSet(IDataSet set, String dataSource, String serverName,
 			String[] pkNames) {
 		dataSets.put(dataSource, set);
-		Table table = new Table(serverName, serverName, true, ITable.TABLE, null, null);
+		// like the real in memory tables, each one has its own name
+		Table table = new Table(serverName, "mem_" + dataSource.substring(dataSource.indexOf(':') + 1), true,
+				ITable.TABLE, null, null);
 		table.setDataSource(dataSource);
 		for (int i = 0; i < set.getColumnCount(); i++) {
 			Column column = new Column(table, set.getColumnNames()[i],
