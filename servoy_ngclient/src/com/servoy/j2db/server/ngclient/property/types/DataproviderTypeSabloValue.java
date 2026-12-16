@@ -477,7 +477,7 @@ public class DataproviderTypeSabloValue implements IDataLinkedPropertyValue, IFi
 
 		computeMultiselect(dp);
 
-		Object v = com.servoy.j2db.dataprocessing.DataAdapterList.getValueObject(record, servoyDataConverterContext.getForm().getFormScope(), dpID);
+		Object v = com.servoy.j2db.server.ngclient.DataAdapterList.getValueObject(record, servoyDataConverterContext.getForm().getFormScope(), dpID);
 		if (v == Scriptable.NOT_FOUND) v = null;
 
 		if (fieldFormat != null && !findMode)
@@ -811,7 +811,7 @@ public class DataproviderTypeSabloValue implements IDataLinkedPropertyValue, IFi
 			// if the value to display is null, but it represents a count/avg/sum aggregate DP then
 			// set it to 0, as it means that the foundset has no records, so count/avg/sum should show as 0;
 			// merged this change from SC, DisplaysAdapter
-			if (value == null && com.servoy.j2db.dataprocessing.DataAdapterList.isCountOrAvgOrSumAggregateDataProvider(dataProviderID,
+			if (value == null && com.servoy.j2db.server.ngclient.DataAdapterList.isCountOrAvgOrSumAggregateDataProvider(dataProviderID,
 				new FormAndTableDataProviderLookup(servoyDataConverterContext.getApplication().getFlattenedSolution(),
 					servoyDataConverterContext.getForm().getForm(),
 					dataAdapterList.getRecord() != null ? dataAdapterList.getRecord().getParentFoundSet().getTable() : null)))
@@ -1116,7 +1116,7 @@ public class DataproviderTypeSabloValue implements IDataLinkedPropertyValue, IFi
 
 	public void checkValueForChanges(final IRecordInternal record)
 	{
-		Object v = com.servoy.j2db.dataprocessing.DataAdapterList.getValueObject(record, servoyDataConverterContext.getForm().getFormScope(), dataProviderID);
+		Object v = com.servoy.j2db.server.ngclient.DataAdapterList.getValueObject(record, servoyDataConverterContext.getForm().getFormScope(), dataProviderID);
 		if (v == Scriptable.NOT_FOUND) v = null;
 		// check if ui converter would change the value (even if input would stay the same)
 		if (fieldFormat != null && fieldFormat.parsedFormat != null && fieldFormat.parsedFormat.getUIConverterName() != null)

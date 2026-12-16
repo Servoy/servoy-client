@@ -972,7 +972,7 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 						{
 							try
 							{
-								com.servoy.j2db.dataprocessing.DataAdapterList.setValueObject(editingRecord, formController.getFormScope(),
+								setValueObject(editingRecord, formController.getFormScope(),
 									dataProviderID + e.getKey(), e.getValue());
 							}
 							catch (IllegalArgumentException ex)
@@ -991,7 +991,7 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 				Exception setValueException = null;
 				try
 				{
-					oldValue = com.servoy.j2db.dataprocessing.DataAdapterList.setValueObject(editingRecord, formController.getFormScope(), dataProviderID, v);
+					oldValue = setValueObject(editingRecord, formController.getFormScope(), dataProviderID, v);
 					if (value instanceof DataproviderTypeSabloValue) ((DataproviderTypeSabloValue)value).checkValueForChanges(editingRecord);
 				}
 				catch (IllegalArgumentException e)
@@ -1207,8 +1207,78 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 	// helper method; not static because needs form scope
 	public Object getValueObject(IRecord recordToUse, String dataProviderId)
 	{
-//		return record.getValue(dataProviderId);
-		return com.servoy.j2db.dataprocessing.DataAdapterList.getValueObject(recordToUse, formController.getFormScope(), dataProviderId); // needed for tagString processing (so not just record values but also variables)
+		//		return record.getValue(dataProviderId);
+		return getValueObject(recordToUse, formController.getFormScope(), dataProviderId); // needed for tagString processing (so not just record values but also variables)
+	}
+
+	/**
+	 * Reads the value of a dataprovider of a form: a global variable, a column of the record or a form variable.
+	 */
+	public static Object getValueObject(IRecord record, FormScope fs, String dataProviderID)
+	{
+		if (dataProviderID == null || fs == null) return null;
+
+		Object value = null;
+		Pair<String, String> scope = ScopesUtils.getVariableScope(dataProviderID);
+		if (scope.getLeft() != null)
+		{
+			try
+			{
+				GlobalScope gs = fs.getFormController().getApplication().getScriptEngine().getScopesScope().getGlobalScope(scope.getLeft());
+				value = gs == null ? null : gs.get(scope.getRight());
+			}
+			catch (Exception e)
+			{
+				Debug.error(e);
+			}
+		}
+		else if (record != null)
+		{
+			value = record.getValue(dataProviderID);
+		}
+		if ((value == Scriptable.NOT_FOUND || value == null) && fs.has(dataProviderID, fs))
+		{
+			value = fs.get(dataProviderID);
+		}
+		return value;
+	}
+
+	/**
+	 * Writes the value of a dataprovider of a form: a global variable, a form variable or a column of the record.
+	 *
+	 * @return the previous value
+	 */
+	public static Object setValueObject(IRecord record, FormScope fs, String dataProviderID, Object obj)
+	{
+		if (dataProviderID == null) return null;
+
+		Pair<String, String> scope = ScopesUtils.getVariableScope(dataProviderID);
+		if (scope.getLeft() != null)
+		{
+			try
+			{
+				if (record == null)
+				{
+					return fs.getFormController().getApplication().getScriptEngine().getScopesScope().getGlobalScope(scope.getLeft()).put(scope.getRight(),
+						obj);
+				}
+				//does an additional fire in foundset!
+				return record.getParentFoundSet().setDataProviderValue(dataProviderID, obj);
+			}
+			catch (Exception e)
+			{
+				Debug.error(e);
+			}
+		}
+		else if (fs.has(dataProviderID, fs))
+		{
+			return fs.put(dataProviderID, obj);
+		}
+		else if (record != null)
+		{
+			return record.setValue(dataProviderID, obj);
+		}
+		return null;
 	}
 
 	protected Object getValueObjectForTagResolver(IRecord recordToUse, String dataProviderId)
@@ -1216,7 +1286,7 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 		return getValueObject(recordToUse, dataProviderId);
 	}
 
-	private static boolean isCountOrAvgOrSumAggregateDataProvider(String dataProvider, IDataProviderLookup dataProviderLookup)
+	public static boolean isCountOrAvgOrSumAggregateDataProvider(String dataProvider, IDataProviderLookup dataProviderLookup)
 	{
 		try
 		{
@@ -1322,7 +1392,7 @@ public class DataAdapterList implements IModificationListener, ITagResolver, IDa
 					}
 				}
 			}
-//			// for non legacy components, wait for client to set correct parent; do not set null
+			//			// for non legacy components, wait for client to set correct parent; do not set null
 			if (parentContainer != null || !relatedController.getForm().isResponsiveLayout())
 			{
 				relatedController.getFormUI().setParentContainer(parentContainer);
