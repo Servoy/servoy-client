@@ -1647,7 +1647,7 @@ public class EditRecordList
 		{
 			throw new IllegalArgumentException(fsm.getApplication().getI18NMessage("servoy.foundSet.error.editNullRecord")); //$NON-NLS-1$
 		}
-		// only IRowListeners can go into edit.. (SubSummaryFoundSet records can't)
+		// only IRowListeners can go into edit..
 		if (!(record.getParentFoundSet() instanceof IRowListener)) return true;
 
 		if (isEditing(record))
