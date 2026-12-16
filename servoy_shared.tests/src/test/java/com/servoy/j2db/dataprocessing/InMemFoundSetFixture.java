@@ -61,33 +61,41 @@ import com.servoy.j2db.testutils.InMemRepository;
 import com.servoy.j2db.util.SafeArrayList;
 
 /**
- * A real {@link FoundSetManager} on in memory data, without a client: the application is a mock that answers what the foundset code asks (the
- * solution, the flattened solution, the client id, a script engine with a solution scope, the event thread) and the data server keeps the in memory
- * datasets in a map and answers the queries from it, like the test client of the ngclient tests did. Call {@link #close()} when done.
+ * A real {@link FoundSetManager} on in memory data, without a client: the
+ * application is a mock that answers what the foundset code asks (the solution,
+ * the flattened solution, the client id, a script engine with a solution scope,
+ * the event thread) and the data server keeps the in memory datasets in a map
+ * and answers the queries from it, like the test client of the ngclient tests
+ * did. Call {@link #close()} when done.
  *
  * @author Servoy
  */
 @SuppressWarnings("nls")
-final class InMemFoundSetFixture
-{
+final class InMemFoundSetFixture {
 	private final Map<String, IDataSet> dataSets = new HashMap<>();
+	/**
+	 * what performUpdates answers for the statements, by default the statements
+	 * themselves (every statement succeeds)
+	 */
+	private java.util.function.Function<ISQLStatement[], Object[]> updatesAnswer = statements -> statements;
 	private final FoundSetManager foundSetManager;
 
 	/**
-	 * @param solution a solution of {@link #newSolution(String)}, filled with what the test needs before the foundset manager starts
-	 * @param topLevel the top level scope of the script engine, the parent of the solution scope
+	 * @param solution a solution of {@link #newSolution(String)}, filled with what
+	 *                 the test needs before the foundset manager starts
+	 * @param topLevel the top level scope of the script engine, the parent of the
+	 *                 solution scope
 	 */
-	InMemFoundSetFixture(Solution solution, Scriptable topLevel) throws RemoteException
-	{
-		FlattenedSolution flattened = new FlattenedSolution()
-		{
+	InMemFoundSetFixture(Solution solution, Scriptable topLevel) throws RemoteException {
+		FlattenedSolution flattened = new FlattenedSolution() {
 			{
 				setSolutionAndModules(solution.getName(), new Solution[] { solution });
 			}
 		};
-		// like a client after it loaded the solution: relations and tables created later reach the persist index
+		// like a client after it loaded the solution: relations and tables created
+		// later reach the persist index
 		IPersistIndex index = PersistIndexCache.getPersistIndex(solution, null);
-		solution.getChangeHandler().addIPersistListener((IItemChangeListener<IPersist>)index);
+		solution.getChangeHandler().addIPersistListener((IItemChangeListener<IPersist>) index);
 
 		IExecutingEnviroment scriptEngine = mock(IExecutingEnviroment.class);
 		when(scriptEngine.getSolutionScope()).thenReturn(new SolutionScope(topLevel));
@@ -100,29 +108,35 @@ final class InMemFoundSetFixture
 		when(application.getSettings()).thenReturn(new Properties());
 		when(application.haveRepositoryAccess()).thenReturn(Boolean.TRUE);
 		when(application.getDataServer()).thenReturn(newDataServer());
-		// the test thread is the event thread: what a foundset queues with invokeLater runs at once
+		// the test thread is the event thread: what a foundset queues with invokeLater
+		// runs at once
 		when(application.isEventDispatchThread()).thenReturn(Boolean.TRUE);
 		doAnswer(invocation -> {
-			((Runnable)invocation.getArgument(0)).run();
+			((Runnable) invocation.getArgument(0)).run();
 			return null;
 		}).when(application).invokeLater(any(Runnable.class));
 
-		foundSetManager = new FoundSetManager(application, new FoundSetManagerConfig(new Properties()), new SwingFoundSetFactory());
+		foundSetManager = new FoundSetManager(application, new FoundSetManagerConfig(new Properties()),
+				new SwingFoundSetFactory());
 		when(application.getFoundSetManager()).thenReturn(foundSetManager);
 		foundSetManager.init();
-		// the flattened solution finds the tables of in memory datasources through the service provider
+		// the flattened solution finds the tables of in memory datasources through the
+		// service provider
 		J2DBGlobals.setServiceProvider(application);
 	}
 
-	/** a new empty solution in an in memory repository, whose create-new methods work */
-	static Solution newSolution(String name) throws RepositoryException
-	{
+	/**
+	 * a new empty solution in an in memory repository, whose create-new methods
+	 * work
+	 */
+	static Solution newSolution(String name) throws RepositoryException {
 		return InMemRepository.newSolution(name);
 	}
 
-	/** the server of the in memory datasources, as a server proxy of the solution */
-	static IServer inMemServer() throws RemoteException, RepositoryException
-	{
+	/**
+	 * the server of the in memory datasources, as a server proxy of the solution
+	 */
+	static IServer inMemServer() throws RemoteException, RepositoryException {
 		IServer server = mock(IServer.class);
 		when(server.getSettings()).thenReturn(ServerSettings.DEFAULT);
 		when(server.isValid()).thenReturn(Boolean.TRUE);
@@ -131,86 +145,88 @@ final class InMemFoundSetFixture
 		return server;
 	}
 
-	FoundSetManager getFoundSetManager()
-	{
+	/**
+	 * @param answer what the data server answers on performUpdates: per statement
+	 *               an exception for a failed one, or anything else for a succeeded
+	 *               one; it may also throw to fail the whole call
+	 */
+	void answerUpdatesWith(java.util.function.Function<ISQLStatement[], Object[]> answer) {
+		updatesAnswer = answer;
+	}
+
+	FoundSetManager getFoundSetManager() {
 		return foundSetManager;
 	}
 
-	void close()
-	{
+	void close() {
 		J2DBGlobals.setServiceProvider(null);
 	}
 
-	/** answers the calls the foundset code makes on the data server; any other call gets Mockito's default */
-	private IDataServer newDataServer()
-	{
+	/**
+	 * answers the calls the foundset code makes on the data server; any other call
+	 * gets Mockito's default
+	 */
+	private IDataServer newDataServer() {
 		return mock(IDataServer.class, invocation -> {
 			Object[] args = invocation.getArguments();
-			switch (invocation.getMethod().getName())
-			{
-				case "insertDataSet" :
-					return insertDataSet((IDataSet)args[1], (String)args[2], (String)args[3], (String[])args[7]);
-				case "performUpdates" :
-					return args[1];
-				case "getSQLQuerySet" :
-					QuerySet querySet = new QuerySet();
-					querySet.setSelect(new QueryString("select from test", false));
-					return querySet;
-				case "performQuery" :
-					return performQuery(args, invocation.getMethod().getParameterTypes());
-				default :
-					return Answers.RETURNS_DEFAULTS.answer(invocation);
+			switch (invocation.getMethod().getName()) {
+			case "insertDataSet":
+				return insertDataSet((IDataSet) args[1], (String) args[2], (String) args[3], (String[]) args[7]);
+			case "performUpdates":
+				return updatesAnswer.apply((ISQLStatement[]) args[1]);
+			case "getSQLQuerySet":
+				QuerySet querySet = new QuerySet();
+				querySet.setSelect(new QueryString("select from test", false));
+				return querySet;
+			case "performQuery":
+				return performQuery(args, invocation.getMethod().getParameterTypes());
+			default:
+				return Answers.RETURNS_DEFAULTS.answer(invocation);
 			}
 		});
 	}
 
-	private IDataServer.InsertResult insertDataSet(IDataSet set, String dataSource, String serverName, String[] pkNames)
-	{
+	private IDataServer.InsertResult insertDataSet(IDataSet set, String dataSource, String serverName,
+			String[] pkNames) {
 		dataSets.put(dataSource, set);
 		Table table = new Table(serverName, serverName, true, ITable.TABLE, null, null);
 		table.setDataSource(dataSource);
-		for (int i = 0; i < set.getColumnCount(); i++)
-		{
-			Column column = new Column(table, set.getColumnNames()[i], ColumnType.getInstance(set.getColumnTypes()[i], 50, 50), true);
+		for (int i = 0; i < set.getColumnCount(); i++) {
+			Column column = new Column(table, set.getColumnNames()[i],
+					ColumnType.getInstance(set.getColumnTypes()[i], 50, 50), true);
 			table.addColumn(column);
-			if (pkNames != null && Arrays.binarySearch(pkNames, column.getName()) >= 0)
-			{
+			if (pkNames != null && Arrays.binarySearch(pkNames, column.getName()) >= 0) {
 				column.setDatabasePK(true);
 			}
 		}
 		return new IDataServer.InsertResult(table, new Object[0]);
 	}
 
-	private Object performQuery(Object[] args, Class< ? >[] parameterTypes)
-	{
-		if (args[3] instanceof QueryData[] queries)
-		{
+	private Object performQuery(Object[] args, Class<?>[] parameterTypes) {
+		if (args[3] instanceof QueryData[] queries) {
 			return performRelatedQueries(queries);
 		}
 		ISQLSelect sqlSelect = null;
-		for (Object arg : args)
-		{
-			if (arg instanceof ISQLSelect select)
-			{
+		for (Object arg : args) {
+			if (arg instanceof ISQLSelect select) {
 				sqlSelect = select;
 			}
 		}
-		if (sqlSelect == null)
-		{
+		if (sqlSelect == null) {
 			// a sql string: the datasource is not known, answer the first dataset
 			return dataSets.values().iterator().next();
 		}
 		IDataSet set = dataSets.get(sqlSelect.getTable().getDataSource());
-		// performQuery(client, server, transaction, select, types, filters, distinctInMemory, startRow, rowsToRetrieve, type) is the pk select
+		// performQuery(client, server, transaction, select, types, filters,
+		// distinctInMemory, startRow, rowsToRetrieve, type) is the pk select
 		boolean pkSelectSignature = parameterTypes.length == 10 && parameterTypes[9] == int.class;
-		if (pkSelectSignature && sqlSelect instanceof QuerySelect select && select.getColumns().size() == 1)
-		{
-			int startRow = ((Integer)args[7]).intValue();
-			int rowsToRetrieve = ((Integer)args[8]).intValue();
+		if (pkSelectSignature && sqlSelect instanceof QuerySelect select && select.getColumns().size() == 1) {
+			int startRow = ((Integer) args[7]).intValue();
+			int rowsToRetrieve = ((Integer) args[8]).intValue();
 			int lastRow = Math.min(set.getRowCount(), startRow + rowsToRetrieve);
-			BufferedDataSet pks = BufferedDataSetInternal.createBufferedDataSet(null, null, new SafeArrayList<Object[]>(0), lastRow < set.getRowCount());
-			for (int i = startRow; i < lastRow; i++)
-			{
+			BufferedDataSet pks = BufferedDataSetInternal.createBufferedDataSet(null, null,
+					new SafeArrayList<Object[]>(0), lastRow < set.getRowCount());
+			for (int i = startRow; i < lastRow; i++) {
 				pks.addRow(new Object[] { set.getRow(i)[0] });
 			}
 			return pks;
@@ -218,36 +234,32 @@ final class InMemFoundSetFixture
 		return set;
 	}
 
-	/** the related foundset queries: the rows of the related dataset whose foreign key columns match the condition */
-	private IDataSet[] performRelatedQueries(QueryData[] queries)
-	{
-		if (queries.length == 0)
-		{
+	/**
+	 * the related foundset queries: the rows of the related dataset whose foreign
+	 * key columns match the condition
+	 */
+	private IDataSet[] performRelatedQueries(QueryData[] queries) {
+		if (queries.length == 0) {
 			return null;
 		}
 		IDataSet set = dataSets.get(queries[0].getSqlSelect().getTable().getDataSource());
-		if (set == null)
-		{
+		if (set == null) {
 			return null;
 		}
 		List<String> columnNames = Arrays.asList(set.getColumnNames());
 		IDataSet[] result = new IDataSet[queries.length];
-		for (int i = 0; i < queries.length; i++)
-		{
+		for (int i = 0; i < queries.length; i++) {
 			result[i] = new BufferedDataSet();
-			List<ISQLCondition> conditions = ((QuerySelect)queries[i].getSqlSelect()).getWhere().getAllConditions();
-			SetCondition condition = (SetCondition)conditions.get(0);
-			Object[][] values = (Object[][])((Placeholder)condition.getValues()).getValue();
-			for (int row = 0; row < set.getRowCount(); row++)
-			{
+			List<ISQLCondition> conditions = ((QuerySelect) queries[i].getSqlSelect()).getWhere().getAllConditions();
+			SetCondition condition = (SetCondition) conditions.get(0);
+			Object[][] values = (Object[][]) ((Placeholder) condition.getValues()).getValue();
+			for (int row = 0; row < set.getRowCount(); row++) {
 				boolean matches = true;
-				for (int key = 0; matches && key < condition.getKeys().length; key++)
-				{
+				for (int key = 0; matches && key < condition.getKeys().length; key++) {
 					int columnIndex = columnNames.indexOf(condition.getKeys()[key].getColumnName());
 					matches = set.getRow(row)[columnIndex].equals(values[key][0]);
 				}
-				if (matches)
-				{
+				if (matches) {
 					result[i].addRow(set.getRow(row).clone());
 				}
 			}
