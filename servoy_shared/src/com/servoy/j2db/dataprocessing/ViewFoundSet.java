@@ -1898,12 +1898,6 @@ public class ViewFoundSet extends AbstractTableModel implements ISwingFoundSet, 
 	}
 
 	@Override
-	public IFoundSetInternal copyCurrentRecordFoundSet() throws ServoyException
-	{
-		throw new UnsupportedOperationException("Can't create a copy from the  current record of a View Foundset of datasource " + this.datasource);
-	}
-
-	@Override
 	public IFoundSetInternal copy(boolean unrelate) throws ServoyException
 	{
 		ViewFoundSet viewFoundSetCopy = new ViewFoundSet(datasource, deepClone(this.select, true), manager, chunkSize);

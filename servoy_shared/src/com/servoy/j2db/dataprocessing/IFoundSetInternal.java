@@ -69,7 +69,6 @@ public interface IFoundSetInternal extends IFoundSet, IFireCollectable
 
 	public ITable getTable();
 
-	public IFoundSetInternal copyCurrentRecordFoundSet() throws ServoyException;
 
 	public IFoundSetInternal copy(boolean unrelate) throws ServoyException;
 

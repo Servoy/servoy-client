@@ -75,18 +75,6 @@ public class SwingRelatedFoundSet extends RelatedFoundSet implements ISwingFound
 	}
 
 	@Override
-	public IFoundSetInternal copyCurrentRecordFoundSet() throws ServoyException//used for printing current record
-	{
-		SwingRelatedFoundSet sfs = (SwingRelatedFoundSet)super.copyCurrentRecordFoundSet();
-		if (sfs != null)
-		{
-			sfs.selectionModel = new AlwaysRowSelectedSelectionModel(this);
-			sfs.addListDataListener(sfs.selectionModel);
-		}
-		return sfs;
-	}
-
-	@Override
 	protected void fireSelectionAdjusting()
 	{
 		if (selectionModel == null) createSelectionModel();

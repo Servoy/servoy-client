@@ -202,10 +202,6 @@ public class AlwaysRowSelectedSelectionModelTest
 			return null;
 		}
 
-		public IFoundSetInternal copyCurrentRecordFoundSet() throws ServoyException
-		{
-			return null;
-		}
 
 
 		@Override

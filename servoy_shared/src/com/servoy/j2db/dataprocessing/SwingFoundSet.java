@@ -69,18 +69,6 @@ public class SwingFoundSet extends FoundSet implements ISwingFoundSet, Cloneable
 	}
 
 	@Override
-	public IFoundSetInternal copyCurrentRecordFoundSet() throws ServoyException//used for printing current record
-	{
-		SwingFoundSet sfs = (SwingFoundSet)super.copyCurrentRecordFoundSet();
-		if (sfs != null)
-		{
-			sfs.selectionModel = new AlwaysRowSelectedSelectionModel(this);
-			sfs.addListDataListener(sfs.selectionModel);
-		}
-		return sfs;
-	}
-
-	@Override
 	protected void fireSelectionAdjusting()
 	{
 		if (selectionModel == null) createSelectionModel();

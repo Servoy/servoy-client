@@ -305,7 +305,6 @@ class MenuFoundSetTest {
 		assertFalse(foundSet.hadMoreRows());
 		assertTrue(foundSet.isValidRelation("x"));
 		assertSame(foundSet, foundSet.copy(false));
-		assertThrows(UnsupportedOperationException.class, () -> foundSet.copyCurrentRecordFoundSet());
 		assertEquals(0, foundSet.getColumnCount());
 		assertNull(foundSet.getValueAt(0, 0));
 		assertEquals(foundSet.getID(), foundSet.getIDInternal());

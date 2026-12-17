@@ -2951,44 +2951,6 @@ public abstract class FoundSet
 		mustQueryForUpdates = false;
 	}
 
-	public void browseAll(QuerySelect otherSQLSelect) throws ServoyException //ONLY used by printing
-	{
-		if (sheet == null || sheet.getTable() == null) return;
-
-		int oldSize = getSize();
-		if (oldSize > 0)
-		{
-			fireSelectionAdjusting();
-		}
-
-		lastSortColumns = defaultSort;
-		QuerySelect sqlSelect = fsm.getSQLGenerator().getPKSelectSqlSelect(this, sheet.getTable(), otherSQLSelect, null, true, null, lastSortColumns, true);
-		if (!initialized)
-		{
-			creationSqlSelect = deepClone(sqlSelect);
-		}
-		IFoundSetChanges changes = null;
-		//cache pks
-		String transaction_id = fsm.getTransactionID(sheet);
-		long time = System.currentTimeMillis();
-
-		IDataSet pks = performQuery(transaction_id, sqlSelect, getRowIdentColumnTypes(), 0, fsm.config.pkChunkSize(), IDataServer.FOUNDSET_LOAD_QUERY);
-		changes = pksAndRecords.setPksAndQuery(pks, pks.getRowCount(), sqlSelect);
-
-		if (Debug.tracing())
-		{
-			Debug.trace(
-				"BrowseAll time: " + (System.currentTimeMillis() - time) + " thread: " + Thread.currentThread().getName() + ", SQL: " + sqlSelect.toString()); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-		}
-
-		initialized = true;
-		omittedPKs = null;
-		clearInternalState(true);
-
-		//let the List know the model changed
-		fireDifference(oldSize, getSize(), changes);
-	}
-
 	/**
 	 * When used in normal JList set the toString column on all created states
 	 */
@@ -7236,64 +7198,6 @@ public abstract class FoundSet
 		obj.aggregateModificationListeners = new ArrayList<IModificationListener>();
 		obj.jsFunctionCache = null;
 		return obj;
-	}
-
-	public IFoundSetInternal copyCurrentRecordFoundSet() throws ServoyException//used for printing current record
-	{
-		try
-		{
-			FoundSet fs = (FoundSet)clone();
-			QuerySelect fs_sqlSelect = fs.pksAndRecords.getQuerySelectForReading(); // no need for clone, just made one
-			QuerySelect select = sheet.getSelectQuery();
-			if (select != null)
-			{
-				fs_sqlSelect.setCondition(SQLGenerator.CONDITION_SEARCH, select.getConditionClone(SQLGenerator.CONDITION_SEARCH));
-				// Leave CONDITION_RELATION and CONDITION_FILTER as is in fs (when it is a related fs)
-				fs_sqlSelect.clearJoins();
-				fs_sqlSelect.clearSorts();
-				fs_sqlSelect.clearCondition(SQLGenerator.CONDITION_OMIT);//clear, 1 row needs no sort etc.
-
-				// make sure the references to the tables from the copies are correct
-				fs_sqlSelect.relinkTable(select.getTable(), fs_sqlSelect.getTable());
-
-				fs.creationSqlSelect = deepClone(fs_sqlSelect);//reset the creation! because we just changed the sqlSelect
-				fs.lastSortColumns = null;
-				if (fs.rowManager != null) fs.rowManager.register(fs);
-				fs.aggregateCache = new HashMap<String, Object>(6);
-				fs.pksAndRecords.setPksAndQuery(new BufferedDataSet(), 0, fs_sqlSelect);
-			}
-
-			int selRow = getSelectedIndex();
-			if (selRow >= 0)
-			{
-				IRecordInternal selRec = getRecord(selRow);
-				if (selRec != null)
-				{
-					Row row = selRec.getRawData();
-					if (row != null && row.existInDB())
-					{
-						Object[] pk = row.getPK();
-						if (!fs_sqlSelect.setPlaceholderValue(new TablePlaceholderKey(fs_sqlSelect.getTable(), SQLGenerator.PLACEHOLDER_PRIMARY_KEY), pk))
-						{
-							Debug.error(new RuntimeException(
-								"Could not set placeholder " + new TablePlaceholderKey(fs_sqlSelect.getTable(), SQLGenerator.PLACEHOLDER_PRIMARY_KEY) + //$NON-NLS-1$
-									" in query " + fs_sqlSelect + "-- continuing")); //$NON-NLS-1$ //$NON-NLS-2$
-						}
-						fs.pksAndRecords.getPks().setRow(0, pk);
-						fs.setSelectedIndex(0);
-					}
-					else
-					{
-						fs.newRecord(row, 0, true, false);
-					}
-				}
-			}
-			return fs;
-		}
-		catch (CloneNotSupportedException e)
-		{
-			throw new RuntimeException(e);
-		}
 	}
 
 	public IFoundSetInternal copy(boolean unrelate) throws ServoyException

@@ -230,12 +230,6 @@ public class MenuFoundSet extends AbstractTableModel implements ISwingFoundSet, 
 	}
 
 	@Override
-	public IFoundSetInternal copyCurrentRecordFoundSet() throws ServoyException
-	{
-		throw new UnsupportedOperationException("Can't create a copy from the  current record of a Menu Foundset of datasource " + this.datasource);
-	}
-
-	@Override
 	public IFoundSetInternal copy(boolean unrelate) throws ServoyException
 	{
 		return this;
