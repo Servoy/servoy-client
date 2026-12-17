@@ -36,6 +36,21 @@ public class HeadlessTestFormController extends BasicFormController {
 	private int viewType;
 
 	/**
+	 * a form ui that is not drawn: every yes/no question is yes (it may hide),
+	 * sizes are 0
+	 */
+	private final IBasicFormUI formUI = (IBasicFormUI) Proxy.newProxyInstance(getClass().getClassLoader(),
+			new Class<?>[] { IBasicFormUI.class }, (proxy, method, args) -> {
+				if (method.getReturnType() == boolean.class)
+					return Boolean.TRUE;
+				if (method.getReturnType() == int.class)
+					return Integer.valueOf(0);
+				if ("getController".equals(method.getName()))
+					return this;
+				return null;
+			});
+
+	/**
 	 * a view without ui: the form counts as constructed, nothing is shown or edited
 	 */
 	private final IView view = (IView) Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -168,6 +183,6 @@ public class HeadlessTestFormController extends BasicFormController {
 
 	@Override
 	public IBasicFormUI getFormUI() {
-		return null;
+		return formUI;
 	}
 }
