@@ -334,13 +334,18 @@ public class JSDataSource implements IJavaScriptType, IDestroyable
 	{
 		try
 		{
+			ITable table = application.getFoundSetManager().getTable(datasource);
+			if (table == null)
+			{
+				return null;
+			}
 			if (datasource.startsWith(DataSourceUtils.INMEM_DATASOURCE_SCHEME_COLON))
 			{
-				return Arrays.stream(application.getFoundSetManager().getTable(datasource).getDataProviderIDs()) //
+				return Arrays.stream(table.getDataProviderIDs()) //
 					.filter(name -> !Column._SV_ROWID.equals(name)) //
 					.toArray(String[]::new);
 			}
-			return application.getFoundSetManager().getTable(datasource).getDataProviderIDs();
+			return table.getDataProviderIDs();
 		}
 		catch (RepositoryException e)
 		{
@@ -360,6 +365,10 @@ public class JSDataSource implements IJavaScriptType, IDestroyable
 		try
 		{
 			ITable table = application.getFoundSetManager().getTable(datasource);
+			if (table == null)
+			{
+				return null;
+			}
 			IServer server = application.getSolution().getServer(table.getServerName());
 			if (server != null)
 			{
