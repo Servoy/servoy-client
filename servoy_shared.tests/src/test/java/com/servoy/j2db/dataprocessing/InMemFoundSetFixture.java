@@ -201,8 +201,28 @@ public final class InMemFoundSetFixture {
 		releaseLocksAnswer = released;
 	}
 
-	void answerUpdatesWith(java.util.function.Function<ISQLStatement[], Object[]> answer) {
+	public void answerUpdatesWith(java.util.function.Function<ISQLStatement[], Object[]> answer) {
 		updatesAnswer = answer;
+	}
+
+	/**
+	 * Replaces the mocked script engine of the client with a real
+	 * {@link com.servoy.j2db.scripting.ScriptEngine}: its solution scope with
+	 * application, databaseManager, forms, scopes and the other top level objects,
+	 * which compiles and runs the methods of the solution. Call it within a rhino
+	 * Context.
+	 *
+	 * @return the script engine the client now has
+	 */
+	public com.servoy.j2db.scripting.ScriptEngine useRealScriptEngine() {
+		IApplication application = (IApplication) foundSetManager.getApplication();
+		when(application.getRuntimeProperties()).thenReturn(new java.util.HashMap<>());
+		when(application.isSolutionLoaded()).thenReturn(Boolean.TRUE);
+		when(application.getClientInfo()).thenReturn(new ClientInfo());
+		when(application.getEventsManager()).thenReturn(new com.servoy.j2db.EventsManager(application));
+		com.servoy.j2db.scripting.ScriptEngine engine = new com.servoy.j2db.scripting.ScriptEngine(application);
+		when(application.getScriptEngine()).thenReturn(engine);
+		return engine;
 	}
 
 	public FoundSetManager getFoundSetManager() {
