@@ -215,10 +215,10 @@ class JSSolutionModelLookupTest {
 		assertEquals("BevelBorder,0,#111111,#222222,#333333,#444444",
 				solutionModel.createBevelBorder(0, "#111111", "#222222", "#333333", "#444444"));
 		assertTrue(solutionModel.createBevelBorder(1, null, null, null, null).startsWith("BevelBorder,1"));
-		assertTrue(
-				solutionModel.createTitledBorder("Title", "Arial,0,12", "#ff0000", 2, 3)
-						.startsWith("TitledBorder,Title,2,3,Arial,0,12,#ff0000"),
-				solutionModel.createTitledBorder("Title", "Arial,0,12", "#ff0000", 2, 3));
+		// the font family is only added when the font is not installed (Linux build
+		// machines have no Arial, the family is then Dialog)
+		String titled = solutionModel.createTitledBorder("Title", "Arial,0,12", "#ff0000", 2, 3);
+		assertTrue(titled.startsWith("TitledBorder,Title,2,3,Arial,0,12,") && titled.endsWith(",#ff0000"), titled);
 		assertTrue(
 				solutionModel.createSpecialMatteBorder(1, 2, 3, 4, "#000000", "#111111", "#222222", "#333333", 5, null)
 						.startsWith("SpecialMatteBorder,1.0,2.0,3.0,4.0,#000000,"),
