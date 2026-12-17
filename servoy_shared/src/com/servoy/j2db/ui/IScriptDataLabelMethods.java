@@ -18,11 +18,10 @@ package com.servoy.j2db.ui;
 
 import com.servoy.j2db.documentation.ServoyDocumented;
 import com.servoy.j2db.ui.runtime.IRuntimeDataLabel;
-import com.servoy.j2db.ui.scripting.RuntimeDataLabel;
 
 /**
  * The <code>IScriptDataLabelMethods</code> interface enables scripting for runtime data labels in Servoy,
- * combining (deprecated) script methods and java api ({@link RuntimeDataLabel}).
+ * combining (deprecated) script methods and java api ({@link IRuntimeDataLabel}).
  *
  * @author rgansevles
  */

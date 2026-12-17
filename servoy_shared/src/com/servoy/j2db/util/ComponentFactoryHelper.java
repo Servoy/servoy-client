@@ -32,14 +32,7 @@ import javax.swing.border.LineBorder;
 import javax.swing.border.MatteBorder;
 import javax.swing.border.TitledBorder;
 
-import com.servoy.j2db.IScriptExecuter;
 import com.servoy.j2db.J2DBGlobals;
-import com.servoy.j2db.persistence.AbstractBase;
-import com.servoy.j2db.persistence.Field;
-import com.servoy.j2db.persistence.GraphicalComponent;
-import com.servoy.j2db.persistence.IPersist;
-import com.servoy.j2db.persistence.Portal;
-import com.servoy.j2db.ui.RenderEventExecutor;
 import com.servoy.j2db.util.gui.RoundedBorder;
 import com.servoy.j2db.util.gui.SpecialMatteBorder;
 
@@ -350,32 +343,6 @@ public class ComponentFactoryHelper
 			}
 		}
 		return currentBorder;
-	}
-
-	public static void addPortalOnRenderCallback(Portal portal, RenderEventExecutor renderEventExecutor, IPersist obj, IScriptExecuter se)
-	{
-		String onRenderMethodUUID = null;
-		AbstractBase onRenderPersist = null;
-		if (obj instanceof Field)
-		{
-			onRenderMethodUUID = ((Field)obj).getOnRenderMethodID();
-			onRenderPersist = ((Field)obj);
-		}
-		else if (obj instanceof GraphicalComponent)
-		{
-			onRenderMethodUUID = ((GraphicalComponent)obj).getOnRenderMethodID();
-			onRenderPersist = ((GraphicalComponent)obj);
-		}
-		if (onRenderMethodUUID == null)
-		{
-			onRenderMethodUUID = portal.getOnRenderMethodID();
-			onRenderPersist = portal;
-		}
-		if (onRenderMethodUUID != null) renderEventExecutor.setRenderCallback(onRenderMethodUUID,
-			Utils.parseJSExpressions(onRenderPersist.getFlattenedMethodArguments("onRenderMethodID"))); //$NON-NLS-1$
-		else renderEventExecutor.setRenderCallback(null, null);
-
-		renderEventExecutor.setRenderScriptExecuter(se);
 	}
 
 	public static Insets getBorderInsetsForNoComponent(Border border)

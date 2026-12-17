@@ -99,7 +99,6 @@ import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.ui.IComponent;
 import com.servoy.j2db.ui.IScriptRenderMethodsWithOptionalProps;
 import com.servoy.j2db.ui.ISupportValueList;
-import com.servoy.j2db.ui.scripting.AbstractRuntimeBaseComponent;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.ILogLevel;
 import com.servoy.j2db.util.ServoyException;
@@ -1039,10 +1038,6 @@ public class JSApplication implements IReturnedTypesProvider, IJSApplication
 	@JSFunction
 	public boolean refreshGlobalMethodValueList(Object element, String propertyName)
 	{
-		if (element instanceof AbstractRuntimeBaseComponent)
-		{
-			element = ((AbstractRuntimeBaseComponent)element).getComponent();
-		}
 		if (element instanceof ISupportValueList)
 		{
 			IValueList valuelist = ((ISupportValueList)element).getValueList();

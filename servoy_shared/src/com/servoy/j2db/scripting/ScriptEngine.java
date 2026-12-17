@@ -78,14 +78,12 @@ import com.servoy.j2db.scripting.solutionmodel.JSFieldWithConstants;
 import com.servoy.j2db.scripting.solutionmodel.JSMethodWithArguments;
 import com.servoy.j2db.scripting.solutionmodel.JSSolutionModel;
 import com.servoy.j2db.server.shared.PerformanceData;
-import com.servoy.j2db.ui.DataRendererOnRenderWrapper;
 import com.servoy.j2db.ui.IScriptAccordionPanelMethods;
 import com.servoy.j2db.ui.IScriptDataLabelMethods;
 import com.servoy.j2db.ui.IScriptPortalComponentMethods;
 import com.servoy.j2db.ui.IScriptScriptLabelMethods;
 import com.servoy.j2db.ui.IScriptSplitPaneMethods;
 import com.servoy.j2db.ui.IScriptTabPanelMethods;
-import com.servoy.j2db.ui.RenderableWrapper;
 import com.servoy.j2db.ui.runtime.IBaseRuntimeComponent;
 import com.servoy.j2db.ui.runtime.IRuntimeButton;
 import com.servoy.j2db.ui.runtime.IRuntimeCalendar;
@@ -286,9 +284,6 @@ public class ScriptEngine implements IScriptSupport
 			tmpSolutionScope.put(IExecutingEnviroment.TOPLEVEL_SERVOY_EXCEPTION, tmpSolutionScope,
 				new NativeJavaClass(tmpSolutionScope, ServoyException.class));
 			registerScriptObjectClass(ServoyException.class);
-
-			ScriptObjectRegistry.getJavaMembers(DataRendererOnRenderWrapper.class, tmpSolutionScope);
-			ScriptObjectRegistry.getJavaMembers(RenderableWrapper.class, tmpSolutionScope);
 
 			creator = new CreationalPrototype(tmpSolutionScope, application);
 			creator.setPrototype(null);

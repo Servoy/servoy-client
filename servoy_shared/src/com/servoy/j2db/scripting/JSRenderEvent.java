@@ -23,8 +23,6 @@ import com.servoy.j2db.dataprocessing.Record;
 import com.servoy.j2db.documentation.ServoyDocumented;
 import com.servoy.j2db.ui.IScriptRenderMethods;
 import com.servoy.j2db.ui.IScriptRenderMethodsWithOptionalProps;
-import com.servoy.j2db.ui.ISupportOnRenderCallback;
-import com.servoy.j2db.ui.RenderableWrapper;
 
 /**
  * The <code>JSRenderEvent</code> class represents rendering callbacks for UI elements, providing context about the rendering process.
@@ -40,13 +38,13 @@ import com.servoy.j2db.ui.RenderableWrapper;
 @ServoyClientSupport(mc = false, wc = true, sc = true, ng = false)
 public class JSRenderEvent implements IJavaScriptType
 {
-	private ISupportOnRenderCallback element;
+	private IScriptRenderMethods element;
 	private IRecordInternal record;
 	private boolean hasFocus;
 	private boolean isSelected;
 	private int index;
 
-	public void setElement(ISupportOnRenderCallback element)
+	public void setElement(IScriptRenderMethods element)
 	{
 		this.element = element;
 	}
@@ -58,8 +56,7 @@ public class JSRenderEvent implements IJavaScriptType
 	@Deprecated
 	public IScriptRenderMethods js_getElement()
 	{
-		if (element instanceof IScriptableProvider) return (IScriptRenderMethods)((IScriptableProvider)element).getScriptObject();
-		return (IScriptRenderMethods)element;
+		return element;
 	}
 
 	/**
@@ -71,9 +68,7 @@ public class JSRenderEvent implements IJavaScriptType
 	 */
 	public IScriptRenderMethodsWithOptionalProps js_getRenderable()
 	{
-		IScriptRenderMethods renderable = element.getRenderable();
-		if (renderable instanceof IScriptRenderMethodsWithOptionalProps) return (IScriptRenderMethodsWithOptionalProps)renderable;
-		return new RenderableWrapper(renderable);
+		return element instanceof IScriptRenderMethodsWithOptionalProps ? (IScriptRenderMethodsWithOptionalProps)element : null;
 	}
 
 	public void setRecord(IRecordInternal record)
