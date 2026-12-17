@@ -21,9 +21,6 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.dom4j.DocumentHelper;
-import org.dom4j.Element;
-
 /**
  * Models a link from any text of a documentation to a documented element.
  * The target of the link can be either a class, or a method. If the target
@@ -39,10 +36,6 @@ public class QualifiedDocumentationName implements Comparable<QualifiedDocumenta
 	public static final String JS_CONSTRUCTOR_PREFIX = "jsConstructor_"; //$NON-NLS-1$
 
 	public static final String[] NO_ARGUMENTS = new String[] { };
-
-	private static final String ATTR_OBJECT = "object"; //$NON-NLS-1$
-	private static final String ATTR_MEMBER = "member"; //$NON-NLS-1$
-	private static final String ATTR_ARGUMENTSTYPES = "argumentsTypes"; //$NON-NLS-1$
 
 	private final String className;
 	private final String memberName;
@@ -181,32 +174,6 @@ public class QualifiedDocumentationName implements Comparable<QualifiedDocumenta
 			}
 		}
 		return sb.toString();
-	}
-
-	public Element toXML(String elementName)
-	{
-		Element root = DocumentHelper.createElement(elementName);
-		if (memberName != null)
-		{
-			root.addAttribute(ATTR_MEMBER, memberName);
-			String argsAsString = argumentsArray2String(argumentsTypes);
-//			if (argsAsString != null) root.addAttribute(ATTR_ARGUMENTSTYPES, argsAsString);
-		}
-		if (className != null) root.addAttribute(ATTR_OBJECT, className);
-		return root;
-	}
-
-	public static QualifiedDocumentationName fromXML(Element element)
-	{
-		String objectName = element.attributeValue(ATTR_OBJECT);
-		String memberName = element.attributeValue(ATTR_MEMBER);
-		String[] args = null;
-		if (memberName != null)
-		{
-			String argsAsString = element.attributeValue(ATTR_ARGUMENTSTYPES);
-			args = argumentsString2Array(argsAsString);
-		}
-		return new QualifiedDocumentationName(objectName, memberName, args);
 	}
 
 	public static QualifiedDocumentationName fromString(String text, String defaultTargetObject)
