@@ -85,6 +85,13 @@ public final class InMemFoundSetFixture {
 	 * default answer from the in memory datasets
 	 */
 	private java.util.function.Function<ISQLSelect, IDataSet> queryAnswer = select -> null;
+	/**
+	 * what acquireLocks answers, given the pk hash keys to lock; by default the
+	 * locks are refused (null)
+	 */
+	private java.util.function.Function<java.util.Set<?>, IDataSet> locksAnswer = ids -> null;
+	/** what releaseLocks answers, by default true */
+	private boolean releaseLocksAnswer = true;
 	private final FoundSetManager foundSetManager;
 
 	/**
@@ -181,6 +188,19 @@ public final class InMemFoundSetFixture {
 		queryAnswer = answer;
 	}
 
+	/**
+	 * @param answer the dataset of locked rows the data server answers on
+	 *               acquireLocks for the pk hash keys, or null to refuse the locks
+	 */
+	void answerLocksWith(java.util.function.Function<java.util.Set<?>, IDataSet> answer) {
+		locksAnswer = answer;
+	}
+
+	/** @param released what the data server answers on releaseLocks */
+	void answerReleaseLocksWith(boolean released) {
+		releaseLocksAnswer = released;
+	}
+
 	void answerUpdatesWith(java.util.function.Function<ISQLStatement[], Object[]> answer) {
 		updatesAnswer = answer;
 	}
@@ -203,6 +223,10 @@ public final class InMemFoundSetFixture {
 			switch (invocation.getMethod().getName()) {
 			case "insertDataSet":
 				return insertDataSet((IDataSet) args[1], (String) args[2], (String) args[3], (String[]) args[7]);
+			case "acquireLocks":
+				return locksAnswer.apply((java.util.Set<?>) args[3]);
+			case "releaseLocks":
+				return Boolean.valueOf(releaseLocksAnswer);
 			case "performUpdates":
 				return updatesAnswer.apply((ISQLStatement[]) args[1]);
 			case "performCustomQuery":
