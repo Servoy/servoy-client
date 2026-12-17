@@ -398,8 +398,11 @@ public abstract class JarManager
 
 							if (packageJarMapping != null)
 							{
-								JarFile file = new JarFile(jarFile);
-								Manifest mf = file.getManifest();
+								Manifest mf;
+								try (JarFile file = new JarFile(jarFile))
+								{
+									mf = file.getManifest();
+								}
 								if (mf != null)
 								{
 									List<String> beanClassNames = getClassNamesForKey(mf, JAVA_BEAN_ATTRIBUTE);
@@ -489,8 +492,11 @@ public abstract class JarManager
 		Map<String, File> references = new HashMap<String, File>();
 		try
 		{
-			JarFile file = new JarFile(jarFile);
-			Manifest mf = file.getManifest();
+			Manifest mf;
+			try (JarFile file = new JarFile(jarFile))
+			{
+				mf = file.getManifest();
+			}
 			if (mf != null)
 			{
 				String classpath = (String)mf.getMainAttributes().get(Attributes.Name.CLASS_PATH);

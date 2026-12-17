@@ -242,4 +242,103 @@ class LookupListModelTest {
 		noTable.fill(null, "name", "", true);
 		assertEquals(0, noTable.getSize());
 	}
+
+	@Test
+	void typingFiltersATableValueListWithALikeConditionOnTheShownColumn() throws Exception {
+		List<com.servoy.j2db.query.QuerySelect> queries = new ArrayList<>();
+		fixture.answerQueryWith(select -> {
+			if (select instanceof com.servoy.j2db.query.QuerySelect querySelect
+					&& querySelect.getCondition(SQLGenerator.CONDITION_SEARCH) != null) {
+				queries.add(querySelect);
+				BufferedDataSet result = new BufferedDataSet(new String[] { "name", "pk" },
+						new int[] { IColumnTypes.TEXT, IColumnTypes.INTEGER });
+				result.addRow(new Object[] { "Netherlands", Integer.valueOf(1) });
+				return result;
+			}
+			return null;
+		});
+		LookupValueList lookup = new LookupValueList(tableValueList(), application, null, null);
+		LookupListModel model = new LookupListModel(application, lookup);
+		model.fill(null, null, "ne", false);
+
+		assertEquals(1, queries.size());
+		String search = queries.get(0).getCondition(SQLGenerator.CONDITION_SEARCH).toString().toLowerCase();
+		assertTrue(search.contains("name") && search.contains("ne%"), search);
+		assertFalse(search.contains("pk"), "only the shown column: " + search);
+		assertEquals("Netherlands", model.getElementAt(0).toString());
+		assertEquals(Integer.valueOf(1), model.getRealElementAt(0));
+		lookup.deregister();
+	}
+
+	@Test
+	void typingAlsoSearchesTheRealColumnWhenAsked() throws Exception {
+		List<String> searches = new ArrayList<>();
+		fixture.answerQueryWith(select -> {
+			if (select instanceof com.servoy.j2db.query.QuerySelect querySelect
+					&& querySelect.getCondition(SQLGenerator.CONDITION_SEARCH) != null) {
+				searches.add(querySelect.getCondition(SQLGenerator.CONDITION_SEARCH).toString().toLowerCase());
+				return new BufferedDataSet(new String[] { "name", "pk" },
+						new int[] { IColumnTypes.TEXT, IColumnTypes.INTEGER });
+			}
+			return null;
+		});
+		LookupValueList lookup = new LookupValueList(tableValueList(), application, null, null);
+		LookupListModel model = new LookupListModel(application, lookup);
+		model.fill(null, null, "2", null, false, true);
+		assertEquals(1, searches.size());
+		assertTrue(searches.get(0).contains("pk"), "the real column too: " + searches.get(0));
+		lookup.deregister();
+	}
+
+	@Test
+	void aRelatedValueListIsFilteredForTheRecord() throws Exception {
+		BufferedDataSet cities = new BufferedDataSet(new String[] { "citypk", "countrypk", "city" },
+				new int[] { IColumnTypes.INTEGER, IColumnTypes.INTEGER, IColumnTypes.TEXT });
+		cities.addRow(new Object[] { Integer.valueOf(10), Integer.valueOf(1), "Amsterdam" });
+		fsm.insertToDataSource("cities", cities, null, new WrappedObjectReference<String[]>(new String[] { "citypk" }),
+				true, false);
+		com.servoy.j2db.persistence.Relation relation = solution.createNewRelation(DummyValidator.INSTANCE,
+				"country_to_cities", "mem:countries", "mem:cities", com.servoy.base.query.IQueryConstants.INNER_JOIN);
+		relation.createNewRelationItem(fsm,
+				((com.servoy.j2db.persistence.Table) fsm.getTable("mem:countries")).getColumn("pk"),
+				com.servoy.base.query.IBaseSQLCondition.EQUALS_OPERATOR,
+				((com.servoy.j2db.persistence.Table) fsm.getTable("mem:cities")).getColumn("countrypk"));
+		ValueList valueList = solution.createNewValueList(DummyValidator.INSTANCE, "cities");
+		valueList.setValueListType(IValueListConstants.DATABASE_VALUES);
+		valueList.setRelationName("country_to_cities");
+		valueList.setDataProviderID1("city");
+		valueList.setDataProviderID2("citypk");
+		valueList.setShowDataProviders(1);
+		valueList.setReturnDataProviders(2);
+		valueList.setAddEmptyValue(IValueListConstants.EMPTY_VALUE_NEVER);
+
+		List<String> searches = new ArrayList<>();
+		fixture.answerQueryWith(select -> {
+			if (select instanceof com.servoy.j2db.query.QuerySelect querySelect
+					&& "mem:cities".equals(querySelect.getTable().getDataSource()) && querySelect.getColumns() != null
+					&& querySelect.getColumns().size() == 2) {
+				com.servoy.j2db.query.ISQLCondition search = querySelect.getCondition(SQLGenerator.CONDITION_SEARCH);
+				searches.add(search == null ? "none" : search.toString().toLowerCase());
+				BufferedDataSet result = new BufferedDataSet(new String[] { "city", "citypk" },
+						new int[] { IColumnTypes.TEXT, IColumnTypes.INTEGER });
+				result.addRow(new Object[] { "Amsterdam", Integer.valueOf(10) });
+				return result;
+			}
+			return null;
+		});
+		LookupValueList lookup = new LookupValueList(valueList, application, null, null);
+		LookupListModel model = new LookupListModel(application, lookup);
+		FoundSet countries = (FoundSet) fsm.getNewFoundSet("mem:countries");
+		countries.loadAllRecords();
+
+		model.fill(countries.getRecord(0), null, "am", false);
+		assertEquals(1, searches.size());
+		assertTrue(searches.get(0).contains("city") && searches.get(0).contains("am%"), searches.get(0));
+		assertEquals("Amsterdam", model.getElementAt(0).toString());
+		assertEquals(Integer.valueOf(10), model.getRealElementAt(0));
+
+		model.fill(null, null, "am", false);
+		assertEquals(0, model.getSize(), "no record: no related values");
+		lookup.deregister();
+	}
 }

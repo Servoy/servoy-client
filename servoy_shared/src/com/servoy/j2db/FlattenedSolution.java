@@ -16,13 +16,10 @@
  */
 package com.servoy.j2db;
 
-import static com.servoy.base.query.IQueryConstants.INNER_JOIN;
-import static com.servoy.base.query.IQueryConstants.LEFT_OUTER_JOIN;
 import static com.servoy.base.util.DataSourceUtilsBase.getDBServernameTablename;
 import static com.servoy.base.util.DataSourceUtilsBase.isCompleteDBbServerTable;
 import static com.servoy.j2db.util.DataSourceUtils.createDBTableDataSource;
 import static com.servoy.j2db.util.DataSourceUtils.getInmemDataSourceName;
-import static com.servoy.j2db.util.DataSourceUtils.isSameServer;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -44,13 +41,9 @@ import java.util.function.BiConsumer;
 
 import org.json.JSONObject;
 
-import com.servoy.base.persistence.constants.IValueListConstants;
-import com.servoy.base.query.IBaseSQLCondition;
 import com.servoy.j2db.ISolutionSecurityManager.SecurityAccessInfo;
 import com.servoy.j2db.ISolutionSecurityManager.TableAndFormSecurityAccessInfo;
-import com.servoy.j2db.dataprocessing.DBValueList;
 import com.servoy.j2db.dataprocessing.IFoundSetManagerInternal;
-import com.servoy.j2db.dataprocessing.IGlobalValueEntry;
 import com.servoy.j2db.persistence.AbstractBase;
 import com.servoy.j2db.persistence.AbstractPersistFactory;
 import com.servoy.j2db.persistence.AbstractRepository;
@@ -107,15 +100,6 @@ import com.servoy.j2db.persistence.StaticContentSpecLoader;
 import com.servoy.j2db.persistence.Table;
 import com.servoy.j2db.persistence.TableNode;
 import com.servoy.j2db.persistence.ValueList;
-import com.servoy.j2db.query.AndCondition;
-import com.servoy.j2db.query.CompareCondition;
-import com.servoy.j2db.query.ISQLTableJoin;
-import com.servoy.j2db.query.ObjectPlaceholderKey;
-import com.servoy.j2db.query.Placeholder;
-import com.servoy.j2db.query.QueryColumn;
-import com.servoy.j2db.query.QueryCompositeJoin;
-import com.servoy.j2db.query.QueryJoin;
-import com.servoy.j2db.query.QueryTable;
 import com.servoy.j2db.scripting.info.EventType;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.IteratorChain;
@@ -2317,199 +2301,6 @@ public class FlattenedSolution implements IItemChangeListener<IPersist>, IDataPr
 		Media media = getIndex().getPersistByUUID(nameOrUUID, Media.class);
 		if (media != null) return media;
 		return getIndex().getPersistByName(nameOrUUID, Media.class);
-	}
-
-	/**
-	 * Get the internal relation that can be used to sort on this value list using the display values.
-	 */
-	public Relation getValuelistSortRelation(ValueList valueList, Table callingTable, String dataProviderID, IFoundSetManagerInternal foundSetManager)
-		throws RepositoryException
-	{
-		if (callingTable == null || valueList == null)
-		{
-			return null;
-		}
-
-		String destDataSource;
-		Relation[] relationSequence;
-		String relationPrefix;
-		switch (valueList.getDatabaseValuesType())
-		{
-			case IValueListConstants.TABLE_VALUES :
-				// create an internal relation
-				relationSequence = null;
-				relationPrefix = ""; //$NON-NLS-1$
-				destDataSource = valueList.getDataSource();
-				break;
-
-			case IValueListConstants.RELATED_VALUES :
-				// replace the last relation in the sequence with an internal relation
-				relationSequence = getRelationSequence(valueList.getRelationName());
-				if (relationSequence == null)
-				{
-					return null;
-				}
-				if (relationSequence.length > 1)
-				{
-					for (Relation r : relationSequence)
-					{
-						if (r.getJoinType() != INNER_JOIN)
-						{
-							// disabled related vl sorting for muti-level related VLs,
-							// outer join on the intermediate tables causes extra results that influence the sorting result
-							return null;
-						}
-					}
-				}
-				StringBuilder sb = new StringBuilder();
-				for (Relation r : relationSequence)
-				{
-					sb.append('-').append(r.getName());
-				}
-				relationPrefix = sb.toString();
-
-				destDataSource = relationSequence[relationSequence.length - 1].getForeignDataSource();
-				break;
-
-			default :
-				return null;
-		}
-
-		if (destDataSource == null || !isSameServer(callingTable.getDataSource(), destDataSource))
-		{
-			// do not create a cross-server relation
-			return null;
-		}
-
-		Table destTable = (Table)foundSetManager.getTable(destDataSource);
-		if (destTable == null)
-		{
-			return null;
-		}
-
-		String relationName = Relation.INTERNAL_PREFIX + "VL-" + callingTable.getDataSource() + '-' + dataProviderID + relationPrefix + '-' + //$NON-NLS-1$
-			valueList.getName() + '-';
-
-		synchronized (this)
-		{
-			Column callingColumn = callingTable.getColumn(dataProviderID);
-			if (callingColumn == null)
-			{
-				return null;
-			}
-			Relation relation = getRelation(relationName);
-			if (relation == null)
-			{
-				// create in internal relation
-				String dp;
-				int returnValues = valueList.getReturnDataProviders();
-				if ((returnValues & 1) != 0)
-				{
-					dp = valueList.getDataProviderID1();
-				}
-				else if ((returnValues & 2) != 0)
-				{
-					dp = valueList.getDataProviderID2();
-				}
-				else if ((returnValues & 4) != 0)
-				{
-					dp = valueList.getDataProviderID3();
-				}
-				else
-				{
-					return null;
-				}
-
-				Column destColumn = destTable.getColumn(dp);
-				if (destColumn == null)
-				{
-					return null;
-				}
-
-				// create internal value list relation
-				QueryTable callingQTable = callingTable.queryTable();
-				QueryTable destQTable = destTable.queryTable();
-
-				List<ISQLTableJoin> joins = new ArrayList<ISQLTableJoin>();
-				ISQLTableJoin lastJoin = null;
-				if (relationSequence == null)
-				{
-					// table values
-					joins.add(lastJoin = new QueryJoin(relationName, callingQTable, destQTable, new AndCondition(), LEFT_OUTER_JOIN, false));
-
-					if (valueList.getUseTableFilter()) //apply name as filter on column valuelist_name
-					{
-						lastJoin.getCondition().addCondition(
-							new CompareCondition(IBaseSQLCondition.EQUALS_OPERATOR, new QueryColumn(destQTable, DBValueList.NAME_COLUMN), valueList.getName()));
-					}
-				}
-				else
-				{
-					// related values
-					QueryTable primaryQTable = callingQTable;
-					for (int i = 0; i < relationSequence.length; i++)
-					{
-						Relation r = relationSequence[i];
-						QueryTable foreignQTable;
-						if (i == relationSequence.length - 1)
-						{
-							// last one
-							foreignQTable = destQTable;
-						}
-						else
-						{
-							ITable relForeignTable = getTable(r.getForeignDataSource());
-							if (relForeignTable == null)
-							{
-								return null;
-							}
-							foreignQTable = relForeignTable.queryTable();
-						}
-						lastJoin = foundSetManager.getSQLGenerator().createJoin(this, r, primaryQTable, foreignQTable, false, new IGlobalValueEntry()
-						{
-							public Object setDataProviderValue(String dpid, Object value)
-							{
-								return null;
-							}
-
-							public Object getDataProviderValue(String dpid)
-							{
-								// A value will be added when the relation is used, see SQLGenerator.createJoin
-								return new Placeholder(new ObjectPlaceholderKey<int[]>(null, dpid));
-							}
-
-							public boolean containsDataProvider(String dpid)
-							{
-								return false;
-							}
-						});
-						joins.add(lastJoin);
-						primaryQTable = foreignQTable;
-					}
-				}
-
-				// add condition for return dp id
-				lastJoin.getCondition().addCondition(
-					new CompareCondition(IBaseSQLCondition.EQUALS_OPERATOR, destColumn.queryColumn(destQTable), callingColumn.queryColumn(callingQTable)));
-
-				relation = getSolutionCopy().createNewRelation(new ScriptNameValidator(this), relationName, callingTable.getDataSource(), destDataSource,
-					LEFT_OUTER_JOIN);
-
-				ISQLTableJoin join;
-				if (joins.size() == 1)
-				{
-					join = lastJoin;
-				}
-				else
-				{
-					// combine joins
-					join = new QueryCompositeJoin(relationName, joins);
-				}
-				relation.setRuntimeProperty(Relation.RELATION_JOIN, join);
-			}
-
-			return relation;
-		}
 	}
 
 	@SuppressWarnings("nls")

@@ -42,7 +42,6 @@ import com.servoy.base.persistence.IBaseColumn;
 import com.servoy.base.query.IBaseSQLCondition;
 import com.servoy.base.query.IQueryConstants;
 import com.servoy.j2db.dataprocessing.IFoundSetManagerInternal;
-import com.servoy.j2db.dataprocessing.SQLGenerator;
 import com.servoy.j2db.persistence.Column;
 import com.servoy.j2db.persistence.ColumnInfo;
 import com.servoy.j2db.persistence.ColumnWrapper;
@@ -69,10 +68,7 @@ import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.persistence.Table;
 import com.servoy.j2db.persistence.TableNode;
-import com.servoy.j2db.persistence.ValueList;
 import com.servoy.j2db.query.ColumnType;
-import com.servoy.j2db.query.ISQLTableJoin;
-import com.servoy.j2db.query.QueryJoin;
 import com.servoy.j2db.testutils.InMemRepository;
 import com.servoy.j2db.util.UUID;
 
@@ -249,78 +245,6 @@ class FlattenedSolutionDataProvidersTest {
 		assertNull(solutionLookup.getTable());
 		assertSame(counter, solutionLookup.getDataProvider("scopes.globals.counter"));
 		assertNull(solutionLookup.getDataProvider("id"), "a solution has no table");
-	}
-
-	private ValueList valueList(String name, String dataSource, String relationName, int returnDataProviders)
-			throws Exception {
-		ValueList valueList = main.createNewValueList(DummyValidator.INSTANCE, name);
-		valueList.setDataSource(dataSource);
-		valueList.setRelationName(relationName);
-		valueList.setDataProviderID1("name");
-		valueList.setReturnDataProviders(returnDataProviders);
-		return valueList;
-	}
-
-	@Test
-	void aTableValueListGetsAnInternalRelationToSortOn() throws Exception {
-		IFoundSetManagerInternal foundSetManager = mock(IFoundSetManagerInternal.class);
-		when(foundSetManager.getTable(LINES)).thenReturn(lines);
-		ValueList names = valueList("names", LINES, null, 1);
-
-		Relation relation = flattened.getValuelistSortRelation(names, orders, "line_name", foundSetManager);
-		assertEquals(Relation.INTERNAL_PREFIX + "VL-" + ORDERS + "-line_name-names-", relation.getName());
-		assertEquals(ORDERS, relation.getPrimaryDataSource());
-		assertEquals(LINES, relation.getForeignDataSource());
-		assertEquals(IQueryConstants.LEFT_OUTER_JOIN, relation.getJoinType());
-		ISQLTableJoin join = relation.getRuntimeProperty(Relation.RELATION_JOIN);
-		QueryJoin queryJoin = assertInstanceOf(QueryJoin.class, join);
-		assertEquals("orders", queryJoin.getPrimaryTable().getName());
-		assertEquals("lines", queryJoin.getForeignTable().getName());
-		assertSame(relation, flattened.getValuelistSortRelation(names, orders, "line_name", foundSetManager),
-				"created once");
-		assertSame(relation, flattened.getRelation(relation.getName()), "a relation of the solution model");
-	}
-
-	@Test
-	void noSortRelationIsMadeWhenItCannotBeJoined() throws Exception {
-		IFoundSetManagerInternal foundSetManager = mock(IFoundSetManagerInternal.class);
-		when(foundSetManager.getTable(LINES)).thenReturn(lines);
-		assertNull(flattened.getValuelistSortRelation(null, orders, "line_name", foundSetManager));
-		assertNull(
-				flattened.getValuelistSortRelation(valueList("a", LINES, null, 1), null, "line_name", foundSetManager));
-		assertNull(flattened.getValuelistSortRelation(valueList("b", "db:/other/lines", null, 1), orders, "line_name",
-				foundSetManager), "another server");
-		assertNull(flattened.getValuelistSortRelation(valueList("c", "db:/crm/unknown", null, 1), orders, "line_name",
-				foundSetManager), "an unknown table");
-		assertNull(
-				flattened.getValuelistSortRelation(valueList("d", LINES, null, 1), orders, "missing", foundSetManager),
-				"no column");
-		assertNull(flattened.getValuelistSortRelation(valueList("e", LINES, null, 0), orders, "line_name",
-				foundSetManager), "no return dataprovider");
-		ValueList otherColumn = valueList("f", LINES, null, 1);
-		otherColumn.setDataProviderID1("missing");
-		assertNull(flattened.getValuelistSortRelation(otherColumn, orders, "line_name", foundSetManager),
-				"the return column is missing");
-		assertNull(flattened.getValuelistSortRelation(valueList("g", null, "missing", 1), orders, "line_name",
-				foundSetManager), "an unknown relation");
-	}
-
-	@Test
-	void aRelatedValueListJoinsThroughItsRelation() throws Exception {
-		relation("orders_to_lines", ORDERS, LINES, "id", "order_id");
-		IFoundSetManagerInternal foundSetManager = mock(IFoundSetManagerInternal.class);
-		when(foundSetManager.getTable(LINES)).thenReturn(lines);
-		IApplication application = mock(IApplication.class);
-		when(application.getSettings()).thenReturn(new java.util.Properties());
-		SQLGenerator sqlGenerator = new SQLGenerator(application, false);
-		when(foundSetManager.getSQLGenerator()).thenReturn(sqlGenerator);
-
-		Relation relation = flattened.getValuelistSortRelation(valueList("related", null, "orders_to_lines", 1), orders,
-				"line_name", foundSetManager);
-		assertEquals(Relation.INTERNAL_PREFIX + "VL-" + ORDERS + "-line_name-orders_to_lines-related-",
-				relation.getName());
-		assertEquals(LINES, relation.getForeignDataSource());
-		assertInstanceOf(ISQLTableJoin.class, relation.getRuntimeProperty(Relation.RELATION_JOIN));
 	}
 
 	private static IActiveSolutionHandler handler(IRepository repository) throws Exception {

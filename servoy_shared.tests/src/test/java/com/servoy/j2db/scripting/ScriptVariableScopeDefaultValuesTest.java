@@ -20,6 +20,7 @@ package com.servoy.j2db.scripting;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -133,5 +134,60 @@ class ScriptVariableScopeDefaultValuesTest {
 		assertEquals(5, ((Number) scope.get("count")).intValue(), "same type: the value a script set stays");
 		scope.put(count, true);
 		assertEquals(1, ((Number) scope.get("count")).intValue(), "overwritten with the default value");
+	}
+
+	@Test
+	void aMediaVariableDeclaredAsUUIDGetsAUUIDFromText() throws Exception {
+		ScriptVariable id = solution.createNewScriptVariable(DummyValidator.INSTANCE, "globals", "id",
+				IColumnTypes.MEDIA);
+		id.setComment("/** @type {UUID} */");
+		scope.put(id, true);
+		String text = "c5c1b3a7-3b0f-4d8e-9f1a-2b3c4d5e6f70";
+		scope.put("id", scope, text);
+		assertEquals(com.servoy.j2db.util.UUID.fromString(text), scope.get("id"), "text becomes a uuid");
+
+		ScriptVariable any = solution.createNewScriptVariable(DummyValidator.INSTANCE, "globals", "any",
+				IColumnTypes.MEDIA);
+		scope.put(any, true);
+		scope.put("any", scope, text);
+		assertEquals(text, scope.get("any"), "without the uuid type the text stays");
+	}
+
+	@Test
+	void aDatasetPutInATextVariableIsTheListOfItsFirstColumn() throws Exception {
+		variable("names", IColumnTypes.TEXT, "''");
+		com.servoy.j2db.dataprocessing.BufferedDataSet set = new com.servoy.j2db.dataprocessing.BufferedDataSet(
+				new String[] { "n" }, new int[] { IColumnTypes.TEXT });
+		set.addRow(new Object[] { "a" });
+		set.addRow(new Object[] { "b" });
+		scope.put("names", scope, new com.servoy.j2db.dataprocessing.JSDataSet(set));
+		assertEquals("\na\nb\n", scope.get("names"));
+	}
+
+	@Test
+	void aValueThatCannotBeConvertedIsRefusedWithTheName() throws Exception {
+		variable("count", IColumnTypes.INTEGER, "1");
+		org.mozilla.javascript.WrappedException e = org.junit.jupiter.api.Assertions.assertThrows(
+				org.mozilla.javascript.WrappedException.class, () -> scope.put("count", scope, "not a number"));
+		assertTrue(e.getWrappedException().getMessage().contains("count"), e.getWrappedException().getMessage());
+	}
+
+	@Test
+	void aVariableCanBeSetByItsIndex() throws Exception {
+		variable("first", IColumnTypes.INTEGER, "1");
+		variable("second", IColumnTypes.INTEGER, "2");
+		scope.put(1, scope, Integer.valueOf(20));
+		assertEquals(20, ((Number) scope.get("second")).intValue());
+		assertEquals(1, ((Number) scope.get("first")).intValue(), "the other one is not touched");
+	}
+
+	@Test
+	void anAssignedChangeIsTold() throws Exception {
+		variable("count", IColumnTypes.INTEGER, "1");
+		java.util.List<String> changes = new java.util.ArrayList<>();
+		scope.getModificationSubject().addModificationListener(e -> changes.add(e.getName() + "=" + e.getValue()));
+		scope.put("count", scope, Integer.valueOf(2));
+		scope.put("count", scope, Integer.valueOf(2));
+		assertEquals(java.util.List.of("scopes.globals.count=2"), changes, "only a real change, with the full name");
 	}
 }
