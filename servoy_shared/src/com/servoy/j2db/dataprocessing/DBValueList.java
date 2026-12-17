@@ -27,16 +27,12 @@ import java.util.Set;
 import com.servoy.base.persistence.constants.IValueListConstants;
 import com.servoy.base.query.BaseQueryTable;
 import com.servoy.base.query.IBaseSQLCondition;
-import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.IApplication;
 import com.servoy.j2db.IServiceProvider;
 import com.servoy.j2db.persistence.Column;
 import com.servoy.j2db.persistence.IDataProvider;
 import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.ITable;
-import com.servoy.j2db.persistence.Relation;
-import com.servoy.j2db.persistence.RepositoryException;
-import com.servoy.j2db.persistence.Table;
 import com.servoy.j2db.persistence.ValueList;
 import com.servoy.j2db.query.IQuerySelectValue;
 import com.servoy.j2db.query.IQuerySort;
@@ -506,65 +502,6 @@ public class DBValueList extends CustomValueList implements ITableChangeListener
 			SortOptions sortoptions = application.getFoundSetManager().getSortOptions(table.getColumn(dataProviderID));
 			orderColumns.add(new QuerySort(cSQLName, true, sortoptions));
 		}
-	}
-
-	public static List<String> getShowDataproviders(ValueList valueList, Table callingTable, String dataProviderID, IFoundSetManagerInternal foundSetManager)
-		throws RepositoryException
-	{
-		if (valueList == null)
-		{
-			return null;
-		}
-
-		FlattenedSolution flattenedSolution = foundSetManager.getApplication().getFlattenedSolution();
-
-		// Find destination table in case dataProviderID is related
-		String[] split = dataProviderID.split("\\.");
-		String dataSource = callingTable.getDataSource();
-		for (int i = 0; i < split.length - 1; i++) // first parts are relation names, last part is column name
-		{
-			Relation relation = flattenedSolution.getRelation(split[i]);
-			if (relation == null || !relation.getPrimaryDataSource().equals(dataSource))
-			{
-				return null;
-			}
-			dataSource = relation.getForeignDataSource();
-		}
-
-		Table table = (Table)foundSetManager.getTable(dataSource);
-		String columnName = split[split.length - 1];
-		String prefix = dataProviderID.substring(0, dataProviderID.length() - columnName.length());
-
-		// first try fallback value list,
-		ValueList usedValueList = flattenedSolution.getValueList(valueList.getFallbackValueListID());
-		Relation valuelistSortRelation = flattenedSolution.getValuelistSortRelation(usedValueList, table, columnName, foundSetManager);
-		if (valuelistSortRelation == null)
-		{
-			// then try regular value list
-			usedValueList = valueList;
-			valuelistSortRelation = flattenedSolution.getValuelistSortRelation(usedValueList, table, columnName, foundSetManager);
-		}
-
-		if (valuelistSortRelation == null)
-		{
-			return null;
-		}
-
-		List<String> showDataproviders = new ArrayList<String>(3);
-		int showValues = usedValueList.getShowDataProviders();
-		if ((showValues & 1) != 0)
-		{
-			showDataproviders.add(prefix + valuelistSortRelation.getName() + '.' + usedValueList.getDataProviderID1());
-		}
-		if ((showValues & 2) != 0)
-		{
-			showDataproviders.add(prefix + valuelistSortRelation.getName() + '.' + usedValueList.getDataProviderID2());
-		}
-		if ((showValues & 4) != 0)
-		{
-			showDataproviders.add(prefix + valuelistSortRelation.getName() + '.' + usedValueList.getDataProviderID3());
-		}
-		return showDataproviders;
 	}
 
 	@Override

@@ -188,4 +188,57 @@ class FindStateValuesAndRelatedTest {
 		assertNull(query.getJoins(), "the related find state has no values");
 		assertEquals(1, query.getConditions(SQLGenerator.CONDITION_SEARCH).size());
 	}
+
+	@Test
+	void aScriptPutsSearchValuesAndCanReachRelatedColumns() throws Exception {
+		FindState state = assertInstanceOf(FindState.class, ordersInFind().getRecord(0));
+		state.put("customer", state, "ac%");
+		assertEquals("ac%", state.getValue("customer"));
+		state.put("foundset", state, "ignored");
+		state.put(0, state, "ignored");
+		assertTrue(state.has("customer", state));
+		assertTrue(state.has("foundset", state));
+		assertTrue(state.has(RELATION + ".product", state), "a column of the related find state");
+		assertFalse(state.has(RELATION + ".unknown", state));
+		assertFalse(state.has("unknown", state));
+		assertFalse(state.has((String) null, state));
+		assertFalse(state.has(0, state));
+	}
+
+	@Test
+	void aFoundSetPutInAFindStateIsAListOfItsPks() throws Exception {
+		FoundSet orders = assertInstanceOf(FoundSet.class, fsm.getNewFoundSet("mem:orders"));
+		orders.loadAllRecords();
+		FindState state = assertInstanceOf(FindState.class, ordersInFind().getRecord(0));
+		state.put("customer", state, orders);
+		assertEquals("\n" + orders.getRecord(0).getPKHashKey() + "\n", state.getValue("customer"));
+	}
+
+	@Test
+	void aFormatIsKeptPerDataproviderAndForRelatedOnesOnTheRelatedFindState() throws Exception {
+		FindState state = assertInstanceOf(FindState.class, ordersInFind().getRecord(0));
+		com.servoy.j2db.util.FormatParser.ParsedFormat format = com.servoy.j2db.util.FormatParser
+				.parseFormatProperty("#,##0");
+		state.setFormat("customer", format);
+		assertSame(format, state.getFormat("customer"));
+		state.setFormat("customer", com.servoy.j2db.util.FormatParser.parseFormatProperty("0.00"));
+		assertSame(format, state.getFormat("customer"), "the first format stays");
+
+		state.setFormat(RELATION + ".product", format);
+		FindState related = assertInstanceOf(FindState.class, state.getRelatedFoundSet(RELATION).getRecord(0));
+		assertSame(format, related.getFormat("product"));
+
+		state.setFormat("scopes.globals.x", format);
+		assertNull(state.getFormat("scopes.globals.x"), "a global is not formatted in a find");
+		state.setFormat("other", null);
+		assertNull(state.getFormat("other"));
+	}
+
+	@Test
+	void anUnknownRelationGivesNoRelatedFindState() throws Exception {
+		FindState state = assertInstanceOf(FindState.class, ordersInFind().getRecord(0));
+		assertNull(state.getRelatedFoundSet("unknown", null));
+		assertNull(state.getRelatedFoundSet(null, null));
+		assertSame(state.getRelatedFoundSet(RELATION), state.getRelatedFoundSet(RELATION), "made once");
+	}
 }
