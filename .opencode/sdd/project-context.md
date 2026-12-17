@@ -6,7 +6,7 @@ It is built as a multi-project Eclipse workspace consisting of 7 OSGi plugin bun
 
 ## SDD variant
 
-This repo uses the **sdd-java-eclipse-next** shared skill (Java / Eclipse-OSGi pipeline, current Java test rules).
+This repo uses the **sdd-java-eclipse** shared skill (Java / Eclipse-OSGi pipeline, current Java test rules).
 
 ## Technology stack
 
