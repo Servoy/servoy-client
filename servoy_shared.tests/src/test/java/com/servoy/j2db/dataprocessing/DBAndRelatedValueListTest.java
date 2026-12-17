@@ -216,4 +216,66 @@ class DBAndRelatedValueListTest {
 		assertEquals(0, list.getSize(), "France has no cities");
 		list.deregister();
 	}
+
+	@Test
+	void aTwoLevelRelatedValueListIsFilledWithOneQuery() throws Exception {
+		BufferedDataSet orders = new BufferedDataSet(new String[] { "orderpk", "countrypk" },
+				new int[] { IColumnTypes.INTEGER, IColumnTypes.INTEGER });
+		orders.addRow(new Object[] { Integer.valueOf(100), Integer.valueOf(1) });
+		fsm.insertToDataSource("orders", orders, null, new WrappedObjectReference<String[]>(new String[] { "orderpk" }),
+				true, false);
+		Relation toCountry = solution.createNewRelation(DummyValidator.INSTANCE, "order_to_country", "mem:orders",
+				"mem:countries", INNER_JOIN);
+		toCountry.createNewRelationItem(fsm, ((Table) fsm.getTable("mem:orders")).getColumn("countrypk"),
+				IBaseSQLCondition.EQUALS_OPERATOR, ((Table) fsm.getTable("mem:countries")).getColumn("pk"));
+		Relation toCities = solution.createNewRelation(DummyValidator.INSTANCE, "country_to_cities", "mem:countries",
+				"mem:cities", INNER_JOIN);
+		toCities.createNewRelationItem(fsm, ((Table) fsm.getTable("mem:countries")).getColumn("pk"),
+				IBaseSQLCondition.EQUALS_OPERATOR, ((Table) fsm.getTable("mem:cities")).getColumn("countrypk"));
+		ValueList valueList = solution.createNewValueList(DummyValidator.INSTANCE, "order_cities");
+		valueList.setValueListType(IValueListConstants.DATABASE_VALUES);
+		valueList.setRelationName("order_to_country.country_to_cities");
+		valueList.setDataProviderID1("city");
+		valueList.setDataProviderID2("citypk");
+		valueList.setShowDataProviders(1);
+		valueList.setReturnDataProviders(2);
+		valueList.setAddEmptyValue(IValueListConstants.EMPTY_VALUE_ALWAYS);
+
+		List<com.servoy.j2db.query.QuerySelect> queries = new ArrayList<>();
+		fixture.answerQueryWith(select -> {
+			if (select instanceof com.servoy.j2db.query.QuerySelect querySelect && querySelect.getJoins() != null
+					&& querySelect.getColumns() != null && querySelect.getColumns().size() == 2) {
+				queries.add(querySelect);
+				BufferedDataSet result = new BufferedDataSet(new String[] { "city", "citypk" },
+						new int[] { IColumnTypes.TEXT, IColumnTypes.INTEGER });
+				result.addRow(new Object[] { "Amsterdam", Integer.valueOf(10) });
+				result.addRow(new Object[] { "Utrecht", Integer.valueOf(11) });
+				return result;
+			}
+			return null;
+		});
+
+		RelatedValueList list = assertInstanceOf(RelatedValueList.class,
+				ValueListFactory.createRealValueList(fsm.getApplication(), valueList, IColumnTypes.INTEGER, null));
+		FoundSet orderSet = assertInstanceOf(FoundSet.class, fsm.getNewFoundSet("mem:orders"));
+		orderSet.loadAllRecords();
+		list.fill(orderSet.getRecord(0));
+
+		assertEquals(1, queries.size(), "one query with a join over both relations");
+		assertEquals("mem:cities", ((com.servoy.j2db.query.ISQLTableJoin) queries.get(0).getJoins().get(0))
+				.getForeignTable().getDataSource());
+		assertEquals(List.of("", "Amsterdam", "Utrecht"), displayValues(list), "with the empty value first");
+		assertEquals(Integer.valueOf(11), list.getRealElementAt(2));
+		assertNull(list.getRealElementAt(0));
+
+		List<String> depended = new ArrayList<>();
+		for (com.servoy.j2db.persistence.IDataProvider dp : list.getDependedDataProviders()) {
+			depended.add(dp.getDataProviderID());
+		}
+		assertEquals(List.of("countrypk", "pk"), depended, "the primary columns of both relations");
+
+		list.fill(null);
+		assertEquals(0, list.getSize(), "no record: no values");
+		list.deregister();
+	}
 }

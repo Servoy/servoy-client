@@ -16,11 +16,6 @@
  */
 package com.servoy.j2db;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.net.URL;
 import java.rmi.RemoteException;
 import java.sql.Types;
 import java.text.MessageFormat;
@@ -36,9 +31,6 @@ import com.servoy.j2db.dataprocessing.DataproviderTableFilterdefinition;
 import com.servoy.j2db.dataprocessing.IDataServer;
 import com.servoy.j2db.dataprocessing.IDataSet;
 import com.servoy.j2db.dataprocessing.IFoundSetManagerInternal;
-import com.servoy.j2db.dataprocessing.ISQLActionTypes;
-import com.servoy.j2db.dataprocessing.ISQLStatement;
-import com.servoy.j2db.dataprocessing.SQLStatement;
 import com.servoy.j2db.dataprocessing.TableFilter;
 import com.servoy.j2db.dataprocessing.TableFilterdefinition;
 import com.servoy.j2db.persistence.Column;
@@ -49,7 +41,6 @@ import com.servoy.j2db.persistence.Table;
 import com.servoy.j2db.query.CompareCondition;
 import com.servoy.j2db.query.QueryColumn;
 import com.servoy.j2db.query.QueryColumnValue;
-import com.servoy.j2db.query.QueryDelete;
 import com.servoy.j2db.query.QuerySelect;
 import com.servoy.j2db.query.QueryTable;
 import com.servoy.j2db.query.SetCondition;
@@ -74,8 +65,6 @@ public class Messages
 	public static final int SPECIFIED_LANGUAGE = 2;
 	public static final int SPECIFIED_LOCALE = 3;
 
-	private static final String FILE_NAME = "servoy_messages"; //$NON-NLS-1$
-	private static final String CLIENT_LOCAL_FILE_NAME = "servoy_messages"; //$NON-NLS-1$
 
 	public static final String BUNDLE_NAME = "com.servoy.j2db.messages";//$NON-NLS-1$
 
@@ -84,7 +73,6 @@ public class Messages
 	private static Properties localeSolutionMessages = null;
 
 	public static volatile boolean invalidConnection;
-	public static volatile boolean noConnection;
 	public static volatile long changedTime = System.currentTimeMillis();
 
 	/**
@@ -93,28 +81,6 @@ public class Messages
 	 * @exclude
 	 */
 	public static ICustomMessageLoader customMessageLoader;
-
-	/**
-	 * CURRENTLY FOR INTERNAL USE ONLY, DO NOT CALL.
-	 *
-	 * @exclude
-	 */
-	public static void loadInternal(IMessagesCallback callback, IFoundSetManagerInternal fm)
-	{
-		localeJarMessages = ResourceBundle.getBundle(BUNDLE_NAME);
-		localeServerMessages = loadMessagesFromServer(null, callback, fm);
-		if (callback.getSolution() != null)
-		{
-			invalidConnection = false;
-			localeSolutionMessages = loadMessagesFromServer(callback.getSolution(), callback, fm);
-		}
-		else
-		{
-			localeSolutionMessages = null;
-		}
-
-		callback.messagesLoaded();
-	}
 
 	public static boolean isI18NTable(String serverName, String tableName, IApplication application)
 	{
@@ -129,121 +95,6 @@ public class Messages
 			return names[0] != null && names[0].equals(serverName) && names[1] != null && ((tableName == null) || names[1].equals(tableName));
 		}
 		return false;
-	}
-
-	/**
-	 * CURRENTLY FOR INTERNAL USE ONLY, DO NOT CALL.
-	 *
-	 * @exclude
-	 */
-	private static Properties loadMessagesFromServer(Solution solution, IMessagesCallback callback, IFoundSetManagerInternal fm)
-	{
-		Properties properties = new Properties();
-		// only called by the smart client, where the default is set
-		Locale language = Locale.getDefault();
-		boolean isTableFilterInUse = false;
-		if (solution != null && fm != null)
-		{
-			String i18nDatasource = solution.getI18nDataSource();
-			String[] names = getServerTableNames(i18nDatasource, callback.getSettings());
-			String serverName = names[0];
-			String tableName = names[1];
-			if (serverName != null && tableName != null)
-			{
-				isTableFilterInUse = fm.hasTableFilter(serverName, tableName);
-			}
-		}
-
-		if (callback.isRunningRemote() && !isTableFilterInUse)
-		{
-			File parent = new File(System.getProperty("user.home"), J2DBGlobals.CLIENT_LOCAL_DIR); //$NON-NLS-1$
-			parent.mkdirs();
-			long date = -1;
-			File file = null;
-			URL base = callback.getServerURL();
-			String filterFilePart = "";
-			String filterUrlPart = "";
-			String[] columnValueFilter;
-			if (callback.getI18NColumnNameFilter() != null && (columnValueFilter = callback.getI18NColumnValueFilter()) != null)
-			{
-				StringBuffer sbColumnValueFilter = new StringBuffer();
-				for (String s : columnValueFilter)
-				{
-					sbColumnValueFilter.append("&columnvalue=" + s);
-				}
-				String columnValueFilterParam = sbColumnValueFilter.toString();
-				filterFilePart = "_" + callback.getI18NColumnNameFilter() + "_" + columnValueFilterParam;
-				filterUrlPart = "&columnname=" + callback.getI18NColumnNameFilter() + columnValueFilterParam;
-			}
-			if (solution != null)
-			{
-				file = new File(parent, CLIENT_LOCAL_FILE_NAME + "_" + base.getHost() + "_" + base.getPort() + "_" + solution.getName() + "_" + language + //$NON-NLS-1$//$NON-NLS-2$//$NON-NLS-3$//$NON-NLS-4$
-					filterFilePart + ".properties"); //$NON-NLS-1$
-			}
-			else
-			{
-				file = new File(parent, CLIENT_LOCAL_FILE_NAME + "_" + base.getHost() + "_" + base.getPort() + "_" + language + filterFilePart + ".properties"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-			}
-			if (file.exists())
-			{
-				date = file.lastModified();
-				Debug.trace("MessageFile " + file + " exists date: " + date); //$NON-NLS-1$ //$NON-NLS-2$
-			}
-			else
-			{
-				Debug.trace("MessageFile " + file + " does NOT exists"); //$NON-NLS-1$ //$NON-NLS-2$
-			}
-			try
-			{
-				URL configfile = null;
-				if (solution != null)
-				{
-					configfile = new URL(base,
-						FILE_NAME + "?lastmodified=" + date + "&language=" + language + "&solution=" + solution.getName() + filterUrlPart); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-				}
-				else
-				{
-					configfile = new URL(base, FILE_NAME + "?lastmodified=" + date + "&language=" + language + filterUrlPart); //$NON-NLS-1$ //$NON-NLS-2$
-				}
-				Debug.trace("Trying to load i18n from: " + configfile); //$NON-NLS-1$
-				InputStream is = (InputStream)configfile.getContent();
-				properties.load(is);
-				is.close();
-				Debug.trace("Properties loaded: " + properties); //$NON-NLS-1$
-				if (properties.size() > 0)
-				{
-					FileOutputStream fos = new FileOutputStream(file);
-					properties.store(fos, ""); //$NON-NLS-1$
-					fos.close();
-				}
-			}
-			catch (Exception e)
-			{
-				Debug.error(e);
-			}
-			// if still 0 size then load from disk...
-			if (properties.size() == 0 && file.exists())
-			{
-				try
-				{
-					FileInputStream fis = new FileInputStream(file);
-					properties.load(fis);
-					fis.close();
-				}
-				catch (Exception e)
-				{
-					Debug.error(e);
-				}
-				Debug.trace("Messages loaded from disk, size: " + properties.size()); //$NON-NLS-1$
-			}
-		}
-		else
-		{
-			loadMessagesFromDatabaseInternal(DataSourceUtils.getI18NDataSource(solution, callback.getSettings()), callback.getClientID(),
-				callback.getSettings(), callback.getDataServer(), callback.getRepository(), properties, language, ALL_LOCALES, null, null,
-				callback.getI18NColumnNameFilter(), callback.getI18NColumnValueFilter(), fm);
-		}
-		return properties;
 	}
 
 	/**
@@ -357,14 +208,12 @@ public class Messages
 		IRepository repository, Properties properties, Properties localeProperties, Locale language, int loadingType, String searchKey, String searchText,
 		String columnNameFilter, String[] columnValueFilter, IFoundSetManagerInternal fm)
 	{
-		noConnection = false;
 		String[] names = getServerTableNames(i18nDatasource, settings);
 		String serverName = names[0];
 		String tableName = names[1];
 
 		if (serverName == null || tableName == null || "".equals(serverName) || "".equals(tableName))
 		{
-			noConnection = true;
 			return;
 		}
 
@@ -374,13 +223,11 @@ public class Messages
 			IServer server = repository.getServer(serverName);
 			if (server == null)
 			{
-				noConnection = true;
 				return;
 			}
 			Table table = (Table)server.getTable(tableName);
 			if (table == null)
 			{
-				noConnection = true;
 				return;
 			}
 			Column filterColumn = null;
@@ -698,45 +545,6 @@ public class Messages
 		{
 			return '!' + key + "!,txt:" + message + ", error:" + e.getMessage(); //$NON-NLS-1$ //$NON-NLS-2$
 		}
-	}
-
-	public static boolean deleteKey(String key, String i18nDatasource, String clientId, Properties settings, IDataServer dataServer, IRepository repository,
-		IFoundSetManagerInternal fm)
-	{
-		String[] names = getServerTableNames(i18nDatasource, settings);
-		String serverName = names[0];
-		String tableName = names[1];
-		if (serverName != null && tableName != null)
-		{
-			try
-			{
-				IServer server = repository.getServer(serverName);
-				if (server == null)
-				{
-					return false;
-				}
-				Table table = (Table)server.getTable(tableName);
-				if (table == null)
-				{
-					return false;
-				}
-
-				QueryTable messagesTable = table.queryTable();
-				QueryColumn msgKey = new QueryColumn(messagesTable, "message_key", Types.VARCHAR, 150, 0, null, 0); //$NON-NLS-1$
-				QueryDelete delete = new QueryDelete(messagesTable);
-				delete.addCondition(new CompareCondition(IBaseSQLCondition.EQUALS_OPERATOR, msgKey, key));
-
-				ISQLStatement sqlStatement = new SQLStatement(ISQLActionTypes.DELETE_ACTION, serverName, tableName, null, null, delete,
-					fm != null ? fm.getTableFilterParams(serverName, delete) : null);
-
-				dataServer.performUpdates(clientId, new ISQLStatement[] { sqlStatement });
-			}
-			catch (Exception e)
-			{
-				return false;
-			}
-		}
-		return true;
 	}
 
 	public static String localeToString(Locale locale)
