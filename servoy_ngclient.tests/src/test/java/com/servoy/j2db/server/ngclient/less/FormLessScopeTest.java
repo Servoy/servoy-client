@@ -77,4 +77,68 @@ public class FormLessScopeTest
 		assertTrue(css.contains("@keyframes spin{"), css);
 		assertTrue(css.contains(".a[svy-frm]{"), css);
 	}
+
+	@Test
+	public void interpolatedSelectorIsScoped() throws Exception
+	{
+		String css = parse("@sel: .foo;\n@{sel} { color: red; }");
+		assertTrue(css.contains(".foo[svy-frm]{color:#f00}"), css);
+	}
+
+	@Test
+	public void interpolatedSelectorWithDescendantIsScoped() throws Exception
+	{
+		String css = parse("@sel: .foo;\n@{sel} .child { color: red; }");
+		assertTrue(css.contains(".foo[svy-frm] .child{color:#f00}"), css);
+	}
+
+	@Test
+	public void interpolatedSelectorInSelectorListIsScoped() throws Exception
+	{
+		String css = parse("@sel: .foo;\n.a, @{sel} { color: red; }");
+		assertTrue(css.contains(".a[svy-frm],.foo[svy-frm]{color:#f00}"), css);
+	}
+
+	@Test
+	public void interpolatedSelectorInsideMediaIsScoped() throws Exception
+	{
+		String css = parse("@sel: .foo;\n@media (max-width: 640px) { @{sel} { color: red; } }");
+		assertTrue(css.contains("@media (max-width: 640px){.foo[svy-frm]{color:#f00}}"), css);
+	}
+
+	@Test
+	public void interpolatedSelectorPrefixIsScoped() throws Exception
+	{
+		String css = parse("@p: cd;\n.@{p}-x { color: red; }");
+		assertTrue(css.contains(".cd-x[svy-frm]{color:#f00}"), css);
+	}
+
+	@Test
+	public void layerBlockScopesInnerRules() throws Exception
+	{
+		String css = parse("@layer base { .a { color: red; } }");
+		assertTrue(css.contains("@layer base{.a[svy-frm]{color:#f00}}"), css);
+	}
+
+	@Test
+	public void layerStatementIsUnchanged() throws Exception
+	{
+		String css = parse("@layer base, theme;");
+		assertTrue(css.contains("@layer base, theme;"), css);
+		assertFalse(css.contains("[svy-frm]"), css);
+	}
+
+	@Test
+	public void scopeBlockScopesInnerRules() throws Exception
+	{
+		String css = parse("@scope (.card) { .a { color: red; } }");
+		assertTrue(css.contains("@scope (.card){.a[svy-frm]{color:#f00}}"), css);
+	}
+
+	@Test
+	public void startingStyleBlockScopesInnerRules() throws Exception
+	{
+		String css = parse("@starting-style { .a { opacity: 0; } }");
+		assertTrue(css.contains("@starting-style{.a[svy-frm]{opacity:0}}"), css);
+	}
 }
