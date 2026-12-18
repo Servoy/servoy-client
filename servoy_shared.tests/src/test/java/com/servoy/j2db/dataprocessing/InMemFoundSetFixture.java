@@ -73,6 +73,7 @@ import com.servoy.j2db.util.SafeArrayList;
 @SuppressWarnings("nls")
 public final class InMemFoundSetFixture {
 	private final Map<String, IDataSet> dataSets = new HashMap<>();
+	private final java.util.Map<String, Table> tables = new java.util.HashMap<>();
 	/**
 	 * what performUpdates answers for the statements, by default the statements
 	 * themselves (every statement succeeds)
@@ -242,6 +243,10 @@ public final class InMemFoundSetFixture {
 			Object[] args = invocation.getArguments();
 			switch (invocation.getMethod().getName()) {
 			case "insertDataSet":
+				if (args[4] != null && tables.containsKey(args[2])) {
+					// appending to an existing in memory table: add the rows
+					return appendDataSet((IDataSet) args[1], (String) args[2]);
+				}
 				return insertDataSet((IDataSet) args[1], (String) args[2], (String) args[3], (String[]) args[7]);
 			case "acquireLocks":
 				return locksAnswer.apply((java.util.Set<?>) args[3]);
@@ -267,6 +272,14 @@ public final class InMemFoundSetFixture {
 		});
 	}
 
+	private IDataServer.InsertResult appendDataSet(IDataSet set, String dataSource) {
+		IDataSet existing = dataSets.get(dataSource);
+		for (int i = 0; i < set.getRowCount(); i++) {
+			existing.addRow(set.getRow(i));
+		}
+		return new IDataServer.InsertResult(tables.get(dataSource), new Object[0]);
+	}
+
 	private IDataServer.InsertResult insertDataSet(IDataSet set, String dataSource, String serverName,
 			String[] pkNames) {
 		dataSets.put(dataSource, set);
@@ -274,6 +287,7 @@ public final class InMemFoundSetFixture {
 		Table table = new Table(serverName, "mem_" + dataSource.substring(dataSource.indexOf(':') + 1), true,
 				ITable.TABLE, null, null);
 		table.setDataSource(dataSource);
+		tables.put(dataSource, table);
 		for (int i = 0; i < set.getColumnCount(); i++) {
 			Column column = new Column(table, set.getColumnNames()[i],
 					ColumnType.getInstance(set.getColumnTypes()[i], 50, 50), true);
