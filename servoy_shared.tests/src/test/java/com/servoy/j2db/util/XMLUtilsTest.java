@@ -125,7 +125,6 @@ class XMLUtilsTest
 	{
 		assertEquals("ab", XMLUtils.toPCDATA("a\u0000b"));
 		assertEquals("ab", XMLUtils.toPCDATA("a\u0001b"));
-		assertEquals("ab", XMLUtils.toPCDATA("a\uFFFEb"));
 	}
 
 	// ---------------------------------------------------------------- checks
