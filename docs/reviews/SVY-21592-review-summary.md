@@ -32,3 +32,15 @@ Automated: `FormLessScopeTest` via `runJUnitPluginTests` (fragment `servoy_ngcli
 - Forms with a bare `@media` that never matched will start to apply on a patch update.
 - Jira still shows version 2026.3.3 LTS as unreleased although tag `2026.3.3` exists and contains the fix.
 - `.opencode/sdd/project-context.md` still says version 2026.3.2-SNAPSHOT, while `lts_2026` is at 2026.3.4.
+
+## Follow-up fix (2026-12-18)
+
+The regression and the open points above were fixed in `AngularFormGenerator`:
+
+- `isAtRule()`: a selector is an at-rule only if it starts with `@` and not with `@{`. Used in both the scoper lambda (also covers `.a, @{sel}`) and `scopeRule`. Interpolated selectors are scoped again.
+- `isConditionalAtRule()` now includes `@layer`, `@scope` and `@starting-style`, so their inner rules get the `[svy-<form>]` scope too. `@layer a, b;` (no block) stays unchanged.
+- `FormLessScopeTest`: 9 new cases (interpolation at the start, with a descendant, in a selector list, inside `@media`, as a name part; `@layer`, `@layer` statement, `@scope`, `@starting-style`).
+
+Verified on `lts_2026` and `release` (jlessc 1.14.0.s2, reflection path): `FormLessScopeTest` 16/16 as plain JUnit and as a plugin test (OSGi), all of `servoy_ngclient.tests` passes, and a Cypress check in a running Developer on a solution with all these cases shows every form rule scoped with `[svy-<form>]`, the `@media (max-width: 640px)` rules intact, and no `@media not all` on the page.
+
+The solution-level `@media not all` from the 2026-10-28 comment: in the run-014 trace the breakpoint rules were written to the form `.less` (`selection_controls_specimens.less`), not to `demo.less`. It is the original bug. A solution-level `@media (max-width: 640px)` copied from run-005 `demo.less` is kept intact on a build with the fix.
