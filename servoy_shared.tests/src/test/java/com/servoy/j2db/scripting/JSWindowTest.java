@@ -62,107 +62,6 @@ import com.servoy.j2db.util.WrappedObjectReference;
  */
 @SuppressWarnings("nls")
 class JSWindowTest {
-	/**
-	 * a window without user interface: it keeps its bounds and remembers the form
-	 * it shows
-	 */
-	static final class TestWindow extends RuntimeWindow {
-		int x, y, width, height;
-		boolean visible;
-		final List<String> shown = new ArrayList<>();
-		String cssClass;
-		int toFront, toBack;
-
-		TestWindow(IApplication application, String name, int type, RuntimeWindow parent) {
-			super(application, name, type, parent);
-		}
-
-		@Override
-		public void resetBounds() {
-			x = y = width = height = 0;
-		}
-
-		@Override
-		public void setLocation(int x, int y) {
-			this.x = x;
-			this.y = y;
-		}
-
-		@Override
-		public int getX() {
-			return x;
-		}
-
-		@Override
-		public int getY() {
-			return y;
-		}
-
-		@Override
-		public void setSize(int width, int height) {
-			this.width = width;
-			this.height = height;
-		}
-
-		@Override
-		public int getWidth() {
-			return width;
-		}
-
-		@Override
-		public int getHeight() {
-			return height;
-		}
-
-		@Override
-		public void setTitle(String title, boolean delayed) {
-			setTitle(title);
-		}
-
-		@Override
-		public boolean isVisible() {
-			return visible;
-		}
-
-		@Override
-		public void toFront() {
-			toFront++;
-		}
-
-		@Override
-		public void toBack() {
-			toBack++;
-		}
-
-		@Override
-		public Object getWrappedObject() {
-			return this;
-		}
-
-		@Override
-		public void hideUI() {
-			visible = false;
-		}
-
-		@Override
-		protected void doOldShow(String formName, boolean closeAll, boolean legacyV3Behavior) {
-			shown.add(formName);
-			visible = true;
-			getApplication().getFormManager().showFormInContainer(formName,
-					((TestFormManager) getApplication().getFormManager()).getOrCreateMainContainer(getName()),
-					getTitle(), closeAll, getName());
-		}
-
-		@Override
-		public void setCSSClass(String cssClassName) {
-			cssClass = cssClassName;
-		}
-
-		@Override
-		public void requestFullscreen() {
-		}
-	}
-
 	private Context cx;
 	private InMemFoundSetFixture fixture;
 	private IApplication application;
@@ -204,7 +103,7 @@ class JSWindowTest {
 
 			@Override
 			protected RuntimeWindow createWindowInternal(String windowName, int type, RuntimeWindow parent) {
-				return new TestWindow(application, windowName, type, parent);
+				return new TestRuntimeWindow(application, windowName, type, parent);
 			}
 
 			@Override
@@ -241,7 +140,7 @@ class JSWindowTest {
 		RuntimeWindow replaced = windows.createWindow("dlg", JSWindow.WINDOW, null);
 		assertNotSame(dialog, replaced, "a window with the same name replaces the old one");
 		assertSame(replaced, windows.getWindow("dlg"));
-		assertThrows(IllegalArgumentException.class, () -> new TestWindow(application, "bad", 99, null));
+		assertThrows(IllegalArgumentException.class, () -> new TestRuntimeWindow(application, "bad", 99, null));
 	}
 
 	@Test
@@ -271,11 +170,11 @@ class JSWindowTest {
 		assertEquals(0, js.js_getWidth());
 		js.js_setInitialBounds(1, 2, 3, 4);
 		js.js_setCSSClass("big");
-		assertEquals("big", ((TestWindow) js.getImpl()).cssClass);
+		assertEquals("big", ((TestRuntimeWindow) js.getImpl()).cssClass);
 		js.js_toFront();
 		js.js_toBack();
-		assertEquals(1, ((TestWindow) js.getImpl()).toFront);
-		assertEquals(1, ((TestWindow) js.getImpl()).toBack);
+		assertEquals(1, ((TestRuntimeWindow) js.getImpl()).toFront);
+		assertEquals(1, ((TestRuntimeWindow) js.getImpl()).toBack);
 		assertTrue(js.toString().startsWith("JSWindow[name:dlg,visible:false,destroyed:false"), js.toString());
 	}
 
@@ -284,11 +183,11 @@ class JSWindowTest {
 		JSWindow js = windows.createWindow("dlg", JSWindow.DIALOG, null).getJSWindow();
 		assertNull(js.getController(), "nothing shown yet");
 		js.js_show("orders");
-		assertEquals(List.of("orders"), ((TestWindow) js.getImpl()).shown);
+		assertEquals(List.of("orders"), ((TestRuntimeWindow) js.getImpl()).shown);
 		assertTrue(js.js_isVisible());
 		assertEquals("orders", js.getController().getName());
 		js.js_show(null);
-		assertEquals(1, ((TestWindow) js.getImpl()).shown.size(), "nothing to show");
+		assertEquals(1, ((TestRuntimeWindow) js.getImpl()).shown.size(), "nothing to show");
 	}
 
 	@Test

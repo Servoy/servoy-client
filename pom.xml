@@ -106,11 +106,14 @@
 							<destFile>${project.build.directory}/jacoco-merged.exec</destFile>
 							<dataFile>${project.build.directory}/jacoco-merged.exec</dataFile>
 							<outputDirectory>${project.build.directory}/site/jacoco</outputDirectory>
-							<!-- 'report' only: do not analyze archives that end up in target/classes (bundled libs) -->
+							<!-- 'report' only: do not analyze archives that end up in target/classes (bundled libs),
+							     nor the documentation stubs of the built-in JavaScript types (servoy_shared
+							     com.servoy.j2db.documentation.scripting.docs: no logic, only read by the doc generator) -->
 							<excludes>
 								<exclude>**/*.jar</exclude>
 								<exclude>**/*.war</exclude>
 								<exclude>**/*.zip</exclude>
+								<exclude>com/servoy/j2db/documentation/scripting/docs/**</exclude>
 							</excludes>
 						</configuration>
 					</plugin>
