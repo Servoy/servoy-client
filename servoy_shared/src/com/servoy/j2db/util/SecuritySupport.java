@@ -39,6 +39,8 @@ public class SecuritySupport
 			InputStream is = null;
 			try
 			{
+				// this is not meant to be secure, its just a obscurity, its known that stuff
+				// encrypted by this is just for prying eyes, not meant for absolute security
 				is = SecuritySupport.class.getResourceAsStream("background.gif");
 				passwordKeyStore = KeyStore.getInstance("JKS");
 				passwordKeyStore.load(is, "passphrase".toCharArray());
