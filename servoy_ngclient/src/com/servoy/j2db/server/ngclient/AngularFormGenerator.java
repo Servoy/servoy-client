@@ -413,7 +413,7 @@ public class AngularFormGenerator implements IFormHTMLAndJSGenerator
 		ReaderFactory readerFactory = new ServoyLessReaderFactory(fs, formName + ".less");
 		parser.parse(baseUrl, new StringReader(formCss), readerFactory);
 		List<Formattable> rules = parser.getRules();
-		Function<String, String> scoper = selector -> selector.trim().startsWith("@") ? selector
+		Function<String, String> scoper = selector -> isAtRule(selector) ? selector
 			: selector.contains(" ") ? selector.replaceFirst(" ", "[svy-" + formName + "] ") : selector + "[svy-" + formName + ']';
 		rules.forEach(r -> {
 			if (r instanceof Rule rule)
@@ -437,7 +437,7 @@ public class AngularFormGenerator implements IFormHTMLAndJSGenerator
 	private static void scopeRule(Rule rule, Function<String, String> scoper)
 	{
 		String[] selectors = getRuleSelectors(rule);
-		if (selectors == null || selectors.length == 0 || !selectors[0].trim().startsWith("@"))
+		if (selectors == null || selectors.length == 0 || !isAtRule(selectors[0]))
 		{
 			rule.rewriteSelectors(scoper);
 		}
@@ -450,10 +450,24 @@ public class AngularFormGenerator implements IFormHTMLAndJSGenerator
 		}
 	}
 
+	/**
+	 * An at-rule starts with "@", but "@{name}" is a LESS interpolated selector and is scoped like any other selector.
+	 */
+	private static boolean isAtRule(String selector)
+	{
+		String trimmed = selector.trim();
+		return trimmed.startsWith("@") && !trimmed.startsWith("@{");
+	}
+
+	/**
+	 * At-rules whose block holds style rules; those inner rules get the form scope as well, otherwise they would apply to
+	 * every form.
+	 */
 	private static boolean isConditionalAtRule(String selector)
 	{
 		String atRule = selector.trim();
-		return atRule.startsWith("@media") || atRule.startsWith("@supports") || atRule.startsWith("@container") || atRule.startsWith("@document");
+		return atRule.startsWith("@media") || atRule.startsWith("@supports") || atRule.startsWith("@container") || atRule.startsWith("@document") ||
+			atRule.startsWith("@layer") || atRule.startsWith("@scope") || atRule.startsWith("@starting-style");
 	}
 
 	private static String[] getRuleSelectors(Rule rule)
