@@ -54,7 +54,6 @@ class AbstractApplicationTest
 	{
 		assertEquals(Utils.PLATFORM_OTHER, app.getClientPlatform());
 		assertEquals(System.getProperty("os.name"), app.getClientOSName());
-		assertFalse(app.isRunningRemote());
 	}
 
 	@Test

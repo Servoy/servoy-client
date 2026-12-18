@@ -1167,18 +1167,6 @@ public class DataProviderDateTest
 		/*
 		 * (non-Javadoc)
 		 *
-		 * @see com.servoy.j2db.IServiceProvider#isRunningRemote()
-		 */
-		@Override
-		public boolean isRunningRemote()
-		{
-
-			return false;
-		}
-
-		/*
-		 * (non-Javadoc)
-		 *
 		 * @see com.servoy.j2db.IServiceProvider#getServerURL()
 		 */
 		@Override

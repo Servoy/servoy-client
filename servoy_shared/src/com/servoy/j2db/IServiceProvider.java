@@ -231,13 +231,6 @@ public interface IServiceProvider extends IEventDelegator, I18NProvider
 	public IFoundSetManagerInternal getFoundSetManager();
 
 	/**
-	 * Tells if this process is running on the server or remote.
-	 *
-	 * @return
-	 */
-	public boolean isRunningRemote();
-
-	/**
 	 * Get the server url, returns localhost URL is not running remote.
 	 *
 	 * @return

@@ -418,49 +418,18 @@ public class PluginManager extends JarManager implements IPluginManagerInternal,
 			loadedClientPlugins = new HashMap<String, IClientPlugin>();
 			try
 			{
-				if (application == null || !application.isRunningRemote()) //Servoy developer loading
+				Extension<IClientPlugin>[] exts = loadClientPluginDefs();
+				if (exts != null)
 				{
-					Extension<IClientPlugin>[] exts = loadClientPluginDefs();
-					if (exts != null)
+					for (Extension<IClientPlugin> element : exts)
 					{
-						for (Extension<IClientPlugin> element : exts)
+						try
 						{
-							try
-							{
-								loadClientPlugin(element.instanceClass);
-							}
-							catch (Throwable th)
-							{
-								Debug.error("Error occured loading client plugin class " + element.instanceClass.getName(), th); //$NON-NLS-1$
-							}
+							loadClientPlugin(element.instanceClass);
 						}
-					}
-				}
-				else
-				//Servoy client loading
-				{
-					int count = 0;
-					Settings settings = Settings.getInstance();
-					String sCount = settings.getProperty("com.servoy.j2db.plugins.PluginManager.PluginCount"); //$NON-NLS-1$
-					if (sCount != null)
-					{
-						count = new Integer(sCount).intValue();
-					}
-					Debug.trace("plugin count " + count); //$NON-NLS-1$
-
-					for (int x = 0; x < count; x++)
-					{
-						String clazzName = settings.getProperty("com.servoy.j2db.plugins.PluginManager.Plugin." + x + ".className"); //$NON-NLS-1$ //$NON-NLS-2$
-						if (clazzName != null && clazzName.length() != 0)
+						catch (Throwable th)
 						{
-							try
-							{
-								loadClientPlugin((Class<IClientPlugin>)Class.forName(clazzName.trim()));
-							}
-							catch (Throwable th)
-							{
-								Debug.error("Error occured loading client plugin class " + clazzName, th); //$NON-NLS-1$
-							}
+							Debug.error("Error occured loading client plugin class " + element.instanceClass.getName(), th); //$NON-NLS-1$
 						}
 					}
 				}

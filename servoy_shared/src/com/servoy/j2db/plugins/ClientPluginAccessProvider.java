@@ -342,7 +342,7 @@ public class ClientPluginAccessProvider implements IClientPluginAccess
 	public Remote getRemoteService(String name) throws Exception
 	{
 		Remote remote = application.getServerService(name);
-		if (remote == null || !useThreadingInvocationHandler || application.isRunningRemote())
+		if (remote == null || !useThreadingInvocationHandler)
 		{
 			return remote;
 		}

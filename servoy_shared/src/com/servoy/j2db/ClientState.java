@@ -1062,8 +1062,6 @@ public abstract class ClientState extends ClientVersion implements IServiceProvi
 
 	public abstract ScheduledExecutorService getScheduledExecutor();
 
-	public abstract boolean isRunningRemote();
-
 	public abstract URL getServerURL();
 
 	protected void createUserClient()

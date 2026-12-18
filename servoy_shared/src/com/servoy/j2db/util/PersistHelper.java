@@ -1170,7 +1170,7 @@ public class PersistHelper
 		return json;
 	}
 
-	private static Object mergePersistBasedValue(Object childValue, Object superValue)
+	static Object mergePersistBasedValue(Object childValue, Object superValue)
 	{
 		if (childValue == null || superValue == null) return childValue;
 		Object value = childValue;
@@ -1222,7 +1222,7 @@ public class PersistHelper
 		return value;
 	}
 
-	private static JSONObject mergeJSONObjects(JSONObject obj1, JSONObject obj2)
+	static JSONObject mergeJSONObjects(JSONObject obj1, JSONObject obj2)
 	{
 		JSONObject mergedObj = new JSONObject();
 		Iterator<String> valueKeysIte = obj1.keys();

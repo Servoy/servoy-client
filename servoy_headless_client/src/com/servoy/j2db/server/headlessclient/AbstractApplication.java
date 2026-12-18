@@ -102,12 +102,6 @@ public abstract class AbstractApplication extends ClientState implements IApplic
 		return Utils.PLATFORM_OTHER;
 	}
 
-	@Override
-	public boolean isRunningRemote()
-	{
-		return false;
-	}
-
 	@SuppressWarnings("nls")
 	@Override
 	public URL getServerURL()

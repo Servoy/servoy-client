@@ -13,4 +13,49 @@
 	<packaging>eclipse-test-plugin</packaging>
 	<!-- The unit tests of servoy_shared: a fragment of it, each test in the package of the class it tests. The test run is
 	     configured once in the parent pom. -->
+	<build>
+		<plugins>
+			<!--
+			  servoy_shared logs through SLF4J (Debug). Without an SLF4J provider in the test runtime SLF4J falls back to
+			  its NOP logger and nothing that Debug logs reaches log4j, so DebugTest could not see it. Same setup as
+			  servoy_mcp_tests: extraRequirements pulls the log4j binding and the OSGi ServiceLoader mediator (Aries SpiFly)
+			  into the test runtime, and bundleStartLevel starts SpiFly before slf4j.api looks for its provider.
+			-->
+			<plugin>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>target-platform-configuration</artifactId>
+				<version>${tycho.version}</version>
+				<configuration>
+					<dependency-resolution>
+						<extraRequirements>
+							<requirement>
+								<type>eclipse-plugin</type>
+								<id>org.apache.logging.log4j.slf4j2.impl</id>
+								<versionRange>0.0.0</versionRange>
+							</requirement>
+							<requirement>
+								<type>eclipse-plugin</type>
+								<id>org.apache.aries.spifly.dynamic.bundle</id>
+								<versionRange>0.0.0</versionRange>
+							</requirement>
+						</extraRequirements>
+					</dependency-resolution>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>tycho-surefire-plugin</artifactId>
+				<version>${tycho.version}</version>
+				<configuration>
+					<bundleStartLevel>
+						<bundle>
+							<id>org.apache.aries.spifly.dynamic.bundle</id>
+							<level>1</level>
+							<autoStart>true</autoStart>
+						</bundle>
+					</bundleStartLevel>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
 </project>
