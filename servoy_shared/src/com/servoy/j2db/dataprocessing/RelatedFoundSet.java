@@ -790,7 +790,7 @@ public abstract class RelatedFoundSet extends FoundSet
 		return retval;
 	}
 
-	private boolean checkForeignKeyValue(Object obj, Object whereArg, int operator)
+	boolean checkForeignKeyValue(Object obj, Object whereArg, int operator)
 	{
 		if (obj instanceof DbIdentValue && ((DbIdentValue)obj).getPkValue() != null) obj = ((DbIdentValue)obj).getPkValue();
 		if (whereArg instanceof DbIdentValue && ((DbIdentValue)whereArg).getPkValue() != null) whereArg = ((DbIdentValue)whereArg).getPkValue();
