@@ -44,7 +44,11 @@ import com.servoy.j2db.dataprocessing.DataServerProxy;
 import com.servoy.j2db.dataprocessing.IClient;
 import com.servoy.j2db.dataprocessing.IClientHost;
 import com.servoy.j2db.dataprocessing.IDataServer;
+import com.servoy.j2db.persistence.IActiveSolutionHandler;
 import com.servoy.j2db.persistence.IRepository;
+import com.servoy.j2db.persistence.RepositoryException;
+import com.servoy.j2db.persistence.RootObjectMetaData;
+import com.servoy.j2db.persistence.RootObjectReference;
 import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IApplicationServerAccess;
@@ -352,5 +356,115 @@ class ClientStateTest {
 		assertEquals(SolutionMetaData.SOLUTION, client.getSolutionTypeFilter());
 		assertTrue(client.closeSolution(false, null), "nothing to close");
 		assertSame(client.applicationServer, client.getApplicationServer());
+	}
+
+	/**
+	 * a client that loads its solution through a mocked active solution handler and
+	 * has a script engine without scripts
+	 */
+	private TestClientState loadingClient(com.servoy.j2db.persistence.Solution main,
+			com.servoy.j2db.persistence.Solution module) throws Exception {
+		IRepository repository = org.mockito.Mockito.mock(IRepository.class);
+		org.mockito.Mockito
+				.when(repository.getActiveSolutionModuleMetaDatas(main.getSolutionMetaData().getRootObjectUuid()))
+				.thenReturn(List.of(new RootObjectReference(main.getSolutionMetaData(), 1),
+						new RootObjectReference(module.getSolutionMetaData(), 1)));
+		IActiveSolutionHandler handler = org.mockito.Mockito.mock(IActiveSolutionHandler.class);
+		org.mockito.Mockito.when(Boolean.valueOf(handler.haveRepositoryAccess())).thenReturn(Boolean.TRUE);
+		org.mockito.Mockito.when(handler.getRepository()).thenReturn(repository);
+		org.mockito.Mockito
+				.when(handler.loadActiveSolutions(org.mockito.ArgumentMatchers.any(RootObjectMetaData[].class)))
+				.thenReturn(new com.servoy.j2db.persistence.Solution[] { main, module });
+		Context cx = Context.enter();
+		Scriptable topLevel;
+		try {
+			topLevel = cx.initStandardObjects();
+		} finally {
+			Context.exit();
+		}
+		com.servoy.j2db.scripting.IExecutingEnviroment[] engine = new com.servoy.j2db.scripting.IExecutingEnviroment[1];
+		com.servoy.j2db.scripting.ScopesScope[] scopes = new com.servoy.j2db.scripting.ScopesScope[1];
+		engine[0] = (com.servoy.j2db.scripting.IExecutingEnviroment) java.lang.reflect.Proxy.newProxyInstance(
+				getClass().getClassLoader(), new Class<?>[] { com.servoy.j2db.scripting.IExecutingEnviroment.class },
+				(proxy, method, args) -> "getScopesScope".equals(method.getName()) ? scopes[0] : null);
+		scopes[0] = new com.servoy.j2db.scripting.ScopesScope(topLevel, engine[0], null);
+		TestClientState loading = new TestClientState() {
+			@Override
+			protected IActiveSolutionHandler createActiveSolutionHandler() {
+				return handler;
+			}
+
+			@Override
+			public com.servoy.j2db.scripting.IExecutingEnviroment getScriptEngine() {
+				return getSolution() == null ? null : engine[0];
+			}
+		};
+		loading.applicationServer = client.applicationServer;
+		loading.getClientInfo().setClientId("c-1");
+		loading.setUseLoginSolution(false);
+		org.mockito.Mockito.verifyNoInteractions(repository);
+		this.loadedHandler = handler;
+		return loading;
+	}
+
+	private IActiveSolutionHandler loadedHandler;
+
+	@Test
+	void aSolutionIsLoadedWithItsModulesAndClosedAgain() throws Exception {
+		com.servoy.j2db.persistence.Solution main = com.servoy.j2db.testutils.InMemRepository.newSolution("crm");
+		com.servoy.j2db.persistence.Solution module = com.servoy.j2db.testutils.InMemRepository.newSolution("common");
+		main.setModulesNames("common");
+		TestClientState loading = loadingClient(main, module);
+		assertTrue(loading.loadSolutionsAndModules(main.getSolutionMetaData()));
+		assertTrue(loading.isSolutionLoaded());
+		assertSame(main, loading.getSolution());
+		assertEquals("crm", loading.getSolutionName());
+		assertTrue(loading.getFlattenedSolution().hasModule("common"));
+		assertEquals(main.getSolutionMetaData().getRootObjectUuid(), loading.getClientInfo().getOpenSolutionUUID());
+		assertTrue(serverCalls.stream().anyMatch(call -> call.startsWith("pushClientInfo")),
+				"the open solution is pushed");
+		assertFalse(
+				loading.loadSolutionsAndModules(
+						com.servoy.j2db.testutils.InMemRepository.newSolution("other").getSolutionMetaData()),
+				"another solution is not loaded while one is open");
+
+		assertTrue(loading.closeSolution(true, null));
+		assertNull(loading.getSolution());
+		assertFalse(loading.isSolutionLoaded());
+		assertNull(loading.getClientInfo().getOpenSolutionUUID());
+		org.mockito.Mockito.verify(loadedHandler).saveActiveSolution(main);
+		assertTrue(loading.closeSolution(true, null), "nothing open: nothing to close");
+	}
+
+	@Test
+	void theArgumentsOfACloseAreTheStartupArgumentsOfTheNextSolution() throws Exception {
+		com.servoy.j2db.persistence.Solution main = com.servoy.j2db.testutils.InMemRepository.newSolution("crm");
+		TestClientState loading = loadingClient(main, com.servoy.j2db.testutils.InMemRepository.newSolution("common"));
+		assertTrue(loading.loadSolutionsAndModules(main.getSolutionMetaData()));
+		Context cx = Context.enter();
+		try {
+			Scriptable scope = cx.initStandardObjects();
+			org.mozilla.javascript.NativeObject named = (org.mozilla.javascript.NativeObject) cx.evaluateString(scope,
+					"({ a: 'first', b: 'second' })", "t.js", 1, null);
+			assertTrue(loading.closeSolution(false, new Object[] { "shop", named, null }));
+		} finally {
+			Context.exit();
+		}
+		assertEquals("shop", loading.getPreferedSolutionNameToLoadOnInit());
+		assertEquals("first&b=second", loading.getPreferedSolutionMethodNameToCall(),
+				"a js object becomes its default argument and query");
+		assertNull(loading.getSolution());
+	}
+
+	@Test
+	void aSolutionThatIsNotFoundIsReported() throws Exception {
+		com.servoy.j2db.persistence.Solution main = com.servoy.j2db.testutils.InMemRepository.newSolution("crm");
+		TestClientState loading = loadingClient(main, com.servoy.j2db.testutils.InMemRepository.newSolution("common"));
+		org.mockito.Mockito
+				.when(loadedHandler.loadActiveSolutions(org.mockito.ArgumentMatchers.any(RootObjectMetaData[].class)))
+				.thenThrow(new com.servoy.j2db.persistence.RepositoryException("gone"));
+		assertFalse(loading.loadSolutionsAndModules(main.getSolutionMetaData()));
+		assertEquals(1, loading.errors.size(), loading.errors.toString());
+		assertNull(loading.getSolution());
 	}
 }
