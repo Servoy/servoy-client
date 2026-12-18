@@ -1,0 +1,724 @@
+# Authoring source: ci/workflows/templates/github-main.yml.
+# Assemble public trust data with ci/workflows/render_native.py; do not edit the asset.
+
+# 1. Triggers and controls
+name: Code Audit
+run-name: >-
+  Code Audit - ${{ github.event_name == 'push' && 'Setup scan'
+    || github.event_name == 'schedule' && 'Scheduled scan'
+    || github.event_name == 'workflow_dispatch' && 'Manual scan'
+    || github.event_name == 'repository_dispatch'
+      && (github.event.client_payload.scan_label == 'Setup scan'
+          || github.event.client_payload.scan_label == 'Scheduled scan'
+          || github.event.client_payload.scan_label == 'Manual scan')
+      && github.event.client_payload.scan_continuation > 0
+      && format('{0} (cont. {1})', github.event.client_payload.scan_label, github.event.client_payload.scan_continuation)
+    || 'Scan' }}
+on:
+  push:
+    branches: ["master"]
+    paths: ['.github/workflows/code-audit.yml']
+  # Installer-owned actual-default branch and schedule slots.
+  schedule:
+    - cron: "0 1 1,15 * *"
+  repository_dispatch:
+    types: [code-audit-full-scan]
+  workflow_dispatch:
+    inputs:
+      scan_type:
+        description: "Scan type"
+        type: choice
+        default: Incremental
+        options:
+          - Incremental
+          - Full
+      scope:
+        description: "Scan only this path or pattern (optional)"
+        type: string
+        default: ""
+      budget_usd:
+        description: "Scan budget (USD). Leave unchanged to use configured defaults."
+        type: string
+        default: ""
+
+# 2. Native execution boundaries
+permissions:
+  contents: read
+concurrency:
+  group: code-audit-state-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  # One literal owner; image/product versions and repository vars cannot supply it.
+  CODE_AUDIT_WORKFLOW_VERSION: github-bootstrap-7
+  CODE_AUDIT_PUBLIC_CERT: |
+    -----BEGIN CERTIFICATE-----
+    MIIDQjCCAiqgAwIBAgIQI4KuXLXdQa2N6wCdIaQOVzANBgkqhkiG9w0BAQsFADAjMSEwHwYDVQQD
+    Exhjb2RlYXVkaXQub3Vydm9sYXJpcy5jb20wHhcNMjYxMDE5MjIxODA4WhcNMzExMDE5MjIyODA4
+    WjAjMSEwHwYDVQQDExhjb2RlYXVkaXQub3Vydm9sYXJpcy5jb20wggEiMA0GCSqGSIb3DQEBAQUA
+    A4IBDwAwggEKAoIBAQDLWqcBa5TdNB1gK5qKysIqhkMy+teZM0I8EmbNaqDblZEwry6pX4U3esHp
+    hFJNelEv/PkyB4PMotfj+gFjqr4q7NIHDQ9VjxNskAPu4R2F08qYRYAj+GrgNL2ZaraD0Y+4r46u
+    Ucc4ItA6dTaFPd6wTnQSsOBsgUbr5rYBYhOBhNSym3OEhp1JT4gWA6g48rczdbtkVFqbqNPhijWI
+    zAUYjhH1WsFjgY3QytzVxal2dMBKs+M50n3Ppup7oMhFMcSB9hlK/ylbKA9b9o46XKgLkeYTl4Oj
+    5VTbNYua05TXGQvfUXw7f2J674W+prfipH4Ichab4FoGvdnRbkJaTPmpAgMBAAGjcjBwMA4GA1Ud
+    DwEB/wQEAwIHgDAJBgNVHRMEAjAAMBMGA1UdJQQMMAoGCCsGAQUFBwMDMB8GA1UdIwQYMBaAFErQ
+    Wr73tbogK1yBmT54zmpO6OH0MB0GA1UdDgQWBBRK0Fq+97W6ICtcgZk+eM5qTujh9DANBgkqhkiG
+    9w0BAQsFAAOCAQEAgK3hoLAX8BYHfOgXfpXQbWEnGIOaUsINbifsIZxYbT25JHnzdKPNWdBewScJ
+    MAkparn7+s9vnd0DjUZU4N3UvXYXIW3N1CCo0I9Ie0uwWO3K6jLFlS/nNgbPdrE6Z4bq0xeln2P0
+    LpQDtyCDISoYu1XVioU9SufBTs7rxIhJCWE78DEYWXtXBz0ZZFMycDVNRfcTpIb5R4UF6tV6J1dl
+    oN6OqyDfwu4jvmapOs+zL3CTwnVuH42h8B/THipwOGZWyUV9GY61dr/l54i5g3qnUjpuE/O4Cv1G
+    /DJJFlTu0UUr4z0MguWVu0xSsA5dEW3n4klgtGC3bAhZvwRztK9Qkg==
+    -----END CERTIFICATE-----
+  CODE_AUDIT_PUBLIC_POLICY: |
+    {
+      "version": "1.0",
+      "trustPolicies": [
+        {
+          "name": "code-audit-production-distribution",
+          "registryScopes": [
+            "acrcodeauditgithubappcodeaudit.azurecr.io/code-audit"
+          ],
+          "signatureVerification": {
+            "level": "strict"
+          },
+          "trustStores": [
+            "ca:code-audit-production-signer"
+          ],
+          "trustedIdentities": [
+            "*"
+          ]
+        }
+      ]
+    }
+
+jobs:
+  audit:
+    needs: initialize-state
+    if: &admission >-
+      contains(fromJSON('["push", "schedule", "workflow_dispatch", "repository_dispatch"]'), github.event_name)
+      && (github.event_name != 'repository_dispatch' || github.actor == 'github-actions[bot]')
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      security-events: write
+      copilot-requests: write
+      issues: write
+      actions: read
+    outputs:
+      persist: ${{ steps.prepare.outputs.persist }}
+      producer_attempt: ${{ steps.prepare.outputs.producer_attempt }}
+      state_written: ${{ steps.report.outputs.state_written }}
+      diagnostics_ready: ${{ steps.report.outputs.diagnostics_ready }}
+      audit_outcome: ${{ steps.audit.outcome }}
+      report_outcome: ${{ steps.report.outcome }}
+      findings_outcome: ${{ steps.findings.outcome }}
+      sarif_outcome: ${{ steps.sarif.outcome }}
+      summary_outcome: ${{ steps.summary.outcome }}
+      state_upload_outcome: ${{ steps.upload_state.outcome }}
+      control_upload_outcome: ${{ steps.upload_control.outcome }}
+      image_digest: ${{ steps.image.outputs.image_digest }}
+      source_image: ${{ steps.image.outputs.source_image }}
+      verification_mode: ${{ steps.image.outputs.verification_mode }}
+    env:
+      AUDIT_ROOT_NAME: code-audit-audit
+      AUDIT_SOURCE: ${{ github.workspace }}/source
+      CODE_AUDIT_NATIVE_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      CODE_AUDIT_NATIVE_REPO_VISIBILITY: ${{ github.event.repository.visibility }}
+    steps:
+      - name: Clear retained output before any failure-capable setup
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: &clear_workspace |
+          set -euo pipefail
+          rm -rf -- "$AUDIT_ROOT"
+          mkdir -p "$AUDIT_ROOT"/{state,control,results,publish}
+      - name: Check out exact triggering source without credentials
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 3. Trusted bootstrap — no code from the candidate image runs here.
+      - name: Authenticate and resolve immutable image digest
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+          # Missing routing evidence must fail, never resolve a moving channel.
+          CODE_AUDIT_IMAGE: ${{ needs.initialize-state.outputs.image_digest || '!missing-initializer-digest!' }}
+          CODE_AUDIT_SIGNATURE_VERIFICATION: ${{ needs.initialize-state.outputs.verification_mode }}
+          CODE_AUDIT_ACR_PULL_USER: ${{ secrets.CODE_AUDIT_ACR_PULL_USER }}
+          CODE_AUDIT_ACR_PULL_TOKEN: ${{ secrets.CODE_AUDIT_ACR_PULL_TOKEN }}
+        run: &resolve_image |
+          set -euo pipefail
+          export DOCKER_CONFIG="$AUDIT_ROOT/registry"
+          mkdir -p "$DOCKER_CONFIG"
+          image="${CODE_AUDIT_IMAGE:-acrcodeauditgithubappcodeaudit.azurecr.io/code-audit:v1-signed}"
+          mode="${CODE_AUDIT_SIGNATURE_VERIFICATION:-required}"
+          [[ "$image" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$ ]] || {
+            echo "Invalid image reference" >&2; exit 1;
+          }
+          case "$mode" in
+            required|warn) ;;
+            *) echo "Invalid image verification mode" >&2; exit 1 ;;
+          esac
+          case "$image" in
+            acrcodeauditgithubappcodeaudit.azurecr.io/code-audit:latest-signed|acrcodeauditgithubappcodeaudit.azurecr.io/code-audit:latest-signed@*|acrcodeauditgithubappcodeaudit.azurecr.io/code-audit:v1-signed|acrcodeauditgithubappcodeaudit.azurecr.io/code-audit:v1-signed@*)
+              [[ "$mode" == required ]] || {
+                echo "Production channels require signature enforcement" >&2; exit 1;
+              } ;;
+          esac
+          registry="${image%%/*}"
+          user="${CODE_AUDIT_ACR_PULL_USER:-}"
+          token="${CODE_AUDIT_ACR_PULL_TOKEN:-}"
+          if [[ -n "$user" && -n "$token" ]]; then
+            printf '%s' "$token" | docker login "$registry" --username "$user" --password-stdin
+          elif [[ "$registry" == acrcodeauditgithubappcodeaudit.azurecr.io ]]; then
+            echo "Code Audit registry pull credentials are required" >&2; exit 1
+          elif [[ -n "$user" || -n "$token" ]]; then
+            echo "Both registry pull credentials must be supplied" >&2; exit 1
+          fi
+          if [[ "$image" == *@sha256:* ]]; then
+            digest="$image"
+          else
+            hash="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image")"
+            [[ "$hash" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+              echo "Registry returned an invalid digest" >&2; exit 1;
+            }
+            repository="$image"
+            [[ "${repository##*/}" != *:* ]] || repository="${repository%:*}"
+            digest="$repository@$hash"
+          fi
+          [[ "$digest" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/:-]*@sha256:[a-f0-9]{64}$ ]] || {
+            echo "Invalid producer digest" >&2; exit 1;
+          }
+          docker pull --quiet "$digest"
+          printf '%s\n' "$digest" > "$AUDIT_ROOT/resolved-image"
+          printf '%s\n' "$image" > "$AUDIT_ROOT/source-image"
+          printf '%s\n' "$mode" > "$AUDIT_ROOT/verification-mode"
+
+      - name: Set up pinned independent verifier and public trust
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: &setup_verifier |
+          set -euo pipefail
+          export XDG_CONFIG_HOME="$AUDIT_ROOT/verifier-config"
+          export NOTATION_CONFIG="$XDG_CONFIG_HOME/notation"
+          mkdir -p "$NOTATION_CONFIG" "$AUDIT_ROOT/verifier"
+          [[ "$(uname -s)" == Linux ]] || {
+            echo "A Linux runner is required" >&2; exit 1;
+          }
+          case "$(uname -m)" in
+            x86_64|amd64)
+              arch=amd64
+              checksum=e1a0f060308086bf8020b2d31defb7c5348f133ca0dba6a1a7820ef3cbb6dfe5 ;;
+            aarch64|arm64)
+              arch=arm64
+              checksum=34143c7b816a50104824278080a5cf12bbf855488e003f62e6acf27ed25c423c ;;
+            *) echo "Unsupported Notation runner architecture" >&2; exit 1 ;;
+          esac
+          archive="$AUDIT_ROOT/verifier/notation.tar.gz"
+          curl --fail --location --silent --show-error --proto '=https' --tlsv1.2 \
+            "https://github.com/notaryproject/notation/releases/download/v1.3.2/notation_1.3.2_linux_${arch}.tar.gz" \
+            --output "$archive"
+          printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --status
+          tar --extract --gzip --file "$archive" --directory "$AUDIT_ROOT/verifier" notation
+          notation="$AUDIT_ROOT/verifier/notation"
+          version="$("$notation" version)"
+          grep --fixed-strings --quiet 'Version:     1.3.2' <<< "$version"
+          printf '%s' "$CODE_AUDIT_PUBLIC_CERT" > "$AUDIT_ROOT/verifier/signer.pem"
+          printf '%s' "$CODE_AUDIT_PUBLIC_POLICY" > "$AUDIT_ROOT/verifier/trustpolicy.json"
+          "$notation" cert add --type ca --store code-audit-production-signer "$AUDIT_ROOT/verifier/signer.pem"
+          "$notation" policy import --force "$AUDIT_ROOT/verifier/trustpolicy.json"
+
+      - name: Verify fixed digest before enabling image phases
+        id: image
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: &verify_image |
+          set -euo pipefail
+          export DOCKER_CONFIG="$AUDIT_ROOT/registry"
+          export XDG_CONFIG_HOME="$AUDIT_ROOT/verifier-config"
+          export NOTATION_CONFIG="$XDG_CONFIG_HOME/notation"
+          digest="$(cat "$AUDIT_ROOT/resolved-image")"
+          image="$(cat "$AUDIT_ROOT/source-image")"
+          mode="$(cat "$AUDIT_ROOT/verification-mode")"
+          verification=verified
+          if ! "$AUDIT_ROOT/verifier/notation" verify "$digest"; then
+            [[ "$mode" == warn ]] || {
+              echo "Image signature verification failed" >&2; exit 1;
+            }
+            verification=unverified-development
+            echo '::warning::Development image signature NOT verified; executing by explicit warn policy'
+          fi
+          printf '%s\n' "$digest" > "$AUDIT_ROOT/image"
+          printf '%s\n' "$verification" > "$AUDIT_ROOT/verification"
+          printf 'image_digest=%s\nverification_status=%s\nverification_mode=%s\nsource_image=%s\n' \
+            "$digest" "$verification" "$mode" "$image" >> "$GITHUB_OUTPUT"
+
+      # 4. Prepare and audit — prepared.json carries validated nonsecret context.
+      - name: Prepare exact source, configuration and state in verified image
+        id: prepare
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+          CODE_AUDIT_CONFIG_JSON: ${{ toJSON(vars) }}
+          CODE_AUDIT_INPUTS_JSON: ${{ toJSON(inputs) }}
+          CODE_AUDIT_NATIVE_INITIALIZE_STATE: 'false'
+          CODE_AUDIT_STATE_API_TOKEN: ${{ github.token }}
+          CODE_AUDIT_STATE_GIT_TOKEN: ${{ github.token }}
+        run: &prepare_state |
+          set -euo pipefail
+          image="$(cat "$AUDIT_ROOT/image")"
+          verification="$(cat "$AUDIT_ROOT/verification")"
+          git -C "$AUDIT_SOURCE" config --local core.hooksPath /dev/null
+          cp -- "$GITHUB_EVENT_PATH" "$AUDIT_ROOT/control/event.json"
+          selection_env=()
+          if [[ "${CODE_AUDIT_NATIVE_INITIALIZE_STATE:-false}" == true ]]; then
+            selection_env=(--env CODE_AUDIT_OPENAI_API_KEY --env CODE_AUDIT_OPENAI_BASE_URL
+              --env CODE_AUDIT_ANTHROPIC_API_KEY --env CODE_AUDIT_ANTHROPIC_WORKSPACE_ID --env CODE_AUDIT_ANTHROPIC_BASE_URL
+              --env CODE_AUDIT_LITELLM_API_KEY --env CODE_AUDIT_LITELLM_BASE_URL
+              --env CODE_AUDIT_COPILOT_CATALOG_TOKEN)
+          fi
+          docker --config "$AUDIT_ROOT/registry" run --rm --user "$(id -u):$(id -g)" \
+            --entrypoint /opt/code-audit/ci/prepare \
+            --env CODE_AUDIT_NATIVE_WORKFLOW_VERSION="$CODE_AUDIT_WORKFLOW_VERSION" \
+            --env CODE_AUDIT_NATIVE_IMAGE_DIGEST="$image" \
+            --env CODE_AUDIT_NATIVE_VERIFICATION_STATUS="$verification" \
+            --mount "type=bind,src=$AUDIT_SOURCE,dst=/repo" \
+            --mount "type=bind,src=$AUDIT_ROOT/state,dst=/state" \
+            --mount "type=bind,src=$AUDIT_ROOT/control,dst=/control" \
+            --mount "type=bind,src=$GITHUB_OUTPUT,dst=/native/output" \
+            --env GITHUB_OUTPUT=/native/output --env GITHUB_EVENT_PATH=/control/event.json \
+            --env GITHUB_ACTIONS --env GITHUB_API_URL --env GITHUB_SERVER_URL \
+            --env GITHUB_REPOSITORY --env GITHUB_REPOSITORY_ID --env GITHUB_REPOSITORY_OWNER \
+            --env GITHUB_RUN_ID --env GITHUB_RUN_NUMBER --env GITHUB_RUN_ATTEMPT \
+            --env GITHUB_EVENT_NAME --env GITHUB_SHA --env GITHUB_REF --env GITHUB_REF_NAME \
+            --env GITHUB_ACTOR --env GITHUB_WORKFLOW --env GITHUB_JOB \
+            --env CODE_AUDIT_NATIVE_DEFAULT_BRANCH --env CODE_AUDIT_NATIVE_REPO_VISIBILITY \
+            --env CODE_AUDIT_CONFIG_JSON --env CODE_AUDIT_INPUTS_JSON \
+            --env CODE_AUDIT_NATIVE_PERSIST_STATE=true \
+            --env CODE_AUDIT_NATIVE_INITIALIZE_STATE "${selection_env[@]}" \
+            --env CODE_AUDIT_STATE_API_TOKEN --env CODE_AUDIT_STATE_GIT_TOKEN \
+            "$image" --platform github
+
+      - name: Run code-audit (image phase)
+        id: audit
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+          CODE_AUDIT_OPENAI_API_KEY: ${{ secrets.CODE_AUDIT_OPENAI_API_KEY }}
+          CODE_AUDIT_OPENAI_BASE_URL: ${{ secrets.CODE_AUDIT_OPENAI_BASE_URL }}
+          CODE_AUDIT_ANTHROPIC_API_KEY: ${{ secrets.CODE_AUDIT_ANTHROPIC_API_KEY }}
+          CODE_AUDIT_ANTHROPIC_WORKSPACE_ID: ${{ vars.CODE_AUDIT_ANTHROPIC_WORKSPACE_ID }}
+          CODE_AUDIT_ANTHROPIC_BASE_URL: ${{ secrets.CODE_AUDIT_ANTHROPIC_BASE_URL }}
+          CODE_AUDIT_DASHBOARD_URL: ${{ secrets.CODE_AUDIT_V1_DASHBOARD_URL || vars.CODE_AUDIT_V1_DASHBOARD_URL }}
+          CODE_AUDIT_LITELLM_API_KEY: ${{ (vars.CODE_AUDIT_V1_ADAPTER || 'auto') == 'litellm' && secrets.CODE_AUDIT_LITELLM_API_KEY || '' }}
+          CODE_AUDIT_LITELLM_BASE_URL: ${{ (vars.CODE_AUDIT_V1_ADAPTER || 'auto') == 'litellm' && (secrets.CODE_AUDIT_LITELLM_BASE_URL || vars.CODE_AUDIT_LITELLM_BASE_URL) || '' }}
+          CODE_AUDIT_DASHBOARD_TOKEN: ${{ secrets.CODE_AUDIT_DASHBOARD_TOKEN }}
+          CODE_AUDIT_DASHBOARD_ALLOWED_HOST: ${{ secrets.CODE_AUDIT_V1_DASHBOARD_ALLOWED_HOST || vars.CODE_AUDIT_V1_DASHBOARD_ALLOWED_HOST }}
+          GITHUB_TOKEN: ${{ contains(fromJSON('["copilot-cli", "auto"]'), (vars.CODE_AUDIT_V1_ADAPTER || 'auto')) && github.token || '' }}
+          CODE_AUDIT_TRACKER_GITHUB_TOKEN: ${{ vars.CODE_AUDIT_V1_TRACKER == 'github' && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch) && github.token || '' }}
+        run: |
+          set -euo pipefail
+          image="$(cat "$AUDIT_ROOT/image")"
+          verification="$(cat "$AUDIT_ROOT/verification")"
+          # The image owns scanner stdout/stderr/exception neutralization.
+          docker --config "$AUDIT_ROOT/registry" run --rm --user "$(id -u):$(id -g)" \
+            --entrypoint /opt/code-audit/ci/audit \
+            --env CODE_AUDIT_NATIVE_WORKFLOW_VERSION="$CODE_AUDIT_WORKFLOW_VERSION" \
+            --env CODE_AUDIT_NATIVE_IMAGE_DIGEST="$image" \
+            --env CODE_AUDIT_NATIVE_VERIFICATION_STATUS="$verification" \
+            --mount "type=bind,src=$AUDIT_SOURCE,dst=/repo,readonly" \
+            --mount "type=bind,src=$AUDIT_ROOT/state,dst=/state" \
+            --mount "type=bind,src=$AUDIT_ROOT/control,dst=/control,readonly" \
+            --mount "type=bind,src=$AUDIT_ROOT/results,dst=/results" \
+            --env CODE_AUDIT_OPENAI_API_KEY --env CODE_AUDIT_OPENAI_BASE_URL \
+            --env CODE_AUDIT_ANTHROPIC_API_KEY --env CODE_AUDIT_ANTHROPIC_WORKSPACE_ID --env CODE_AUDIT_ANTHROPIC_BASE_URL \
+            --env CODE_AUDIT_DASHBOARD_URL \
+            --env CODE_AUDIT_LITELLM_API_KEY --env CODE_AUDIT_LITELLM_BASE_URL \
+            --env CODE_AUDIT_DASHBOARD_TOKEN --env CODE_AUDIT_DASHBOARD_ALLOWED_HOST \
+            --env GITHUB_TOKEN --env CODE_AUDIT_TRACKER_GITHUB_TOKEN \
+            "$image" --platform github
+
+      - name: Stage fresh allowlisted publication and state evidence
+        id: report
+        if: always() && steps.prepare.outcome == 'success'
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: |
+          set -euo pipefail
+          image="$(cat "$AUDIT_ROOT/image")"
+          verification="$(cat "$AUDIT_ROOT/verification")"
+          docker --config "$AUDIT_ROOT/registry" run --rm --user "$(id -u):$(id -g)" \
+            --entrypoint /opt/code-audit/ci/report \
+            --env CODE_AUDIT_NATIVE_WORKFLOW_VERSION="$CODE_AUDIT_WORKFLOW_VERSION" \
+            --env CODE_AUDIT_NATIVE_IMAGE_DIGEST="$image" \
+            --env CODE_AUDIT_NATIVE_VERIFICATION_STATUS="$verification" \
+            --mount "type=bind,src=$AUDIT_SOURCE,dst=/repo,readonly" \
+            --mount "type=bind,src=$AUDIT_ROOT/state,dst=/state,readonly" \
+            --mount "type=bind,src=$AUDIT_ROOT/control,dst=/control" \
+            --mount "type=bind,src=$AUDIT_ROOT/results,dst=/results,readonly" \
+            --mount "type=bind,src=$AUDIT_ROOT/publish,dst=/publish" \
+            --mount "type=bind,src=$GITHUB_OUTPUT,dst=/native/output" \
+            --env GITHUB_OUTPUT=/native/output \
+            "$image" --platform github
+
+      # 5. Native publication — fixed roots, including failed-audit evidence.
+      - name: Upload findings
+        id: findings
+        if: always() && steps.prepare.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: code-audit-findings-${{ github.run_id }}
+          path: ${{ runner.temp }}/code-audit-audit/publish/native/findings
+          overwrite: true
+          if-no-files-found: ignore
+      - name: Upload SARIF
+        id: sarif
+        if: success() && steps.report.outputs.skip_sarif == 'false'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ runner.temp }}/code-audit-audit/publish/native/sarif
+          checkout_path: ${{ github.workspace }}/source
+          category: code-audit
+          ref: ${{ steps.prepare.outputs.ref }}
+          sha: ${{ steps.prepare.outputs.sha }}
+      - name: Publish summary
+        id: summary
+        if: always() && steps.report.outputs.summary == 'true'
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: cat "$AUDIT_ROOT/publish/native/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload incremental state
+        id: upload_state
+        if: always() && steps.prepare.outputs.persist == 'true' && steps.report.outputs.state_written == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: code-audit-v1-state-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/code-audit-audit/state
+          retention-days: 90
+          overwrite: false
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Upload producer control and continuation evidence
+        id: upload_control
+        if: always() && steps.prepare.outputs.persist == 'true' && steps.report.outputs.diagnostics_ready == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: code-audit-v1-control-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/code-audit-audit/publish/transport
+          overwrite: false
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Enforce valid audited work after evidence publication
+        if: success()
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+          AUDIT_VALID: ${{ steps.report.outputs.audit_valid }}
+        run: '[[ "$AUDIT_VALID" == true ]]'
+      - name: Remove isolated registry credentials
+        if: always()
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: rm -rf -- "$AUDIT_ROOT/registry" "$AUDIT_ROOT/verifier-config"
+
+  # Unpaid trusted writer: no scanner, dashboard, tracker or Copilot inference.
+  # A successful prerequisite may be skipped on native failed-job reruns; audit
+  # always restores the branch and requires its root independently.
+  initialize-state:
+    if: *admission
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+      copilot-requests: write
+    outputs:
+      image_digest: ${{ steps.image.outputs.image_digest }}
+      verification_mode: ${{ steps.image.outputs.verification_mode }}
+    env:
+      AUDIT_ROOT_NAME: code-audit-initialize
+      AUDIT_SOURCE: ${{ github.workspace }}/source
+      CODE_AUDIT_NATIVE_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      CODE_AUDIT_NATIVE_REPO_VISIBILITY: ${{ github.event.repository.visibility }}
+    steps:
+      - name: Clear initializer workspace before setup
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: *clear_workspace
+      - name: Check out exact source without credentials
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Authenticate and resolve initializer immutable digest
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+          CODE_AUDIT_IMAGE: ${{ vars.CODE_AUDIT_IMAGE }}
+          CODE_AUDIT_SIGNATURE_VERIFICATION: ${{ vars.CODE_AUDIT_SIGNATURE_VERIFICATION }}
+          CODE_AUDIT_ACR_PULL_USER: ${{ secrets.CODE_AUDIT_ACR_PULL_USER }}
+          CODE_AUDIT_ACR_PULL_TOKEN: ${{ secrets.CODE_AUDIT_ACR_PULL_TOKEN }}
+        run: *resolve_image
+      - name: Set up pinned independent verifier and public trust
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: *setup_verifier
+      - name: Verify initializer digest before unpaid selection or publication
+        id: image
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: *verify_image
+      - name: Initialize and confirm request without paid discovery or generation
+        id: prepare
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+          CODE_AUDIT_CONFIG_JSON: ${{ toJSON(vars) }}
+          CODE_AUDIT_INPUTS_JSON: ${{ toJSON(inputs) }}
+          CODE_AUDIT_NATIVE_INITIALIZE_STATE: 'true'
+          CODE_AUDIT_STATE_API_TOKEN: ${{ github.token }}
+          CODE_AUDIT_STATE_GIT_TOKEN: ${{ github.token }}
+          CODE_AUDIT_COPILOT_CATALOG_TOKEN: ${{ contains(fromJSON('["copilot-cli", "auto"]'), (vars.CODE_AUDIT_V1_ADAPTER || 'auto')) && github.token || '' }}
+          CODE_AUDIT_OPENAI_API_KEY: ${{ secrets.CODE_AUDIT_OPENAI_API_KEY }}
+          CODE_AUDIT_OPENAI_BASE_URL: ${{ secrets.CODE_AUDIT_OPENAI_BASE_URL }}
+          CODE_AUDIT_ANTHROPIC_API_KEY: ${{ secrets.CODE_AUDIT_ANTHROPIC_API_KEY }}
+          CODE_AUDIT_ANTHROPIC_WORKSPACE_ID: ${{ vars.CODE_AUDIT_ANTHROPIC_WORKSPACE_ID }}
+          CODE_AUDIT_ANTHROPIC_BASE_URL: ${{ secrets.CODE_AUDIT_ANTHROPIC_BASE_URL }}
+          CODE_AUDIT_LITELLM_API_KEY: ${{ (vars.CODE_AUDIT_V1_ADAPTER || 'auto') == 'litellm' && secrets.CODE_AUDIT_LITELLM_API_KEY || '' }}
+          CODE_AUDIT_LITELLM_BASE_URL: ${{ (vars.CODE_AUDIT_V1_ADAPTER || 'auto') == 'litellm' && (secrets.CODE_AUDIT_LITELLM_BASE_URL || vars.CODE_AUDIT_LITELLM_BASE_URL) || '' }}
+        run: *prepare_state
+      - name: Remove isolated registry credentials
+        if: always()
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: rm -rf -- "$AUDIT_ROOT/registry" "$AUDIT_ROOT/verifier-config"
+
+  # 6. Persist and continue — concurrency covers all three jobs.
+  commit-state:
+    needs: audit
+    if: >-
+      always() && needs.audit.result != 'cancelled'
+      && needs.audit.outputs.persist == 'true' && needs.audit.outputs.diagnostics_ready == 'true'
+      && needs.audit.outputs.image_digest != ''
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      AUDIT_ROOT_NAME: code-audit-persist
+      AUDIT_SOURCE: ${{ github.workspace }}/source
+    steps:
+      - name: Clear persistence workspace before setup
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: |
+          set -euo pipefail
+          rm -rf -- "$AUDIT_ROOT"
+          mkdir -p "$AUDIT_ROOT"/{state,control,publish}
+      - name: Check out exact source without persisted credentials
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download exact producer state
+        if: needs.audit.outputs.state_written == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: code-audit-v1-state-${{ github.run_id }}-a${{ needs.audit.outputs.producer_attempt }}
+          path: ${{ runner.temp }}/code-audit-persist/state
+      - name: Download exact producer control
+        id: download_control
+        uses: actions/download-artifact@v8
+        with:
+          name: code-audit-v1-control-${{ github.run_id }}-a${{ needs.audit.outputs.producer_attempt }}
+          path: ${{ runner.temp }}/code-audit-persist
+      - name: Authenticate and pull producer digest without tag lookup
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+          PRODUCER_DIGEST: ${{ needs.audit.outputs.image_digest }}
+          PRODUCER_SOURCE_IMAGE: ${{ needs.audit.outputs.source_image }}
+          PRODUCER_MODE: ${{ needs.audit.outputs.verification_mode }}
+          CODE_AUDIT_ACR_PULL_USER: ${{ secrets.CODE_AUDIT_ACR_PULL_USER }}
+          CODE_AUDIT_ACR_PULL_TOKEN: ${{ secrets.CODE_AUDIT_ACR_PULL_TOKEN }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$AUDIT_ROOT/registry"
+          mkdir -p "$DOCKER_CONFIG"
+          [[ "$PRODUCER_DIGEST" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/:-]*@sha256:[a-f0-9]{64}$ ]] || {
+            echo "Invalid producer digest" >&2; exit 1;
+          }
+          [[ "$PRODUCER_SOURCE_IMAGE" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$ ]] || {
+            echo "Invalid producer source image" >&2; exit 1;
+          }
+          case "$PRODUCER_MODE" in
+            required|warn) ;;
+            *) echo "Invalid producer verification mode" >&2; exit 1 ;;
+          esac
+          case "$PRODUCER_SOURCE_IMAGE" in
+            acrcodeauditgithubappcodeaudit.azurecr.io/code-audit:latest-signed|acrcodeauditgithubappcodeaudit.azurecr.io/code-audit:latest-signed@*|acrcodeauditgithubappcodeaudit.azurecr.io/code-audit:v1-signed|acrcodeauditgithubappcodeaudit.azurecr.io/code-audit:v1-signed@*)
+              [[ "$PRODUCER_MODE" == required ]] || {
+                echo "Production channels require signature enforcement" >&2; exit 1;
+              } ;;
+          esac
+          registry="${PRODUCER_DIGEST%%/*}"
+          user="${CODE_AUDIT_ACR_PULL_USER:-}"
+          token="${CODE_AUDIT_ACR_PULL_TOKEN:-}"
+          if [[ -n "$user" && -n "$token" ]]; then
+            printf '%s' "$token" | docker login "$registry" --username "$user" --password-stdin
+          elif [[ "$registry" == acrcodeauditgithubappcodeaudit.azurecr.io ]]; then
+            echo "Code Audit registry pull credentials are required" >&2; exit 1
+          elif [[ -n "$user" || -n "$token" ]]; then
+            echo "Both registry pull credentials must be supplied" >&2; exit 1
+          fi
+          docker pull --quiet "$PRODUCER_DIGEST"
+          printf '%s\n' "$PRODUCER_DIGEST" > "$AUDIT_ROOT/resolved-image"
+          printf '%s\n' "$PRODUCER_SOURCE_IMAGE" > "$AUDIT_ROOT/source-image"
+          printf '%s\n' "$PRODUCER_MODE" > "$AUDIT_ROOT/verification-mode"
+      - name: Set up pinned independent verifier and public trust
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: *setup_verifier
+      - name: Verify fixed producer digest before persistence
+        id: image
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: *verify_image
+      - name: Commit incremental state
+        id: persist
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+          CODE_AUDIT_STATE_API_TOKEN: ${{ github.token }}
+          CODE_AUDIT_STATE_GIT_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          image="$(cat "$AUDIT_ROOT/image")"
+          verification="$(cat "$AUDIT_ROOT/verification")"
+          git -C "$AUDIT_SOURCE" config --local core.hooksPath /dev/null
+          docker --config "$AUDIT_ROOT/registry" run --rm --user "$(id -u):$(id -g)" \
+            --entrypoint /opt/code-audit/ci/persist \
+            --env CODE_AUDIT_NATIVE_WORKFLOW_VERSION="$CODE_AUDIT_WORKFLOW_VERSION" \
+            --env CODE_AUDIT_NATIVE_IMAGE_DIGEST="$image" \
+            --env CODE_AUDIT_NATIVE_VERIFICATION_STATUS="$verification" \
+            --mount "type=bind,src=$AUDIT_SOURCE,dst=/repo" \
+            --mount "type=bind,src=$AUDIT_ROOT/state,dst=/state" \
+            --mount "type=bind,src=$AUDIT_ROOT/control,dst=/control" \
+            --mount "type=bind,src=$AUDIT_ROOT/publish,dst=/publish" \
+            --mount "type=bind,src=$GITHUB_OUTPUT,dst=/native/output" \
+            --env GITHUB_OUTPUT=/native/output \
+            --env GITHUB_REPOSITORY --env GITHUB_RUN_ID --env GITHUB_SHA --env GITHUB_RUN_ATTEMPT \
+            --env CODE_AUDIT_STATE_API_TOKEN --env CODE_AUDIT_STATE_GIT_TOKEN \
+            "$image" --platform github
+      - name: Publish persistence summary
+        id: persistence_summary
+        if: always()
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: |
+          if [[ -s "$AUDIT_ROOT/publish/native/persistence-summary.md" ]]; then
+            cat "$AUDIT_ROOT/publish/native/persistence-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Continue only after confirmed persistence
+        id: continuation
+        if: steps.persist.outputs.persisted == 'true'
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          image="$(cat "$AUDIT_ROOT/image")"
+          verification="$(cat "$AUDIT_ROOT/verification")"
+          docker --config "$AUDIT_ROOT/registry" run --rm --user "$(id -u):$(id -g)" \
+            --entrypoint /opt/code-audit/ci/continue \
+            --env CODE_AUDIT_NATIVE_WORKFLOW_VERSION="$CODE_AUDIT_WORKFLOW_VERSION" \
+            --env CODE_AUDIT_NATIVE_IMAGE_DIGEST="$image" \
+            --env CODE_AUDIT_NATIVE_VERIFICATION_STATUS="$verification" \
+            --mount "type=bind,src=$AUDIT_SOURCE,dst=/repo,readonly" \
+            --mount "type=bind,src=$AUDIT_ROOT/control,dst=/control" \
+            --mount "type=bind,src=$AUDIT_ROOT/publish,dst=/publish" \
+            --mount "type=bind,src=$GITHUB_OUTPUT,dst=/native/output" \
+            --env GITHUB_OUTPUT=/native/output \
+            --env GITHUB_REPOSITORY --env GITHUB_RUN_ID --env GITHUB_SHA --env GITHUB_RUN_ATTEMPT \
+            --env GITHUB_TOKEN \
+            "$image" --platform github
+      - name: Publish continuation summary
+        id: continuation_summary
+        if: always()
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: |
+          if [[ -s "$AUDIT_ROOT/publish/native/continuation-summary.md" ]]; then
+            cat "$AUDIT_ROOT/publish/native/continuation-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # Observations only: no workflow/child success is inferred from step success.
+      - name: Finalize matching execution diagnostics best effort
+        id: finalize
+        if: >-
+          always() && !cancelled() && steps.download_control.outcome == 'success'
+          && steps.image.outcome == 'success' && steps.image.outputs.verification_status == 'verified'
+        continue-on-error: true
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+          CODE_AUDIT_STATE_API_TOKEN: ${{ github.token }}
+          CODE_AUDIT_STATE_GIT_TOKEN: ${{ github.token }}
+          CODE_AUDIT_NATIVE_OBSERVATIONS: >-
+            {"producer":{"job":${{ toJSON(needs.audit.result) }},
+            "audit":${{ toJSON(needs.audit.outputs.audit_outcome) }},"report":${{ toJSON(needs.audit.outputs.report_outcome) }},
+            "findings_upload":${{ toJSON(needs.audit.outputs.findings_outcome) }},"sarif_upload":${{ toJSON(needs.audit.outputs.sarif_outcome) }},
+            "summary":${{ toJSON(needs.audit.outputs.summary_outcome) }},"state_upload":${{ toJSON(needs.audit.outputs.state_upload_outcome) }},
+            "control_upload":${{ toJSON(needs.audit.outputs.control_upload_outcome) }}},
+            "writer":{"persist":${{ toJSON(steps.persist.outcome) }},"persistence_summary":${{ toJSON(steps.persistence_summary.outcome) }},
+            "continuation":${{ toJSON(steps.continuation.outcome) }},"continuation_summary":${{ toJSON(steps.continuation_summary.outcome) }}}}
+        run: |
+          set -euo pipefail
+          image="$(cat "$AUDIT_ROOT/image")"
+          verification="$(cat "$AUDIT_ROOT/verification")"
+          git -C "$AUDIT_SOURCE" config --local core.hooksPath /dev/null
+          docker --config "$AUDIT_ROOT/registry" run --rm --user "$(id -u):$(id -g)" \
+            --entrypoint /opt/code-audit/ci/finalize \
+            --env CODE_AUDIT_NATIVE_WORKFLOW_VERSION="$CODE_AUDIT_WORKFLOW_VERSION" \
+            --env CODE_AUDIT_NATIVE_IMAGE_DIGEST="$image" \
+            --env CODE_AUDIT_NATIVE_VERIFICATION_STATUS="$verification" \
+            --mount "type=bind,src=$AUDIT_SOURCE,dst=/repo" \
+            --mount "type=bind,src=$AUDIT_ROOT/state,dst=/state" \
+            --mount "type=bind,src=$AUDIT_ROOT/control,dst=/control" \
+            --mount "type=bind,src=$AUDIT_ROOT/publish,dst=/publish" \
+            --env GITHUB_REPOSITORY --env GITHUB_RUN_ID --env GITHUB_SHA --env GITHUB_RUN_ATTEMPT \
+            --env CODE_AUDIT_NATIVE_OBSERVATIONS \
+            --env CODE_AUDIT_STATE_API_TOKEN --env CODE_AUDIT_STATE_GIT_TOKEN \
+            "$image" --platform github
+      - name: Remove isolated registry credentials
+        if: always()
+        shell: bash
+        env:
+          AUDIT_ROOT: ${{ runner.temp }}/${{ env.AUDIT_ROOT_NAME }}
+        run: rm -rf -- "$AUDIT_ROOT/registry" "$AUDIT_ROOT/verifier-config"
