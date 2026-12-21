@@ -224,22 +224,95 @@ public class HTMLTagsConverter
 		try
 		{
 			String javascript = fs.getEncryptionHandler().decryptScript(encryptedJavascript);
-			String browserParamWithArgument;
-			Object arg;
-			for (String browserArgument : getBrowserArguments(javascript))
+			ArrayList<String> browserArguments = getBrowserArguments(javascript);
+			if (browserArguments.isEmpty()) return javascript;
+
+			// longest name first, so that browser:ab is not matched as browser:a followed by 'b'
+			browserArguments.sort((a, b) -> b.length() - a.length());
+
+			// single pass over the original script; inserted values are never rescanned (no second-order substitution)
+			StringBuilder result = new StringBuilder(javascript.length() + 32);
+			int i = 0;
+			while (i < javascript.length())
 			{
-				browserParamWithArgument = BROWSER_PARAM + browserArgument;
-				arg = params.opt(browserArgument);
-				if (arg instanceof String) arg = "'" + arg + "'";
-				javascript = javascript.replace(browserParamWithArgument, arg.toString());
+				if (javascript.startsWith(BROWSER_PARAM, i))
+				{
+					int nameStart = i + BROWSER_PARAM.length();
+					String matched = null;
+					for (String browserArgument : browserArguments)
+					{
+						if (javascript.startsWith(browserArgument, nameStart))
+						{
+							matched = browserArgument;
+							break;
+						}
+					}
+					if (matched != null)
+					{
+						Object arg = params != null ? params.opt(matched) : null;
+						if (arg == null)
+						{
+							Debug.error("Missing browser argument '" + matched + "' for inline script");
+							return null;
+						}
+						if (arg instanceof String) result.append('\'').append(escapeJSString((String)arg)).append('\'');
+						else result.append(arg.toString());
+						i = nameStart + matched.length();
+						continue;
+					}
+				}
+				result.append(javascript.charAt(i));
+				i++;
 			}
 
-			return javascript;
+			return result.toString();
 		}
 		catch (Exception ex)
 		{
 			Debug.error("Cannot decrypt inline javascript: " + encryptedJavascript, ex);
 		}
 		return null;
+	}
+
+	/**
+	 * Escapes a value so it can be placed between single quotes in a JavaScript string literal without being able to break out of it.
+	 */
+	private static String escapeJSString(String value)
+	{
+		StringBuilder sb = new StringBuilder(value.length() + 16);
+		for (int i = 0; i < value.length(); i++)
+		{
+			char c = value.charAt(i);
+			switch (c)
+			{
+				case '\\' :
+					sb.append("\\\\");
+					break;
+				case '\'' :
+					sb.append("\\'");
+					break;
+				case '"' :
+					sb.append("\\\"");
+					break;
+				case '\r' :
+					sb.append("\\r");
+					break;
+				case '\n' :
+					sb.append("\\n");
+					break;
+				case '\u2028' :
+					sb.append("\\u2028");
+					break;
+				case '\u2029' :
+					sb.append("\\u2029");
+					break;
+				case '\0' :
+					sb.append("\\u0000");
+					break;
+				default :
+					sb.append(c);
+			}
+		}
+		return sb.toString();
 	}
 }
