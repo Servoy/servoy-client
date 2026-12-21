@@ -44,3 +44,14 @@ The regression and the open points above were fixed in `AngularFormGenerator`:
 Verified on `lts_2026` and `release` (jlessc 1.14.0.s2, reflection path): `FormLessScopeTest` 16/16 as plain JUnit and as a plugin test (OSGi), all of `servoy_ngclient.tests` passes, and a Cypress check in a running Developer on a solution with all these cases shows every form rule scoped with `[svy-<form>]`, the `@media (max-width: 640px)` rules intact, and no `@media not all` on the page.
 
 The solution-level `@media not all` from the 2026-10-28 comment: in the run-014 trace the breakpoint rules were written to the form `.less` (`selection_controls_specimens.less`), not to `demo.less`. It is the original bug. A solution-level `@media (max-width: 640px)` copied from run-005 `demo.less` is kept intact on a build with the fix.
+
+## Re-review of the follow-up (2026-12-21)
+
+Reviewed `24ba6b1df` (code and tests) and `e87b89b9b` (summary text only) on `lts_2026`.
+
+- The `@{var}` finding that drove the ELEVATED rating is closed. `isAtRule()` is used in both the scoper lambda and `scopeRule`, so a leading `@{sel}` is scoped again, including with a descendant, in a selector list and inside `@media`. Re-rated from ELEVATED to LOW for the follow-up.
+- `@layer`, `@scope` and `@starting-style` inner rules are now scoped. `@layer a, b;` without a block is unchanged.
+- Verified by the reviewer: `FormLessScopeTest` run as a plugin test on `lts_2026` (jlessc 1.14.0.s2, reflection path): 16/16 passed (7 original, 9 new). The workspace build has no errors in `servoy_ngclient` or `servoy_ngclient.tests`; the only 2 errors are Maven `pom.xml` failures in `org.eclipse.jface` and `servoy_mobile`.
+- Not verified by the reviewer, taken from the author's commit message: the full `servoy_ngclient.tests` run, the Cypress check in a running Developer, and the `release` and `master` merges (the latter uses jlessc 1.16.0.s2 with direct calls).
+- The explanation for the solution-level `@media not all` report rests on the trace and code reading. Build 2026.9 itself was not run.
+- Still applies: forms with a bare `@media` that never matched will start to apply after the update. Candidate for the release notes.
