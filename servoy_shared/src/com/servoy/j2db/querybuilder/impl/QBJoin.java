@@ -25,11 +25,13 @@ import java.util.List;
 import org.mozilla.javascript.annotations.JSGetter;
 import org.mozilla.javascript.annotations.JSSetter;
 
+import com.servoy.base.query.BaseColumnType;
 import com.servoy.base.query.BaseQueryTable;
 import com.servoy.j2db.documentation.ServoyDocumented;
 import com.servoy.j2db.persistence.Column;
 import com.servoy.j2db.persistence.ITable;
 import com.servoy.j2db.persistence.RepositoryException;
+import com.servoy.j2db.query.ColumnType;
 import com.servoy.j2db.query.DerivedTable;
 import com.servoy.j2db.query.IQuerySelectValue;
 import com.servoy.j2db.query.ISQLTableJoin;
@@ -214,7 +216,10 @@ public class QBJoin extends QBTableClause implements IQueryBuilderJoin, IConstan
 			{
 				if (name.equals(qcol.getAliasOrName()) || name.equals(generateNormalizedNonReservedOSName(qcol.getColumnName())))
 				{
-					return new QBColumnImpl(getRoot(), this, new QueryColumn(derivedTable.getTable(), generateNormalizedNonReservedOSName(name)));
+					// use the type of the subquery column, so values compared with this column are converted to its type (SVY-21991)
+					BaseColumnType columnType = qcol.getColumnType();
+					return new QBColumnImpl(getRoot(), this, new QueryColumn(derivedTable.getTable(), generateNormalizedNonReservedOSName(name),
+						columnType == null ? ColumnType.UNKNOWN : columnType, qcol.getNativeTypename(), qcol.getFlags(), false));
 				}
 			}
 		}
