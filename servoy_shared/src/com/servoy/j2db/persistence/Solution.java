@@ -79,6 +79,14 @@ public class Solution extends AbstractRootObject implements ISupportChilds, IClo
 	{
 	};
 
+	/**
+	 * Names of the scopes that are test scopes (files in the 'tests' folder of the solution). Runtime only, never persisted.
+	 * These names are also part of {@link #SCOPE_NAMES}. When not set, there are no test scopes.
+	 */
+	public static final RuntimeProperty<String[]> TEST_SCOPE_NAMES = new RuntimeProperty<String[]>()
+	{
+	};
+
 	public static final long serialVersionUID = 7758101764309127685L;
 
 	public final static int TEXT_ORIENTATION_DEFAULT = 0;

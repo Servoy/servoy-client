@@ -64,6 +64,7 @@ import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.ISupportChilds;
 import com.servoy.j2db.persistence.ISupportExtendsID;
+import com.servoy.j2db.persistence.ISupportScope;
 import com.servoy.j2db.persistence.LayoutContainer;
 import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.persistence.ScriptMethod;
@@ -967,6 +968,95 @@ public class PersistHelper
 			}
 		}
 		return persist.getParent();
+	}
+
+	/*
+	 * Test content (SVY-21490): a test form (marked with {@link Form#TEST_FORM}), a descendant of a test form, or a scope child (method/variable)
+	 * of a scope listed in {@link Solution#TEST_SCOPE_NAMES}. Without those runtime markers everything is production content.
+	 */
+
+	/**
+	 * @return true if the persist is a test form, is part of a test form, or belongs to a test scope.
+	 */
+	public static boolean isTestPersist(IPersist persist)
+	{
+		IPersist current = persist;
+		while (current != null)
+		{
+			if (current instanceof Form form)
+			{
+				return isTestForm(form);
+			}
+			if (current instanceof ISupportScope scoped && current.getParent() instanceof Solution solution)
+			{
+				return isTestScope(solution, scoped.getScopeName());
+			}
+			if (current instanceof Solution)
+			{
+				return false;
+			}
+			current = current.getParent();
+		}
+		return false;
+	}
+
+	/**
+	 * @return true if the form is marked as test form.
+	 */
+	public static boolean isTestForm(Form form)
+	{
+		return form != null && Boolean.TRUE.equals(form.getRuntimeProperty(Form.TEST_FORM));
+	}
+
+	/**
+	 * @return true if the scope name is in the {@link Solution#TEST_SCOPE_NAMES} of the given solution.
+	 */
+	public static boolean isTestScope(Solution solution, String scopeName)
+	{
+		if (solution == null || scopeName == null) return false;
+		String[] names = solution.getRuntimeProperty(Solution.TEST_SCOPE_NAMES);
+		if (names == null) return false;
+		for (String name : names)
+		{
+			if (scopeName.equals(name)) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Test content is only offered when the context, the persist being edited, is itself test content; production content never sees test content.
+	 *
+	 * @param context the persist being edited, may be null.
+	 * @return true if the given context persist is test content.
+	 */
+	public static boolean isTestContext(IPersist context)
+	{
+		return context != null && isTestPersist(context);
+	}
+
+	/**
+	 * Test content is only offered when the context, the persist being edited, is itself test content; production content never sees test content.
+	 *
+	 * @param context the persist being edited, may be null.
+	 * @param candidate the persist (form, script method, scope variable...) that may be offered, may be null.
+	 * @return true if the candidate persist may be offered from the given context.
+	 */
+	public static boolean isVisibleFromContext(IPersist context, IPersist candidate)
+	{
+		return candidate == null || !isTestPersist(candidate) || isTestContext(context);
+	}
+
+	/**
+	 * Test content is only offered when the context, the persist being edited, is itself test content; production content never sees test content.
+	 *
+	 * @param context the persist being edited, may be null.
+	 * @param solution the solution of the scope, may be null.
+	 * @param scopeName the name of the scope that may be offered.
+	 * @return true if the scope may be offered from the given context.
+	 */
+	public static boolean isScopeVisibleFromContext(IPersist context, Solution solution, String scopeName)
+	{
+		return solution == null || !isTestScope(solution, scopeName) || isTestContext(context);
 	}
 
 	public static boolean isOverrideOrphanElement(ISupportExtendsID persist)

@@ -46,6 +46,13 @@ public class Form extends AbstractContainer implements ITableDisplay, ISupportSc
 	{
 	};
 
+	/**
+	 * Marks a form as test form (read from the 'tests/forms' folder of the solution). Runtime only, never persisted.
+	 */
+	public static final RuntimeProperty<Boolean> TEST_FORM = new RuntimeProperty<Boolean>()
+	{
+	};
+
 	private static final long serialVersionUID = 1L;
 
 	/**
