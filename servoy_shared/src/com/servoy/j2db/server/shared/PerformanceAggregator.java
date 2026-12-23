@@ -67,7 +67,8 @@ public class PerformanceAggregator
 		int maxEntriesToKeep = this.registry.getMaxNumberOfEntriesPerContext();
 		if (copy.aggregatesByAction != null)
 		{
-			aggregatesByAction = new ConcurrentHashMap<String, PerformanceTimingAggregate>(maxEntriesToKeep);
+			// the copy holds all entries of the original; maxEntriesToKeep can be UNLIMITED_ENTRIES (-1) or LOGGING_ONLY (-2), not a size
+			aggregatesByAction = new ConcurrentHashMap<String, PerformanceTimingAggregate>(Math.max(copy.aggregatesByAction.size(), 16));
 			for (PerformanceTimingAggregate a : copy.aggregatesByAction.values())
 			{
 				PerformanceTimingAggregate copyOfA = new PerformanceTimingAggregate(a);
