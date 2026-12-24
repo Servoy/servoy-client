@@ -20,6 +20,7 @@ package com.servoy.j2db.server.ngclient.property;
 import static com.servoy.base.query.IQueryConstants.LEFT_OUTER_JOIN;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -416,6 +417,20 @@ class FoundsetTreeTypeSabloValueTest extends AbstractSolutionTest
 			tree.fromJSON(new JSONObject().put("updateCheckboxValue", nodeId(root, 0)).put("value", true));
 
 			assertTrue(Utils.getAsBoolean(root.getRecord(0).getValue("pchecked")));
+		}
+
+		@Test
+		void checkboxClickForAFoundsetWithoutBindingIsIgnored()
+		{
+			IFoundSetInternal children = childrenOf(0);
+			String childNodeId = nodeId(children, 1);
+			tree.bindings.remove(CHILD_DS);
+			// the foundset of the node is known to the foundset manager, but the tree has no binding for its datasource
+			assertSame(children, client.getFoundSetManager().findFoundset(children.getID()));
+
+			assertDoesNotThrow(() -> tree.fromJSON(new JSONObject().put("updateCheckboxValue", childNodeId).put("value", true)));
+
+			assertFalse(Utils.getAsBoolean(children.getRecord(1).getValue("checked")));
 		}
 
 		@Test

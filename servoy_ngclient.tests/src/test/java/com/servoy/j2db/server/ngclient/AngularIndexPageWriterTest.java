@@ -35,6 +35,7 @@ import static org.mockito.Mockito.when;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import org.junit.jupiter.api.AfterEach;
@@ -364,6 +365,69 @@ class AngularIndexPageWriterTest
 
 			verify(response).setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
 			verify(response, never()).setContentType("text/html");
+		}
+	}
+
+	@Nested
+	class SessionIdToken
+	{
+		private final HttpSession session = mock(HttpSession.class);
+
+		private Map<String, String[]> parameters(String... idTokens)
+		{
+			return Map.of(StatelessLoginHandler.ID_TOKEN, idTokens);
+		}
+
+		@Test
+		void requestTokenEqualToTheSessionTokenIsTheSessionToken()
+		{
+			when(session.getAttribute(StatelessLoginHandler.ID_TOKEN)).thenReturn("tok");
+
+			assertTrue(AngularIndexPageWriter.isSessionIdToken(session, parameters("tok")));
+		}
+
+		@Test
+		void differentRequestTokenIsNotTheSessionToken()
+		{
+			when(session.getAttribute(StatelessLoginHandler.ID_TOKEN)).thenReturn("tok");
+
+			assertFalse(AngularIndexPageWriter.isSessionIdToken(session, parameters("other")));
+		}
+
+		@Test
+		void noSessionIsNotTheSessionToken()
+		{
+			assertFalse(AngularIndexPageWriter.isSessionIdToken(null, parameters("tok")));
+		}
+
+		@Test
+		void sessionWithoutTokenIsNotTheSessionToken()
+		{
+			assertFalse(AngularIndexPageWriter.isSessionIdToken(session, parameters("tok")));
+		}
+
+		@Test
+		void sessionTokenThatIsNoStringDoesNotThrow()
+		{
+			when(session.getAttribute(StatelessLoginHandler.ID_TOKEN)).thenReturn(Integer.valueOf(1));
+
+			assertFalse(AngularIndexPageWriter.isSessionIdToken(session, parameters("1")));
+		}
+
+		@Test
+		void missingTokenParameterIsNotTheSessionToken()
+		{
+			when(session.getAttribute(StatelessLoginHandler.ID_TOKEN)).thenReturn("tok");
+
+			assertFalse(AngularIndexPageWriter.isSessionIdToken(session, Map.of()));
+		}
+
+		@Test
+		void emptyTokenParameterIsNotTheSessionToken()
+		{
+			when(session.getAttribute(StatelessLoginHandler.ID_TOKEN)).thenReturn("tok");
+
+			assertFalse(AngularIndexPageWriter.isSessionIdToken(session, parameters()));
 		}
 	}
 

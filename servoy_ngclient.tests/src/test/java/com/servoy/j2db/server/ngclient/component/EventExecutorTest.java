@@ -21,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
 import java.awt.Point;
@@ -199,6 +201,38 @@ class EventExecutorTest extends AbstractSolutionTest
 		assertAll(
 			() -> assertNull(result),
 			() -> assertNull(controller.getFormScope().get("lastType")));
+	}
+
+	@Test
+	@DisplayName("an event with an invalid method id executes nothing")
+	void invalidMethodId()
+	{
+		IWebFormController controller = show();
+		WebFormComponent button = controller.getFormUI().getWebComponent("btn");
+
+		Object result = new EventExecutor(controller).executeEvent(button, "onActionMethodID", "-1", new Object[] { event("onActionMethodID") });
+
+		assertAll(
+			() -> assertNull(result),
+			() -> assertNull(controller.getFormScope().get("lastType")));
+	}
+
+	@Test
+	@DisplayName("in find mode an unknown or invalid method executes nothing and does not throw")
+	void unknownMethodInFindMode()
+	{
+		WebFormComponent button = show().getFormUI().getWebComponent("btn");
+		// the form of this test has no datasource, so it cannot really be put in find mode: mock the controller
+		IWebFormController controller = mock(IWebFormController.class);
+		when(controller.getApplication()).thenReturn(client);
+		when(controller.isInFindMode()).thenReturn(Boolean.TRUE);
+
+		EventExecutor executor = new EventExecutor(controller);
+		Object[] args = new Object[] { event("onActionMethodID") };
+
+		assertAll(
+			() -> assertNull(executor.executeEvent(button, "onActionMethodID", UUID.randomUUID().toString(), args)),
+			() -> assertNull(executor.executeEvent(button, "onActionMethodID", "-1", args)));
 	}
 
 	@Test
