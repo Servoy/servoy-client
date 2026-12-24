@@ -23,17 +23,12 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 
-import javax.script.Bindings;
-import javax.script.CompiledScript;
-import javax.script.ScriptEngine;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.util.Debug;
-import com.servoy.j2db.util.Settings;
 
 /**
  * @author jcompagner
@@ -43,9 +38,6 @@ import com.servoy.j2db.util.Settings;
 public class LessCompiler
 {
 	private static final Logger LOG = LoggerFactory.getLogger("com.servoy.less.Compiler");
-	private static ScriptEngine engine;
-	private static CompiledScript script;
-	private static Bindings bindings;
 
 	public static String compileSolutionLessFile(Media media, FlattenedSolution fs)
 	{
@@ -71,21 +63,13 @@ public class LessCompiler
 	public static String compileLess(String text, FlattenedSolution fs, String name)
 	{
 		long time = System.currentTimeMillis();
-		String lesscompiler = Settings.getInstance().getProperty("servoy.less.compiler", "jlessc");
 		try
 		{
-			switch (lesscompiler)
-			{
-				case "lessjs" :
-					return LessJSCompiler.compileLessWithNashorn(text, fs, name);
-				default :
-					return JLessCompiler.compileLess(text, fs, name);
-			}
+			return JLessCompiler.compileLess(text, fs, name);
 		}
 		finally
 		{
-			LOG.info("Less '" + name + "' compiled in " + (System.currentTimeMillis() - time) + "ms with compiler " + lesscompiler +
-				", 2 lesscompilers available: lessjs, jlessc (default)");
+			LOG.info("Less '" + name + "' compiled in " + (System.currentTimeMillis() - time) + "ms");
 		}
 
 	}

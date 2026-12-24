@@ -17,37 +17,11 @@
 
 package com.servoy.j2db.server.ngclient.less;
 
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.nio.charset.Charset;
-
-import org.apache.commons.io.IOUtils;
-
 import com.servoy.j2db.server.ngclient.less.resources.ThemeResourceLoader;
-import com.servoy.j2db.util.Debug;
 
 @SuppressWarnings("nls")
 public class LessFileMananger
 {
-	public String readJs(String path) throws IOException
-	{
-//		System.err.println(path);
-		String jsPath = "js" + path;
-		InputStream ins = LessFileMananger.class.getResourceAsStream(jsPath);
-		if (ins == null)
-		{
-			Debug.log("no such path=" + jsPath);
-			throw new FileNotFoundException(path);
-		}
-		try (Reader reader = new InputStreamReader(ins, Charset.forName("UTF-8")))
-		{
-			return IOUtils.toString(reader);
-		}
-	}
-
 	public Object readLess(String path, String encoding)
 	{
 		if (path.startsWith(ThemeResourceLoader.THEME_LESS))

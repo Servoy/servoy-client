@@ -2,9 +2,6 @@ package com.servoy.j2db.server.ngclient.less;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
-import java.io.FileNotFoundException;
 
 import org.junit.jupiter.api.Test;
 
@@ -31,11 +28,5 @@ class LessFileManangerTest
 	void readLessOfOtherPathReturnsNull()
 	{
 		assertNull(manager.readLess("somethingelse.less", "UTF-8"));
-	}
-
-	@Test
-	void readJsOfMissingResourceThrowsFileNotFound()
-	{
-		assertThrows(FileNotFoundException.class, () -> manager.readJs("/does/not/exist.js"));
 	}
 }
