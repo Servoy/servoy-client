@@ -95,6 +95,18 @@ public class AngularIndexPageWriter
 
 
 	/**
+	 * Returns true if the id_token request parameter equals the id_token stored in the http session.
+	 */
+	static boolean isSessionIdToken(HttpSession session, Map<String, String[]> parameterMap)
+	{
+		if (session == null) return false;
+		Object sessionToken = session.getAttribute(StatelessLoginHandler.ID_TOKEN);
+		if (!(sessionToken instanceof String)) return false;
+		String[] values = parameterMap.get(StatelessLoginHandler.ID_TOKEN);
+		return values != null && values.length > 0 && sessionToken.equals(values[0]);
+	}
+
+	/**
 	 * @param request
 	 * @param pair
 	 * @return
@@ -115,8 +127,7 @@ public class AngularIndexPageWriter
 			parameterMap.remove(SvyID.REMEMBER);
 			HttpSession httpSession = request.getSession(false);
 			if (!parameterMap.containsKey(StartupArguments.PARAM_KEY_METHOD) && !parameterMap.containsKey("m") ||
-				httpSession != null && httpSession.getAttribute(StatelessLoginHandler.ID_TOKEN) != null &&
-					httpSession.getAttribute(StatelessLoginHandler.ID_TOKEN).equals(parameterMap.get(StatelessLoginHandler.ID_TOKEN)))
+				isSessionIdToken(httpSession, parameterMap))
 			{
 				parameterMap.remove(StatelessLoginHandler.ID_TOKEN);
 			}
