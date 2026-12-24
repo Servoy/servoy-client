@@ -138,7 +138,13 @@ public class EventExecutor
 			else
 			{
 				Debug.warn("Couldn't find the ScriptMethod for event: " + eventType + " with event id: " + eventId + " to execute for component " + component);
+				return null;
 			}
+		}
+		if (f == null)
+		{
+			Debug.warn("Couldn't execute event: " + eventType + " with event id: " + eventId + " for component " + component + ", it is not a valid method id");
+			return null;
 		}
 		if (formController.isInFindMode() && !Utils.getAsBoolean(f.get("_AllowToRunInFind_", f))) return null; //$NON-NLS-1$
 
