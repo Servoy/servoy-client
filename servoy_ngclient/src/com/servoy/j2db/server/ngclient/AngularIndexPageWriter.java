@@ -78,6 +78,18 @@ public class AngularIndexPageWriter
 
 	private static final ConcurrentHashMap<MessageCacheKey, String> SOLUTION_DEFAULT_MESSAGE_CACHE = new ConcurrentHashMap<>();
 
+	/**
+	 * Returns true if the id_token request parameter equals the id_token stored in the http session.
+	 */
+	static boolean isSessionIdToken(HttpSession session, Map<String, String[]> parameterMap)
+	{
+		if (session == null) return false;
+		Object sessionToken = session.getAttribute(StatelessLoginHandler.ID_TOKEN);
+		if (!(sessionToken instanceof String)) return false;
+		String[] values = parameterMap.get(StatelessLoginHandler.ID_TOKEN);
+		return values != null && values.length > 0 && sessionToken.equals(values[0]);
+	}
+
 	public static void writeStartupJs(HttpServletRequest request, HttpServletResponse response, String solutionName)
 		throws IOException, ServletException
 	{
@@ -115,8 +127,7 @@ public class AngularIndexPageWriter
 			parameterMap.remove(StatelessLoginHandler.PASSWORD);
 			parameterMap.remove(StatelessLoginHandler.REMEMBER);
 			if (!parameterMap.containsKey(StartupArguments.PARAM_KEY_METHOD) && !parameterMap.containsKey("m") ||
-				request.getSession().getAttribute(StatelessLoginHandler.ID_TOKEN) != null &&
-					request.getSession().getAttribute(StatelessLoginHandler.ID_TOKEN).equals(parameterMap.get(StatelessLoginHandler.ID_TOKEN)))
+				isSessionIdToken(request.getSession(), parameterMap))
 			{
 				parameterMap.remove(StatelessLoginHandler.ID_TOKEN);
 			}
