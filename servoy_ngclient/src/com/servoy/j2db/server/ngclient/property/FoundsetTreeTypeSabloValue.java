@@ -223,7 +223,7 @@ public class FoundsetTreeTypeSabloValue implements ISmartPropertyValue, TableMod
 				if (foundset != null)
 				{
 					FoundsetTreeBinding binding = bindings.get(foundset.getDataSource());
-					if (foundset.getSize() > 0)
+					if (binding != null && foundset.getSize() > 0)
 					{
 						int recordIndex = foundset.getRecordIndex(foundsetAndRecordPK[1], 0);
 						if (recordIndex != -1)
@@ -235,7 +235,7 @@ public class FoundsetTreeTypeSabloValue implements ISmartPropertyValue, TableMod
 								record.setValue(binding.checkboxvaluedataprovider, value);
 								((ISwingFoundSet)record.getParentFoundSet()).addTableModelListener(this);
 							}
-							else
+							else if (record != null)
 							{
 								List<Object> checkedValues = binding.checkboxValues != null ? new ArrayList(Arrays.asList(binding.checkboxValues))
 									: new ArrayList<>();
