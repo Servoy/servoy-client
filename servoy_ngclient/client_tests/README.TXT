@@ -31,3 +31,5 @@ To update check if a newer version of a depended library exists use "npm outdate
 To update to the latest stable version do change the string versions in the package.json to '*' and run  "npm update --save" , 
 this will update to the latest version and writhe the actual dependent version in package json.
 To install a new dependency automatically without needing to modify the package.json  run for example "npm install karma-ng-html2js-preprocessor --save"
+
+NOTE: these tests cover the deprecated NG1 client, which ships only for developers to compare with TiNG. lib/jquery.js is a copy of ../war/js/jquery-3.6.0.js and must be kept in sync.

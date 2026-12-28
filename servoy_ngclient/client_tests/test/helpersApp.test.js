@@ -40,7 +40,7 @@ describe('styles helpers', function() {
 	it("should apply svy-imagemediaid", function() { 
 		// is is a design time property, model is sent before
 
-		var template = $('<div><div><div" svy-imagemediaid="myModel"></div></div></div>');
+		var template = $('<div><div><div svy-imagemediaid="myModel"></div></div></div>');
 		// this directive requires to be in a component with an isolated scope
 		var isolatedScope = $scope.$new(true);
 		isolatedScope.myModel = {img: 'image1.png',
@@ -49,11 +49,14 @@ describe('styles helpers', function() {
 		template.data('$isolateScope',isolatedScope);
 		var myDiv = $compile(template)(isolatedScope);
 		isolatedScope.$digest();
+		// jQuery 3 runs $(element).ready(fn) callbacks asynchronously (jQuery 1.x ran them synchronously when the DOM was ready), so flush the mocked timers
+		jasmine.clock().tick(1);
 		expect($(myDiv[0].firstElementChild.firstElementChild).css('background-image')).toContain('image1.png');
 		
 		// change image at runtime
 		isolatedScope.myModel = {img: 'image2.png?imageWidth=121&imageHeight=92', componentSize:{width: 16, height: 16},rollOverImg:null,visible:true};
 		isolatedScope.$digest();
+		jasmine.clock().tick(1);
 		expect($(myDiv[0].firstElementChild.firstElementChild).css('background-image')).toContain('image2.png');
 	});
 
