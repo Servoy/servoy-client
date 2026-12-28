@@ -115,7 +115,8 @@ public class OAuthUtils
 		defaultScope,
 		apiSecret,
 		clientId,
-		state;
+		state,
+		issuer;
 	}
 
 	private static String getResponseType(Provider provider, JSONObject auth, Map<String, String> additionalParameters)
