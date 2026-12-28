@@ -18,11 +18,15 @@
 package com.servoy.j2db.dataprocessing;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.rmi.RemoteException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -30,7 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
-import org.mockito.Answers;
 import org.mozilla.javascript.Scriptable;
 
 import com.servoy.j2db.FlattenedSolution;
@@ -51,6 +54,7 @@ import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.Table;
 import com.servoy.j2db.query.ColumnType;
 import com.servoy.j2db.query.ISQLCondition;
+import com.servoy.j2db.query.ISQLQuery;
 import com.servoy.j2db.query.ISQLSelect;
 import com.servoy.j2db.query.Placeholder;
 import com.servoy.j2db.query.QuerySelect;
@@ -59,6 +63,7 @@ import com.servoy.j2db.scripting.IExecutingEnviroment;
 import com.servoy.j2db.scripting.SolutionScope;
 import com.servoy.j2db.testutils.InMemRepository;
 import com.servoy.j2db.util.SafeArrayList;
+import com.servoy.j2db.util.ServoyException;
 
 /**
  * A real {@link FoundSetManager} on in memory data, without a client: the
@@ -123,6 +128,8 @@ public final class InMemFoundSetFixture {
 		IExecutingEnviroment scriptEngine = mock(IExecutingEnviroment.class);
 		when(scriptEngine.getSolutionScope()).thenReturn(new SolutionScope(topLevel));
 
+		// the data server is stubbed before it is given to the stubbing of the application
+		IDataServer dataServer = newDataServer();
 		IApplication application = mock(IApplication.class);
 		when(application.getSolution()).thenReturn(solution);
 		when(application.getFlattenedSolution()).thenReturn(flattened);
@@ -130,7 +137,7 @@ public final class InMemFoundSetFixture {
 		when(application.getScriptEngine()).thenReturn(scriptEngine);
 		when(application.getSettings()).thenReturn(new Properties());
 		when(application.haveRepositoryAccess()).thenReturn(Boolean.TRUE);
-		when(application.getDataServer()).thenReturn(newDataServer());
+		when(application.getDataServer()).thenReturn(dataServer);
 		// the test thread is the event thread: what a foundset queues with invokeLater
 		// runs at once
 		when(application.isEventDispatchThread()).thenReturn(Boolean.TRUE);
@@ -235,41 +242,91 @@ public final class InMemFoundSetFixture {
 	}
 
 	/**
-	 * answers the calls the foundset code makes on the data server; any other call
-	 * gets Mockito's default
+	 * answers the calls the foundset code makes on the data server, each overload
+	 * by its signature; any other call gets Mockito's default
 	 */
+	@SuppressWarnings("unchecked")
 	private IDataServer newDataServer() {
-		return mock(IDataServer.class, invocation -> {
-			Object[] args = invocation.getArguments();
-			switch (invocation.getMethod().getName()) {
-			case "insertDataSet":
-				if (args[4] != null && tables.containsKey(args[2])) {
+		IDataServer server = mock(IDataServer.class);
+		try {
+			doAnswer(invocation -> {
+				if (invocation.getArgument(4) != null && tables.containsKey(invocation.getArgument(2))) {
 					// appending to an existing in memory table: add the rows
-					return appendDataSet((IDataSet) args[1], (String) args[2]);
+					return appendDataSet(invocation.getArgument(1), invocation.getArgument(2));
 				}
-				return insertDataSet((IDataSet) args[1], (String) args[2], (String) args[3], (String[]) args[7]);
-			case "acquireLocks":
-				return locksAnswer.apply((java.util.Set<?>) args[3]);
-			case "releaseLocks":
-				return Boolean.valueOf(releaseLocksAnswer);
-			case "performUpdates":
-				return updatesAnswer.apply((ISQLStatement[]) args[1]);
-			case "performCustomQuery":
-				return customQueryAnswer.apply(args);
-			case "getSQLQuerySet":
+				return insertDataSet(invocation.getArgument(1), invocation.getArgument(2), invocation.getArgument(3),
+						invocation.getArgument(7));
+			}).when(server).insertDataSet(nullable(String.class), any(IDataSet.class), nullable(String.class),
+					nullable(String.class), nullable(String.class), nullable(String.class),
+					nullable(ColumnType[].class), nullable(String[].class), nullable(HashMap.class));
+			doAnswer(invocation -> locksAnswer.apply(invocation.<java.util.Set<?>> getArgument(3))).when(server)
+					.acquireLocks(nullable(String.class), nullable(String.class), nullable(String.class),
+							nullable(java.util.Set.class), nullable(QuerySelect.class), nullable(String.class),
+							nullable(ArrayList.class), anyInt());
+			doAnswer(invocation -> Boolean.valueOf(releaseLocksAnswer)).when(server).releaseLocks(
+					nullable(String.class), nullable(String.class), nullable(String.class),
+					nullable(java.util.Set.class));
+			doAnswer(invocation -> updatesAnswer.apply(invocation.getArgument(1))).when(server)
+					.performUpdates(nullable(String.class), nullable(ISQLStatement[].class));
+			doAnswer(invocation -> customQueryAnswer.apply(invocation.getArguments())).when(server)
+					.performCustomQuery(nullable(String.class), nullable(String.class), nullable(String.class),
+							nullable(String.class), nullable(ISQLSelect.class), nullable(ArrayList.class), anyInt(),
+							anyInt());
+			doAnswer(invocation -> customQueryAnswer.apply(invocation.getArguments())).when(server)
+					.performCustomQuery(nullable(String.class), nullable(String.class), nullable(String.class),
+							nullable(String.class), nullable(ISQLSelect.class), nullable(ArrayList.class), anyInt(),
+							anyInt(), anyInt());
+			doAnswer(invocation -> {
 				QuerySet querySet = new QuerySet();
 				querySet.setSelect(new QueryString("select from test", false));
 				return querySet;
-			case "insertQueryResult":
-				IDataSet result = queryAnswer.apply((ISQLSelect) args[3]);
+			}).when(server).getSQLQuerySet(nullable(String.class), nullable(ISQLQuery.class),
+					nullable(ArrayList.class), anyInt(), anyInt(), anyBoolean(), anyBoolean());
+			doAnswer(invocation -> {
+				IDataSet result = queryAnswer.apply(invocation.getArgument(3));
 				return result == null ? null
-						: insertDataSet(result, (String) args[9], (String) args[10], (String[]) args[14]).getTable();
-			case "performQuery":
-				return performQuery(args, invocation.getMethod().getParameterTypes());
-			default:
-				return Answers.RETURNS_DEFAULTS.answer(invocation);
-			}
-		});
+						: insertDataSet(result, invocation.getArgument(9), invocation.getArgument(10),
+								invocation.getArgument(14)).getTable();
+			}).when(server).insertQueryResult(nullable(String.class), nullable(String.class), nullable(String.class),
+					nullable(ISQLSelect.class), nullable(ArrayList.class), anyBoolean(), anyInt(), anyInt(), anyInt(),
+					nullable(String.class), nullable(String.class), nullable(String.class), nullable(String.class),
+					nullable(ColumnType[].class), nullable(String[].class));
+
+			// performQuery with a select; only the overload with a type is the pk select
+			doAnswer(invocation -> performSelect(invocation.getArgument(3), false, 0, 0)).when(server).performQuery(
+					nullable(String.class), nullable(String.class), nullable(String.class), nullable(ISQLSelect.class),
+					nullable(ColumnType[].class), nullable(ArrayList.class), anyBoolean(), anyInt(), anyInt());
+			doAnswer(invocation -> performSelect(invocation.getArgument(3), true, invocation.<Integer> getArgument(7),
+					invocation.<Integer> getArgument(8))).when(server).performQuery(nullable(String.class),
+							nullable(String.class), nullable(String.class), nullable(ISQLSelect.class),
+							nullable(ColumnType[].class), nullable(ArrayList.class), anyBoolean(), anyInt(), anyInt(),
+							anyInt());
+			doAnswer(invocation -> performSelect(invocation.getArgument(3), false, 0, 0)).when(server).performQuery(
+					nullable(String.class), nullable(String.class), nullable(String.class), nullable(ISQLSelect.class),
+					nullable(ColumnType[].class), nullable(ArrayList.class), anyBoolean(), anyInt(), anyInt(),
+					anyInt(), nullable(ITrackingSQLStatement.class));
+			doAnswer(invocation -> performSelect(invocation.getArgument(3), false, 0, 0)).when(server).performQuery(
+					nullable(String.class), nullable(String.class), nullable(String.class), nullable(ISQLSelect.class),
+					nullable(ColumnType[].class), nullable(ArrayList.class), anyBoolean(), anyInt(), anyInt(),
+					anyBoolean());
+			// performQuery with a sql string: the datasource is not known, answer the first dataset
+			doAnswer(invocation -> dataSets.values().iterator().next()).when(server).performQuery(
+					nullable(String.class), nullable(String.class), nullable(String.class), nullable(String.class),
+					nullable(String.class), nullable(Object[].class), anyInt(), anyInt());
+			doAnswer(invocation -> dataSets.values().iterator().next()).when(server).performQuery(
+					nullable(String.class), nullable(String.class), nullable(String.class), nullable(String.class),
+					nullable(String.class), nullable(Object[].class), anyInt(), anyInt(), anyInt());
+			doAnswer(invocation -> dataSets.values().iterator().next()).when(server).performQuery(
+					nullable(String.class), nullable(String.class), nullable(String.class), nullable(String.class),
+					nullable(String.class), nullable(Object[].class), anyInt(), anyInt(), anyBoolean());
+			doAnswer(invocation -> performRelatedQueries(invocation.getArgument(3))).when(server).performQuery(
+					nullable(String.class), nullable(String.class), nullable(String.class),
+					nullable(QueryData[].class));
+		} catch (ServoyException e) {
+			// stubbing never calls the server, so this cannot happen
+			throw new IllegalStateException(e);
+		}
+		return server;
 	}
 
 	private IDataServer.InsertResult appendDataSet(IDataSet set, String dataSource) {
@@ -299,31 +356,14 @@ public final class InMemFoundSetFixture {
 		return new IDataServer.InsertResult(table, new Object[0]);
 	}
 
-	private Object performQuery(Object[] args, Class<?>[] parameterTypes) {
-		if (args[3] instanceof QueryData[] queries) {
-			return performRelatedQueries(queries);
-		}
-		ISQLSelect sqlSelect = null;
-		for (Object arg : args) {
-			if (arg instanceof ISQLSelect select) {
-				sqlSelect = select;
-			}
-		}
+	private IDataSet performSelect(ISQLSelect sqlSelect, boolean pkSelectSignature, int startRow, int rowsToRetrieve) {
 		IDataSet answered = sqlSelect == null ? null : queryAnswer.apply(sqlSelect);
 		if (answered != null) {
 			return answered;
 		}
-		if (sqlSelect == null) {
-			// a sql string: the datasource is not known, answer the first dataset
-			return dataSets.values().iterator().next();
-		}
 		IDataSet set = dataSets.get(sqlSelect.getTable().getDataSource());
-		// performQuery(client, server, transaction, select, types, filters,
-		// distinctInMemory, startRow, rowsToRetrieve, type) is the pk select
-		boolean pkSelectSignature = parameterTypes.length == 10 && parameterTypes[9] == int.class;
+		// the performQuery overload with a type is the pk select
 		if (pkSelectSignature && sqlSelect instanceof QuerySelect select && select.getColumns().size() == 1) {
-			int startRow = ((Integer) args[7]).intValue();
-			int rowsToRetrieve = ((Integer) args[8]).intValue();
 			int lastRow = Math.min(set.getRowCount(), startRow + rowsToRetrieve);
 			BufferedDataSet pks = BufferedDataSetInternal.createBufferedDataSet(null, null,
 					new SafeArrayList<Object[]>(0), lastRow < set.getRowCount());
