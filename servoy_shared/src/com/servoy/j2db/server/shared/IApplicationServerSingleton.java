@@ -119,8 +119,6 @@ public interface IApplicationServerSingleton
 
 	String calculateProtectionPassword(SolutionMetaData metadata, String password);
 
-	String calculateProtectionPasswordOld(SolutionMetaData metadata, String hash1);
-
 	boolean isSolutionProtected(SolutionMetaData metadata);
 
 	void setServerProcess(String clientID);

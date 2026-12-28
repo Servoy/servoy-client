@@ -319,13 +319,6 @@ final class TestApplicationServer implements IApplicationServerSingleton
 	}
 
 	@Override
-	public String calculateProtectionPasswordOld(SolutionMetaData metadata, String hash1)
-	{
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
 	public String calculateProtectionPassword(SolutionMetaData metadata, String password)
 	{
 		// TODO Auto-generated method stub
