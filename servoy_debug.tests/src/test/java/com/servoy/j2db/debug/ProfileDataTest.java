@@ -1,5 +1,6 @@
 package com.servoy.j2db.debug;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -8,11 +9,18 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Point;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mozilla.javascript.Undefined;
 import org.mozilla.javascript.Wrapper;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 import com.servoy.j2db.scripting.JSEvent;
 
@@ -156,5 +164,103 @@ class ProfileDataTest
 		pd.toXML(sb);
 		assertTrue(sb.toString().contains("\n  \t<profiledata methodname=\"c\""), sb.toString());
 		assertFalse(sb.toString().contains("callposition"));
+	}
+
+	@Nested
+	class XmlEscaping
+	{
+		private static final String FUNCTION = "fn<&\"'>";
+		private static final String SOURCE = "src/<x>&\"y\".js";
+		private static final String CALL_POSITION = "call\"pos<1>&'";
+		private static final String QUERY = "select 1 where a < 2 & b > \"c\"";
+
+		private static String toXml(ProfileData pd)
+		{
+			StringBuilder sb = new StringBuilder();
+			pd.toXML(sb);
+			return sb.toString();
+		}
+
+		private static Element parse(String xml) throws Exception
+		{
+			return DocumentBuilderFactory.newInstance().newDocumentBuilder()
+				.parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))).getDocumentElement();
+		}
+
+		@Test
+		void escapeHelperEscapesEachSpecialCharacter()
+		{
+			assertAll(
+				() -> assertEquals("&amp;", ProfileData.escapeXmlAttribute("&")),
+				() -> assertEquals("&lt;", ProfileData.escapeXmlAttribute("<")),
+				() -> assertEquals("&gt;", ProfileData.escapeXmlAttribute(">")),
+				() -> assertEquals("&quot;", ProfileData.escapeXmlAttribute("\"")),
+				() -> assertEquals("&apos;", ProfileData.escapeXmlAttribute("'")),
+				() -> assertEquals("a&amp;&amp;b &lt;c&gt;", ProfileData.escapeXmlAttribute("a&&b <c>")));
+		}
+
+		@Test
+		void escapeHelperKeepsPlainValuesAndPrintsNullForNull()
+		{
+			assertAll(
+				() -> assertEquals("plain value_1 #2 [x, y] db:/srv/t", ProfileData.escapeXmlAttribute("plain value_1 #2 [x, y] db:/srv/t")),
+				() -> assertEquals("", ProfileData.escapeXmlAttribute("")),
+				() -> assertEquals("null", ProfileData.escapeXmlAttribute(null)));
+		}
+
+		@Test
+		void specialCharactersAreEscapedInAttributes()
+		{
+			String xml = toXml(new ProfileData(FUNCTION, 10, new Object[] { "a<b", "x\"y" }, SOURCE, CALL_POSITION, true, null, null));
+			assertTrue(xml.startsWith("<profiledata methodname=\"fn&lt;&amp;&quot;&apos;&gt;\" innerfuction=\"true\" owntime=\"10\" totaltime=\"10\"" +
+				" args=\"[a&lt;b, x&quot;y]\" source=\"src/&lt;x&gt;&amp;&quot;y&quot;.js\" callposition=\"call&quot;pos&lt;1&gt;&amp;&apos;\">"), xml);
+		}
+
+		@Test
+		void nullFunctionNameEvalIsWellFormed() throws Exception
+		{
+			Element root = parse(toXml(simple(null, 1, null, "x.js")));
+			assertEquals("<eval>", root.getAttribute("methodname"));
+		}
+
+		@Test
+		void nullSourceStillPrintsNull()
+		{
+			String xml = toXml(simple("f", 1, null, null));
+			assertTrue(xml.contains(" source=\"null\">"), xml);
+		}
+
+		@Test
+		void wholeDocumentWithNestedChildAndDataCallParsesAndRoundTrips() throws Exception
+		{
+			DataCallProfileData call = new DataCallProfileData("Query<1>", "db:/a&b", "t\"x", 0, 4, QUERY, "['v']", 1);
+			ProfileData parent = new ProfileData(FUNCTION, 20, new Object[] { "it's & <more>" }, SOURCE, CALL_POSITION, false, null, List.of(call));
+			ProfileData child = new ProfileData("child\"<fn>", 5, new Object[] { "&amp;", "q\"" }, "c&<d>.js", "pos'&\"", true, null, null);
+			parent.addChild(child);
+
+			Element root = parse(toXml(parent));
+			NodeList sql = root.getElementsByTagName("sqlprofiledata");
+			NodeList nested = root.getElementsByTagName("profiledata");
+			assertEquals(1, sql.getLength(), "one data call element expected");
+			assertEquals(1, nested.getLength(), "one nested child element expected");
+			Element sqlElement = (Element)sql.item(0);
+			Element childElement = (Element)nested.item(0);
+			assertAll(
+				() -> assertEquals(FUNCTION, root.getAttribute("methodname")),
+				() -> assertEquals("[it's & <more>]", root.getAttribute("args")),
+				() -> assertEquals(SOURCE, root.getAttribute("source")),
+				() -> assertEquals(CALL_POSITION, root.getAttribute("callposition")),
+				() -> assertEquals("15", root.getAttribute("owntime")),
+				() -> assertEquals("Query<1>", sqlElement.getAttribute("name")),
+				() -> assertEquals("db:/a&b", sqlElement.getAttribute("datasource")),
+				() -> assertEquals(QUERY, sqlElement.getAttribute("query")),
+				() -> assertEquals("['v']", sqlElement.getAttribute("argumentString")),
+				() -> assertEquals("t\"x", sqlElement.getAttribute("transactionid")),
+				() -> assertEquals("child\"<fn>", childElement.getAttribute("methodname")),
+				() -> assertEquals("[&amp;, q\"]", childElement.getAttribute("args")),
+				() -> assertEquals("c&<d>.js", childElement.getAttribute("source")),
+				() -> assertEquals("pos'&\"", childElement.getAttribute("callposition")),
+				() -> assertEquals("true", childElement.getAttribute("innerfuction")));
+		}
 	}
 }

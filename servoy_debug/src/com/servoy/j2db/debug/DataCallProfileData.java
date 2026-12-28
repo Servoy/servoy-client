@@ -112,19 +112,19 @@ public class DataCallProfileData
 	{
 		sb.append("<sqlprofiledata ");
 		sb.append("name=\"");
-		sb.append(name);
+		sb.append(ProfileData.escapeXmlAttribute(name));
 		sb.append("\" datasource=\"");
-		sb.append(datasource);
+		sb.append(ProfileData.escapeXmlAttribute(datasource));
 		sb.append("\" time=\"");
 		sb.append(getTime());
 		sb.append("\" query=\"");
-		sb.append(query);
+		sb.append(ProfileData.escapeXmlAttribute(query));
 		sb.append("\" argumentString=\"");
-		sb.append(argumentString);
+		sb.append(ProfileData.escapeXmlAttribute(argumentString));
 		if (transaction_id != null)
 		{
 			sb.append("\" transactionid=\"");
-			sb.append(transaction_id);
+			sb.append(ProfileData.escapeXmlAttribute(transaction_id));
 		}
 		sb.append("\"/>");
 	}
