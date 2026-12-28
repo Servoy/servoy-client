@@ -16,14 +16,18 @@
  */
 package com.servoy.mcp;
 
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
+
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
@@ -43,9 +47,9 @@ import jakarta.servlet.http.HttpServletResponse;
  * function and returns what it returned - and none of that becomes more true for having travelled
  * over TCP.</p>
  *
- * <p>The request and response are dynamic proxies rather than hand-written stubs. The servlet API is
- * wide and the SDK's transport touches a small part of it; a proxy answers what it is asked and
- * returns nothing for the rest, which is both shorter and less likely to lie than several hundred
+ * <p>The request and response are Mockito mocks rather than hand-written stubs. The servlet API is
+ * wide and the SDK's transport touches a small part of it; a mock answers what it was told to answer
+ * and returns nothing for the rest, which is both shorter and less likely to lie than several hundred
  * lines of generated overrides.</p>
  *
  * @author Servoy
@@ -137,7 +141,7 @@ final class McpCall
 	}
 
 	@SuppressWarnings("nls")
-	private static HttpServletRequest request(final String uri, final String payload, final Map<String, String> headers)
+	private static HttpServletRequest request(final String uri, final String payload, final Map<String, String> headers) throws Exception
 	{
 		final BufferedReader reader = new BufferedReader(new StringReader(payload));
 
@@ -171,117 +175,63 @@ final class McpCall
 			}
 		};
 
-		InvocationHandler handler = new InvocationHandler()
-		{
-			@Override
-			public Object invoke(Object proxy, Method method, Object[] arguments) throws Throwable
-			{
-				switch (method.getName())
-				{
-					case "getMethod" :
-						return "POST";
-					case "getPathInfo" :
-					case "getRequestURI" :
-					case "getServletPath" :
-						return uri;
-					case "getHeader" :
-						return headers.get(String.valueOf(arguments[0]).toLowerCase());
-					case "getHeaders" :
-					{
-						String value = headers.get(String.valueOf(arguments[0]).toLowerCase());
-						return value == null ? Collections.emptyEnumeration() : Collections.enumeration(Collections.singletonList(value));
-					}
-					case "getHeaderNames" :
-						return Collections.enumeration(headers.keySet());
-					case "getContentType" :
-						return headers.get("content-type");
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "getReader" :
-						return reader;
-					case "getInputStream" :
-						return stream;
-					case "getProtocol" :
-						return "HTTP/1.1";
-					case "isAsyncSupported" :
-						return Boolean.FALSE;
-					case "getContentLength" :
-						return Integer.valueOf(payload.length());
-					case "getContentLengthLong" :
-						return Long.valueOf(payload.length());
-					case "getAttributeNames" :
-						return Collections.<String> emptyEnumeration();
-					case "toString" :
-						return "McpCall request " + uri;
-					default :
-						return emptyFor(method);
-				}
-			}
-		};
-
-		return (HttpServletRequest)Proxy.newProxyInstance(McpCall.class.getClassLoader(),
-			new Class[] { HttpServletRequest.class }, handler);
+		// what is not stubbed answers null, 0 or false
+		HttpServletRequest request = mock(HttpServletRequest.class, withSettings().name("McpCall request " + uri));
+		when(request.getMethod()).thenReturn("POST");
+		when(request.getPathInfo()).thenReturn(uri);
+		when(request.getRequestURI()).thenReturn(uri);
+		when(request.getServletPath()).thenReturn(uri);
+		when(request.getHeader(anyString())).thenAnswer(invocation -> headers.get(invocation.<String> getArgument(0).toLowerCase()));
+		when(request.getHeaders(anyString())).thenAnswer(invocation -> {
+			String value = headers.get(invocation.<String> getArgument(0).toLowerCase());
+			return value == null ? Collections.emptyEnumeration() : Collections.enumeration(Collections.singletonList(value));
+		});
+		when(request.getHeaderNames()).thenAnswer(invocation -> Collections.enumeration(headers.keySet()));
+		when(request.getContentType()).thenReturn(headers.get("content-type"));
+		when(request.getCharacterEncoding()).thenReturn("UTF-8");
+		when(request.getReader()).thenReturn(reader);
+		when(request.getInputStream()).thenReturn(stream);
+		when(request.getProtocol()).thenReturn("HTTP/1.1");
+		when(request.isAsyncSupported()).thenReturn(Boolean.FALSE);
+		when(request.getContentLength()).thenReturn(Integer.valueOf(payload.length()));
+		when(request.getContentLengthLong()).thenReturn(Long.valueOf(payload.length()));
+		when(request.getAttributeNames()).thenAnswer(invocation -> Collections.<String> emptyEnumeration());
+		return request;
 	}
 
 	@SuppressWarnings("nls")
 	private static HttpServletResponse response(final StringWriter written, final int[] status, final Map<String, String> responseHeaders)
+		throws Exception
 	{
 		final PrintWriter writer = new PrintWriter(written);
 
-		InvocationHandler handler = new InvocationHandler()
-		{
-			@Override
-			public Object invoke(Object proxy, Method method, Object[] arguments) throws Throwable
-			{
-				switch (method.getName())
-				{
-					case "getWriter" :
-						return writer;
-					case "setStatus" :
-						status[0] = ((Integer)arguments[0]).intValue();
-						writer.flush();
-						return null;
-					case "sendError" :
-						status[0] = ((Integer)arguments[0]).intValue();
-						if (arguments.length > 1 && arguments[1] != null) writer.write(String.valueOf(arguments[1]));
-						writer.flush();
-						return null;
-					case "setHeader" :
-					case "addHeader" :
-						responseHeaders.put(String.valueOf(arguments[0]).toLowerCase(), String.valueOf(arguments[1]));
-						return null;
-					case "getStatus" :
-						return Integer.valueOf(status[0]);
-					case "isCommitted" :
-						return Boolean.FALSE;
-					case "flushBuffer" :
-						writer.flush();
-						return null;
-					case "toString" :
-						return "McpCall response";
-					default :
-						return emptyFor(method);
-				}
-			}
-		};
-
-		return (HttpServletResponse)Proxy.newProxyInstance(McpCall.class.getClassLoader(),
-			new Class[] { HttpServletResponse.class }, handler);
-	}
-
-	/**
-	 * What an unasked-for method returns: nothing, in whatever shape the signature needs.
-	 */
-	private static Object emptyFor(Method method)
-	{
-		Class< ? > type = method.getReturnType();
-
-		if (!type.isPrimitive()) return null;
-		if (type == boolean.class) return Boolean.FALSE;
-		if (type == int.class) return Integer.valueOf(0);
-		if (type == long.class) return Long.valueOf(0L);
-		if (type == void.class) return null;
-
-		return Integer.valueOf(0);
+		HttpServletResponse response = mock(HttpServletResponse.class, withSettings().name("McpCall response"));
+		when(response.getWriter()).thenReturn(writer);
+		doAnswer(invocation -> {
+			status[0] = invocation.<Integer> getArgument(0).intValue();
+			writer.flush();
+			return null;
+		}).when(response).setStatus(anyInt());
+		doAnswer(invocation -> {
+			status[0] = invocation.<Integer> getArgument(0).intValue();
+			writer.flush();
+			return null;
+		}).when(response).sendError(anyInt());
+		doAnswer(invocation -> {
+			status[0] = invocation.<Integer> getArgument(0).intValue();
+			if (invocation.getArgument(1) != null) writer.write(String.valueOf(invocation.getArgument(1)));
+			writer.flush();
+			return null;
+		}).when(response).sendError(anyInt(), anyString());
+		doAnswer(invocation -> responseHeaders.put(invocation.<String> getArgument(0).toLowerCase(), invocation.<String> getArgument(1)))
+			.when(response).setHeader(anyString(), anyString());
+		doAnswer(invocation -> responseHeaders.put(invocation.<String> getArgument(0).toLowerCase(), invocation.<String> getArgument(1)))
+			.when(response).addHeader(anyString(), anyString());
+		when(response.getStatus()).thenAnswer(invocation -> Integer.valueOf(status[0]));
+		doAnswer(invocation -> {
+			writer.flush();
+			return null;
+		}).when(response).flushBuffer();
+		return response;
 	}
 }

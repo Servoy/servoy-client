@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -240,9 +240,15 @@ public class McpRuntimePoolTest
 	/** Whether the stand-in was told to shut down, the way the pool's factory does it. */
 	private static boolean wasShutDown(IHeadlessClient client)
 	{
-		return mockingDetails(client).getInvocations().stream()
-			.anyMatch(invocation -> "shutDown".equals(invocation.getMethod().getName()) &&
-				Boolean.TRUE.equals(invocation.getArguments()[0]));
+		try
+		{
+			verify(client, atLeastOnce()).shutDown(true);
+			return true;
+		}
+		catch (AssertionError notCalled)
+		{
+			return false;
+		}
 	}
 
 	private static long shutDownCount(List<IHeadlessClient> clients)
