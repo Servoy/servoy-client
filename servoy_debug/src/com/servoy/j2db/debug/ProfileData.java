@@ -281,6 +281,40 @@ public final class ProfileData
 	}
 
 	/**
+	 * Escapes a value for use inside a double quoted XML attribute. A null value gives "null", the same as appending null to a StringBuilder.
+	 */
+	static String escapeXmlAttribute(String value)
+	{
+		if (value == null) return "null";
+		StringBuilder escaped = new StringBuilder(value.length() + 16);
+		for (int i = 0; i < value.length(); i++)
+		{
+			char c = value.charAt(i);
+			switch (c)
+			{
+				case '&' :
+					escaped.append("&amp;");
+					break;
+				case '<' :
+					escaped.append("&lt;");
+					break;
+				case '>' :
+					escaped.append("&gt;");
+					break;
+				case '"' :
+					escaped.append("&quot;");
+					break;
+				case '\'' :
+					escaped.append("&apos;");
+					break;
+				default :
+					escaped.append(c);
+			}
+		}
+		return escaped.toString();
+	}
+
+	/**
 	 * @param sb
 	 */
 	public void toXML(StringBuilder sb)
@@ -295,7 +329,7 @@ public final class ProfileData
 
 		sb.append("<profiledata ");
 		sb.append("methodname=\"");
-		sb.append(functionName);
+		sb.append(escapeXmlAttribute(functionName));
 		sb.append("\" innerfuction=\"");
 		sb.append(innerFunction);
 		sb.append("\" owntime=\"");
@@ -303,13 +337,13 @@ public final class ProfileData
 		sb.append("\" totaltime=\"");
 		sb.append(time);
 		sb.append("\" args=\"");
-		sb.append(getArgs());
+		sb.append(escapeXmlAttribute(getArgs()));
 		sb.append("\" source=\"");
-		sb.append(sourceName);
+		sb.append(escapeXmlAttribute(sourceName));
 		if (parentSourceCall != null)
 		{
 			sb.append("\" callposition=\"");
-			sb.append(parentSourceCall);
+			sb.append(escapeXmlAttribute(parentSourceCall));
 		}
 		sb.append("\">");
 		if (dataCallProfileDatas != null)
