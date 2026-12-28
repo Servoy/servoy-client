@@ -2,13 +2,16 @@ package com.servoy.j2db.server.ngclient.template;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.withSettings;
 
 import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.Point;
-import java.lang.reflect.Proxy;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.stubbing.Answer;
 
 import com.servoy.j2db.persistence.IAnchorConstants;
 import com.servoy.j2db.persistence.ISupportAnchors;
@@ -19,29 +22,26 @@ class DefaultCSSBoundsHandlerTest
 {
 	private static final DefaultCSSBoundsHandler HANDLER = DefaultCSSBoundsHandler.INSTANCE;
 
-	private interface AnchoredBounds extends ISupportBounds, ISupportAnchors
-	{
-	}
+	/** any call that the test did not stub fails, so the handler can only use the location, size and anchors given */
+	private static final Answer<Object> FAIL_ON_UNSTUBBED_CALLS = invocation -> {
+		throw new UnsupportedOperationException(invocation.getMethod().toString());
+	};
 
 	private static ISupportBounds bounds(Point location, Dimension size)
 	{
-		return (ISupportBounds)Proxy.newProxyInstance(DefaultCSSBoundsHandlerTest.class.getClassLoader(), new Class[] { ISupportBounds.class },
-			(proxy, method, args) -> {
-				if ("getLocation".equals(method.getName())) return location;
-				if ("getSize".equals(method.getName())) return size;
-				throw new UnsupportedOperationException(method.getName());
-			});
+		ISupportBounds bounds = mock(ISupportBounds.class, FAIL_ON_UNSTUBBED_CALLS);
+		doReturn(location).when(bounds).getLocation();
+		doReturn(size).when(bounds).getSize();
+		return bounds;
 	}
 
 	private static ISupportBounds anchoredBounds(Point location, Dimension size, int anchors)
 	{
-		return (ISupportBounds)Proxy.newProxyInstance(DefaultCSSBoundsHandlerTest.class.getClassLoader(), new Class[] { AnchoredBounds.class },
-			(proxy, method, args) -> {
-				if ("getLocation".equals(method.getName())) return location;
-				if ("getSize".equals(method.getName())) return size;
-				if ("getAnchors".equals(method.getName())) return anchors;
-				throw new UnsupportedOperationException(method.getName());
-			});
+		ISupportBounds bounds = mock(ISupportBounds.class, withSettings().extraInterfaces(ISupportAnchors.class).defaultAnswer(FAIL_ON_UNSTUBBED_CALLS));
+		doReturn(location).when(bounds).getLocation();
+		doReturn(size).when(bounds).getSize();
+		doReturn(Integer.valueOf(anchors)).when((ISupportAnchors)bounds).getAnchors();
+		return bounds;
 	}
 
 	@Test

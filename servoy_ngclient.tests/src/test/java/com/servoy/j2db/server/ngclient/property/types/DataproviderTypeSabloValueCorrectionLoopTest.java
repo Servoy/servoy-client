@@ -4,10 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Array;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -35,7 +36,7 @@ import com.servoy.j2db.server.ngclient.IWebFormController;
  * Behavior pinned here (MAX_LOOP_COUNT = 10, MAX_CORRECTION_TWO_WAY_LOOP_TIME_MS = 3000): every correction that follows the
  * previous one by less than the time window adds 1 to the loop count; the first correction and corrections that come later than the
  * time window do not. A fast loop therefore lets {@value #FAST_LOOP_CORRECTIONS_SENT_BEFORE_INTERRUPT} corrections through to the client
- * and interrupts on the next one. The time of the previous correction is moved back by reflection instead of sleeping.
+ * and interrupts on the next one. The time of the previous correction is moved back through its package-private field instead of sleeping.
  */
 @SuppressWarnings("nls")
 class DataproviderTypeSabloValueCorrectionLoopTest
@@ -54,20 +55,16 @@ class DataproviderTypeSabloValueCorrectionLoopTest
 	@BeforeEach
 	void setUp()
 	{
-		INGApplication application = proxy(INGApplication.class, (method, args) -> {
-			if ("invokeLater".equals(method.getName())) pendingEvents.add((Runnable)args[0]);
-			return null;
-		});
-		IWebFormController form = proxy(IWebFormController.class, (method, args) -> null); // getFormScope() == null => server side value is null
-		IServoyDataConverterContext context = proxy(IServoyDataConverterContext.class, (method, args) -> {
-			if ("getApplication".equals(method.getName())) return application;
-			if ("getForm".equals(method.getName())) return form;
-			return null;
-		});
-		IDataAdapterList dataAdapterList = proxy(IDataAdapterList.class, (method, args) -> null);
+		INGApplication application = mock(INGApplication.class);
+		doAnswer(invocation -> pendingEvents.add(invocation.getArgument(0))).when(application).invokeLater(any(Runnable.class));
+		IWebFormController form = mock(IWebFormController.class); // getFormScope() == null => server side value is null
+		IServoyDataConverterContext context = mock(IServoyDataConverterContext.class);
+		when(context.getApplication()).thenReturn(application);
+		when(context.getForm()).thenReturn(form);
+		IDataAdapterList dataAdapterList = mock(IDataAdapterList.class);
 		PropertyDescription dpPD = new PropertyDescriptionBuilder().withName("slider").build();
 
-		jsonSentToClient = proxy(IJSONStringWithClientSideType.class, (method, args) -> null);
+		jsonSentToClient = mock(IJSONStringWithClientSideType.class);
 		value = new DataproviderTypeSabloValue("myDataprovider", dataAdapterList, context, dpPD);
 		value.changeMonitor = valueChangedCount::incrementAndGet;
 	}
@@ -307,36 +304,4 @@ class DataproviderTypeSabloValueCorrectionLoopTest
 		}
 
 	}
-
-	private interface CallHandler
-	{
-		Object handle(Method method, Object[] args);
-	}
-
-	@SuppressWarnings("unchecked")
-	private static <T> T proxy(Class<T> iface, CallHandler handler)
-	{
-		return (T)Proxy.newProxyInstance(iface.getClassLoader(), new Class< ? >[] { iface }, (proxy, method, args) -> {
-			if (method.getDeclaringClass() == Object.class)
-			{
-				switch (method.getName())
-				{
-					case "equals" :
-						return Boolean.valueOf(proxy == args[0]);
-					case "hashCode" :
-						return Integer.valueOf(System.identityHashCode(proxy));
-					default :
-						return iface.getSimpleName() + " test proxy";
-				}
-			}
-			Object result = handler.handle(method, args);
-			Class< ? > returnType = method.getReturnType();
-			if (result == null && returnType.isPrimitive() && returnType != void.class)
-			{
-				return Array.get(Array.newInstance(returnType, 1), 0);
-			}
-			return result;
-		});
-	}
-
 }
