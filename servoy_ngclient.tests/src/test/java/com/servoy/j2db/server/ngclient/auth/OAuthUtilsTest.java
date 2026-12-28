@@ -41,30 +41,12 @@ import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 
 /**
  * Tests of {@link OAuthUtils} for SVY-21995: the issuer key of an OAuth config and the resolution of single config values.
- * The server settings come from a mocked {@link ApplicationServerRegistry}.
+ * The server settings are given to the methods under test as a supplier of a real Properties object.
  */
 @SuppressWarnings("nls")
 class OAuthUtilsTest
 {
 	private final Properties settings = new Properties();
-	private MockedStatic<ApplicationServerRegistry> registry;
-
-	@BeforeEach
-	void setUp()
-	{
-		IServerAccess serverAccess = mock(IServerAccess.class);
-		when(serverAccess.getSettings()).thenReturn(settings);
-		IApplicationServerSingleton applicationServer = mock(IApplicationServerSingleton.class);
-		when(applicationServer.getServerAccess()).thenReturn(serverAccess);
-		registry = mockStatic(ApplicationServerRegistry.class);
-		registry.when(ApplicationServerRegistry::get).thenReturn(applicationServer);
-	}
-
-	@AfterEach
-	void tearDown()
-	{
-		registry.close();
-	}
 
 	@Test
 	void issuerIsNotSentAsAuthorizationParameter()
@@ -78,7 +60,7 @@ class OAuthUtilsTest
 		auth.put("prompt", "select_account");
 		Map<String, String> additionalParameters = new HashMap<>();
 
-		assertNotNull(OAuthUtils.createOauthService(auth, additionalParameters, "https://localhost:8080/solution/s/"));
+		assertNotNull(OAuthUtils.createOauthService(auth, additionalParameters, "https://localhost:8080/solution/s/", () -> settings));
 
 		assertAll(
 			() -> assertFalse(additionalParameters.containsKey("issuer"), "issuer is a known OAuth config key, not a request parameter"),
@@ -92,22 +74,22 @@ class OAuthUtilsTest
 		JSONObject auth = new JSONObject().put("clientId", "%%google.clientId%%");
 
 		assertAll(
-			() -> assertEquals("1234.apps.googleusercontent.com", OAuthUtils.resolveClientId(auth)),
+			() -> assertEquals("1234.apps.googleusercontent.com", OAuthUtils.resolveClientId(auth, () -> settings)),
 			() -> assertEquals("%%google.clientId%%", auth.getString("clientId")));
 	}
 
 	@Test
 	void resolveKeepsAnUnknownPlaceholder()
 	{
-		assertEquals("%%unknown%%", OAuthUtils.resolveClientId(new JSONObject().put("clientId", "%%unknown%%")));
+		assertEquals("%%unknown%%", OAuthUtils.resolveClientId(new JSONObject().put("clientId", "%%unknown%%"), () -> settings));
 	}
 
 	@Test
 	void resolveOfAMissingKeyIsEmpty()
 	{
 		assertAll(
-			() -> assertEquals("", OAuthUtils.resolveClientId(new JSONObject())),
-			() -> assertEquals("", OAuthUtils.resolveIssuer(new JSONObject())));
+			() -> assertEquals("", OAuthUtils.resolveClientId(new JSONObject(), () -> settings)),
+			() -> assertEquals("", OAuthUtils.resolveIssuer(new JSONObject(), () -> settings)));
 	}
 
 	@Test
@@ -116,6 +98,6 @@ class OAuthUtilsTest
 		settings.setProperty("ms.tenant", "tenant-42");
 
 		assertEquals("https://login.microsoftonline.com/tenant-42/v2.0",
-			OAuthUtils.resolveIssuer(new JSONObject().put("issuer", "https://login.microsoftonline.com/%%ms.tenant%%/v2.0")));
+			OAuthUtils.resolveIssuer(new JSONObject().put("issuer", "https://login.microsoftonline.com/%%ms.tenant%%/v2.0"), () -> settings));
 	}
 }

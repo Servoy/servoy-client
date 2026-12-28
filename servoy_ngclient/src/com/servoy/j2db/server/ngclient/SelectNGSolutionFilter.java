@@ -84,7 +84,7 @@ public class SelectNGSolutionFilter implements Filter
 				{
 					HTTPUtils.setNoCacheHeaders((HttpServletResponse)servletResponse);
 
-					IApplicationServerSingleton as = ApplicationServerRegistry.get();
+					IApplicationServerSingleton as = getApplicationServer();
 					// js contents giving the actual solutions list
 					List<Solution> ngCompatibleSolutions = new ArrayList<Solution>();
 					if (as.isDeveloperStartup())
@@ -147,6 +147,14 @@ public class SelectNGSolutionFilter implements Filter
 			}
 		}
 		filterChain.doFilter(servletRequest, servletResponse);
+	}
+
+	/**
+	 * The application server this filter lists the solutions of.
+	 */
+	IApplicationServerSingleton getApplicationServer()
+	{
+		return ApplicationServerRegistry.get();
 	}
 
 	protected void addNeededJSAndCSS(URL resource, Writer writer) throws IOException

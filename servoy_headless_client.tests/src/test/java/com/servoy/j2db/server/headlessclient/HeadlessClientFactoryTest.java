@@ -43,6 +43,8 @@ import com.servoy.j2db.server.shared.IClientManager;
  * {@link HeadlessClientFactory} wraps the created client in a proxy that
  * delegates every call to the client.
  */
+// mockStatic stays here on purpose: HeadlessClientFactory has only public static methods, which are the API under test (the overloads and the
+// proxy they return). Any parameter or seam for the application server would be reachable only from a package-private method, not from these.
 class HeadlessClientFactoryTest {
 	private MockedStatic<ApplicationServerRegistry> registry;
 	private IApplicationServerSingleton singleton;

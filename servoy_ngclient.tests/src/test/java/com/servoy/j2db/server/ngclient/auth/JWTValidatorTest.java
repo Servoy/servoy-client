@@ -32,6 +32,7 @@ import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
@@ -60,7 +61,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * Tests of the verification of an identity provider id_token by {@link JWTValidator}: the audience and issuer check against the OAuth
  * config, the order of that check and the signature check, and the config that the login (nonce) and the refresh path use.
  * The signature check itself is replaced by the {@link JWTValidator#setJWTVerifier} test hook; the server settings that resolve
- * %%key%% placeholders come from a mocked {@link ApplicationServerRegistry}.
+ * %%key%% placeholders are given to the methods under test as a supplier of a real Properties object.
  */
 @SuppressWarnings("nls")
 class JWTValidatorTest
@@ -70,25 +71,11 @@ class JWTValidatorTest
 	private static final String ISSUER = "https://accounts.google.com";
 
 	private final Properties settings = new Properties();
-	private MockedStatic<ApplicationServerRegistry> registry;
-	private IApplicationServerSingleton applicationServer;
-
-	@BeforeEach
-	void setUp()
-	{
-		IServerAccess serverAccess = mock(IServerAccess.class);
-		when(serverAccess.getSettings()).thenReturn(settings);
-		applicationServer = mock(IApplicationServerSingleton.class);
-		when(applicationServer.getServerAccess()).thenReturn(serverAccess);
-		registry = mockStatic(ApplicationServerRegistry.class);
-		registry.when(ApplicationServerRegistry::get).thenReturn(applicationServer);
-	}
 
 	@AfterEach
 	void tearDown()
 	{
 		JWTValidator.resetJWTVerifier();
-		registry.close();
 	}
 
 	private static JSONObject config(String clientId)
@@ -125,7 +112,7 @@ class JWTValidatorTest
 		@Test
 		void tokenWithoutAudienceIsRejected()
 		{
-			assertFalse(JWTValidator.checkAudienceAndIssuer(decode(providerToken()), config(CLIENT_ID)));
+			assertFalse(JWTValidator.checkAudienceAndIssuer(decode(providerToken()), config(CLIENT_ID), () -> settings));
 		}
 
 		@Test
@@ -133,14 +120,14 @@ class JWTValidatorTest
 		{
 			DecodedJWT token = decode(providerToken().withAudience("attacker-app.apps.googleusercontent.com"));
 
-			assertFalse(JWTValidator.checkAudienceAndIssuer(token, config(CLIENT_ID)),
+			assertFalse(JWTValidator.checkAudienceAndIssuer(token, config(CLIENT_ID), () -> settings),
 				"a token the multi-tenant provider issued for another client must not log in here");
 		}
 
 		@Test
 		void tokenForThisClientIsAccepted()
 		{
-			assertTrue(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience(CLIENT_ID)), config(CLIENT_ID)));
+			assertTrue(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience(CLIENT_ID)), config(CLIENT_ID), () -> settings));
 		}
 
 		@Test
@@ -148,7 +135,7 @@ class JWTValidatorTest
 		{
 			DecodedJWT token = decode(providerToken().withAudience("other-client", CLIENT_ID));
 
-			assertTrue(JWTValidator.checkAudienceAndIssuer(token, config(CLIENT_ID)));
+			assertTrue(JWTValidator.checkAudienceAndIssuer(token, config(CLIENT_ID), () -> settings));
 		}
 
 		@Test
@@ -156,7 +143,7 @@ class JWTValidatorTest
 		{
 			DecodedJWT token = decode(providerToken().withAudience(CLIENT_ID.toUpperCase()));
 
-			assertFalse(JWTValidator.checkAudienceAndIssuer(token, config(CLIENT_ID)));
+			assertFalse(JWTValidator.checkAudienceAndIssuer(token, config(CLIENT_ID), () -> settings));
 		}
 
 		@Test
@@ -166,9 +153,9 @@ class JWTValidatorTest
 			JSONObject auth = config("%%google.clientId%%");
 
 			assertAll(
-				() -> assertTrue(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience(CLIENT_ID)), auth),
+				() -> assertTrue(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience(CLIENT_ID)), auth, () -> settings),
 					"the token carries the real client id of the server property"),
-				() -> assertFalse(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience("%%google.clientId%%")), auth),
+				() -> assertFalse(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience("%%google.clientId%%")), auth, () -> settings),
 					"the placeholder text itself is not the client id"),
 				() -> assertEquals("%%google.clientId%%", auth.getString("clientId"), "the config itself keeps its placeholder"));
 		}
@@ -179,7 +166,7 @@ class JWTValidatorTest
 			settings.setProperty("google.project", "1234");
 
 			assertTrue(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience(CLIENT_ID)),
-				config("%%google.project%%.apps.googleusercontent.com")));
+				config("%%google.project%%.apps.googleusercontent.com"), () -> settings));
 		}
 
 		@Test
@@ -188,7 +175,7 @@ class JWTValidatorTest
 			// the token aud is the literal placeholder, so only the unresolved-placeholder check can reject it
 			DecodedJWT token = decode(providerToken().withAudience("%%google.clientId%%"));
 
-			assertFalse(JWTValidator.checkAudienceAndIssuer(token, config("%%google.clientId%%")));
+			assertFalse(JWTValidator.checkAudienceAndIssuer(token, config("%%google.clientId%%"), () -> settings));
 		}
 
 		@ParameterizedTest
@@ -198,18 +185,20 @@ class JWTValidatorTest
 			JSONObject auth = config("missing".equals(clientId) ? null : clientId);
 			DecodedJWT token = decode(providerToken().withAudience(""));
 
-			assertFalse(JWTValidator.checkAudienceAndIssuer(token, auth));
+			assertFalse(JWTValidator.checkAudienceAndIssuer(token, auth, () -> settings));
 		}
 
 		@Test
 		void unreadableSettingsFallBackToTheRawClientId()
 		{
-			when(applicationServer.getServerAccess()).thenThrow(new IllegalStateException("server not started"));
+			Supplier<Properties> unreadable = () -> {
+				throw new IllegalStateException("server not started");
+			};
 
 			assertAll(
-				() -> assertTrue(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience(CLIENT_ID)), config(CLIENT_ID))),
+				() -> assertTrue(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience(CLIENT_ID)), config(CLIENT_ID), unreadable)),
 				() -> assertFalse(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience(CLIENT_ID)),
-					config("%%google.clientId%%")), "a placeholder that cannot be resolved still rejects"));
+					config("%%google.clientId%%"), unreadable), "a placeholder that cannot be resolved still rejects"));
 		}
 
 		@Test
@@ -217,7 +206,7 @@ class JWTValidatorTest
 		{
 			DecodedJWT token = decode(JWT.create().withIssuer("https://login.microsoftonline.com/tenant-42/v2.0").withAudience(CLIENT_ID));
 
-			assertTrue(JWTValidator.checkAudienceAndIssuer(token, config(CLIENT_ID)));
+			assertTrue(JWTValidator.checkAudienceAndIssuer(token, config(CLIENT_ID), () -> settings));
 		}
 
 		@Test
@@ -225,7 +214,7 @@ class JWTValidatorTest
 		{
 			JSONObject auth = config(CLIENT_ID).put("issuer", "");
 
-			assertTrue(JWTValidator.checkAudienceAndIssuer(decode(JWT.create().withIssuer("anyone").withAudience(CLIENT_ID)), auth));
+			assertTrue(JWTValidator.checkAudienceAndIssuer(decode(JWT.create().withIssuer("anyone").withAudience(CLIENT_ID)), auth, () -> settings));
 		}
 
 		@Test
@@ -234,11 +223,11 @@ class JWTValidatorTest
 			JSONObject auth = config(CLIENT_ID).put("issuer", ISSUER);
 
 			assertAll(
-				() -> assertTrue(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience(CLIENT_ID)), auth)),
+				() -> assertTrue(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience(CLIENT_ID)), auth, () -> settings)),
 				() -> assertFalse(JWTValidator.checkAudienceAndIssuer(decode(JWT.create().withIssuer("https://evil.example").withAudience(CLIENT_ID)),
-					auth)),
-				() -> assertFalse(JWTValidator.checkAudienceAndIssuer(decode(JWT.create().withIssuer(ISSUER + "/").withAudience(CLIENT_ID)), auth)),
-				() -> assertFalse(JWTValidator.checkAudienceAndIssuer(decode(JWT.create().withAudience(CLIENT_ID)), auth),
+					auth, () -> settings)),
+				() -> assertFalse(JWTValidator.checkAudienceAndIssuer(decode(JWT.create().withIssuer(ISSUER + "/").withAudience(CLIENT_ID)), auth, () -> settings)),
+				() -> assertFalse(JWTValidator.checkAudienceAndIssuer(decode(JWT.create().withAudience(CLIENT_ID)), auth, () -> settings),
 					"a token without iss does not match a configured issuer"));
 		}
 
@@ -247,7 +236,7 @@ class JWTValidatorTest
 		{
 			JSONObject auth = config(CLIENT_ID).put("issuer", ISSUER);
 
-			assertFalse(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience("other-client")), auth));
+			assertFalse(JWTValidator.checkAudienceAndIssuer(decode(providerToken().withAudience("other-client")), auth, () -> settings));
 		}
 
 		@Test
@@ -258,9 +247,9 @@ class JWTValidatorTest
 
 			assertAll(
 				() -> assertTrue(JWTValidator.checkAudienceAndIssuer(
-					decode(JWT.create().withIssuer("https://login.microsoftonline.com/tenant-42/v2.0").withAudience(CLIENT_ID)), auth)),
+					decode(JWT.create().withIssuer("https://login.microsoftonline.com/tenant-42/v2.0").withAudience(CLIENT_ID)), auth, () -> settings)),
 				() -> assertFalse(JWTValidator.checkAudienceAndIssuer(
-					decode(JWT.create().withIssuer("https://login.microsoftonline.com/other/v2.0").withAudience(CLIENT_ID)), auth)));
+					decode(JWT.create().withIssuer("https://login.microsoftonline.com/other/v2.0").withAudience(CLIENT_ID)), auth, () -> settings)));
 		}
 
 		@Test
@@ -269,7 +258,7 @@ class JWTValidatorTest
 			String issuer = "https://login.microsoftonline.com/%%ms.tenant%%/v2.0";
 			JSONObject auth = config(CLIENT_ID).put("issuer", issuer);
 
-			assertFalse(JWTValidator.checkAudienceAndIssuer(decode(JWT.create().withIssuer(issuer).withAudience(CLIENT_ID)), auth));
+			assertFalse(JWTValidator.checkAudienceAndIssuer(decode(JWT.create().withIssuer(issuer).withAudience(CLIENT_ID)), auth, () -> settings));
 		}
 	}
 
@@ -293,7 +282,7 @@ class JWTValidatorTest
 			verifierReturns(true);
 
 			assertAll(
-				() -> assertTrue(JWTValidator.verifyJWT(decode(providerToken().withAudience(CLIENT_ID)), config(CLIENT_ID))),
+				() -> assertTrue(JWTValidator.verifyJWT(decode(providerToken().withAudience(CLIENT_ID)), config(CLIENT_ID), () -> settings)),
 				() -> assertEquals(JWKS_URI, verifiedWith.get()));
 		}
 
@@ -302,7 +291,7 @@ class JWTValidatorTest
 		{
 			verifierReturns(false);
 
-			assertFalse(JWTValidator.verifyJWT(decode(providerToken().withAudience(CLIENT_ID)), config(CLIENT_ID)));
+			assertFalse(JWTValidator.verifyJWT(decode(providerToken().withAudience(CLIENT_ID)), config(CLIENT_ID), () -> settings));
 			assertEquals(JWKS_URI, verifiedWith.get());
 		}
 
@@ -311,7 +300,7 @@ class JWTValidatorTest
 		{
 			verifierReturns(true);
 
-			assertFalse(JWTValidator.verifyJWT(decode(providerToken().withAudience("other-client")), config(CLIENT_ID)));
+			assertFalse(JWTValidator.verifyJWT(decode(providerToken().withAudience("other-client")), config(CLIENT_ID), () -> settings));
 			assertNull(verifiedWith.get(), "the claims are checked before (and without) the signature check");
 		}
 
@@ -321,7 +310,7 @@ class JWTValidatorTest
 			verifierReturns(true);
 			JSONObject auth = config(CLIENT_ID).put("issuer", ISSUER);
 
-			assertFalse(JWTValidator.verifyJWT(decode(JWT.create().withIssuer("https://evil.example").withAudience(CLIENT_ID)), auth));
+			assertFalse(JWTValidator.verifyJWT(decode(JWT.create().withIssuer("https://evil.example").withAudience(CLIENT_ID)), auth, () -> settings));
 			assertNull(verifiedWith.get());
 		}
 
@@ -333,7 +322,7 @@ class JWTValidatorTest
 			JSONObject auth = new JSONObject().put("clientId", CLIENT_ID);
 			if (!"missing".equals(jwksUri)) auth.put("jwks_uri", jwksUri);
 
-			assertFalse(JWTValidator.verifyJWT(decode(providerToken().withAudience(CLIENT_ID)), auth));
+			assertFalse(JWTValidator.verifyJWT(decode(providerToken().withAudience(CLIENT_ID)), auth, () -> settings));
 			assertNull(verifiedWith.get());
 		}
 	}
@@ -363,7 +352,7 @@ class JWTValidatorTest
 			HttpServletRequest request = requestWithNonceCache(new ConcurrentHashMap<>());
 
 			boolean ok = assertDoesNotThrow(() -> JWTValidator.checkOauthIdToken(LoginResult.needsLogin(), null, AUTHENTICATOR_TYPE.OAUTH,
-				refreshedToken, request, mock(HttpServletResponse.class), "refresh-token", false, config(CLIENT_ID)));
+				refreshedToken, request, mock(HttpServletResponse.class), "refresh-token", false, config(CLIENT_ID), () -> settings));
 
 			assertAll(
 				() -> assertFalse(ok, "the stubbed signature check fails"),
@@ -381,7 +370,7 @@ class JWTValidatorTest
 
 			boolean ok = JWTValidator.checkOauthIdToken(LoginResult.needsLogin(), null, AUTHENTICATOR_TYPE.OAUTH,
 				decode(providerToken().withAudience(CLIENT_ID).withClaim("nonce", "nonce-123")), request, mock(HttpServletResponse.class), null,
-				true, null);
+				true, null, () -> settings);
 
 			assertAll(
 				() -> assertFalse(ok),
@@ -399,7 +388,7 @@ class JWTValidatorTest
 
 			JWTValidator.checkOauthIdToken(LoginResult.needsLogin(), null, AUTHENTICATOR_TYPE.OAUTH,
 				decode(providerToken().withAudience(CLIENT_ID).withClaim("nonce", "nonce-123")), requestWithNonceCache(nonceCache),
-				mock(HttpServletResponse.class), null, true, other);
+				mock(HttpServletResponse.class), null, true, other, () -> settings);
 
 			assertEquals(JWKS_URI, verifiedWith.get(), "with checkNonce the config comes from the nonce cache only");
 		}
@@ -411,7 +400,7 @@ class JWTValidatorTest
 
 			boolean ok = JWTValidator.checkOauthIdToken(LoginResult.needsLogin(), null, AUTHENTICATOR_TYPE.OAUTH,
 				decode(providerToken().withAudience(CLIENT_ID).withClaim("nonce", "unknown")), request, mock(HttpServletResponse.class), null,
-				true, config(CLIENT_ID));
+				true, config(CLIENT_ID), () -> settings);
 
 			assertFalse(ok);
 			assertFalse(verifierCalled.get());
@@ -423,7 +412,7 @@ class JWTValidatorTest
 			HttpServletRequest request = requestWithNonceCache(new ConcurrentHashMap<>());
 
 			boolean ok = assertDoesNotThrow(() -> JWTValidator.checkOauthIdToken(LoginResult.needsLogin(), null, AUTHENTICATOR_TYPE.OAUTH,
-				decode(providerToken().withAudience(CLIENT_ID)), request, mock(HttpServletResponse.class), "refresh-token", false, null));
+				decode(providerToken().withAudience(CLIENT_ID)), request, mock(HttpServletResponse.class), "refresh-token", false, null, () -> settings));
 
 			assertFalse(ok);
 			assertFalse(verifierCalled.get());
@@ -434,7 +423,7 @@ class JWTValidatorTest
 		{
 			boolean ok = JWTValidator.checkOauthIdToken(LoginResult.needsLogin(), null, AUTHENTICATOR_TYPE.OAUTH,
 				decode(providerToken().withAudience("other-client")), requestWithNonceCache(new ConcurrentHashMap<>()),
-				mock(HttpServletResponse.class), "refresh-token", false, config(CLIENT_ID));
+				mock(HttpServletResponse.class), "refresh-token", false, config(CLIENT_ID), () -> settings);
 
 			assertFalse(ok);
 			assertFalse(verifierCalled.get());
@@ -445,7 +434,7 @@ class JWTValidatorTest
 		{
 			boolean ok = JWTValidator.checkOauthIdToken(LoginResult.needsLogin(), null, AUTHENTICATOR_TYPE.OAUTH,
 				decode(JWT.create().withIssuer("svy").withAudience(CLIENT_ID)), requestWithNonceCache(new ConcurrentHashMap<>()),
-				mock(HttpServletResponse.class), null, false, config(CLIENT_ID));
+				mock(HttpServletResponse.class), null, false, config(CLIENT_ID), () -> settings);
 
 			assertFalse(ok);
 			assertFalse(verifierCalled.get());

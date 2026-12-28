@@ -17,8 +17,6 @@
 
 package com.servoy.j2db.server.ngclient;
 
-import static com.servoy.j2db.server.ngclient.AngularIndexPageWriter.addcontentSecurityPolicyHeader;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
@@ -38,6 +36,7 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
@@ -59,6 +58,78 @@ public class AngularIndexPageFilter implements Filter
 	public static final String CLIENT_ENDPOINT = "client";
 	private String indexPage = null;
 
+	void initLoginHandler(ServletContext context)
+	{
+		StatelessLoginHandler.init(context);
+	}
+
+	boolean handleShortSolutionRequest(HttpServletRequest request, HttpServletResponse response) throws IOException
+	{
+		return AngularIndexPageWriter.handleShortSolutionRequest(request, response);
+	}
+
+	Integer getClientNr(String requestURI, HttpServletRequest request)
+	{
+		return AngularIndexPageWriter.getClientNr(requestURI, request);
+	}
+
+	INGClientWebsocketSession getWebsocketSession(HttpSession httpSession, int clientnr)
+	{
+		return (INGClientWebsocketSession)WebsocketSessionManager.getSession(CLIENT_ENDPOINT, httpSession, clientnr);
+	}
+
+	boolean handleMaintenanceMode(HttpServletRequest request, HttpServletResponse response, INGClientWebsocketSession wsSession) throws IOException
+	{
+		return AngularIndexPageWriter.handleMaintenanceMode(request, response, wsSession);
+	}
+
+	boolean isOAuthRequest(HttpServletRequest request)
+	{
+		return OAuthHandler.isOAuthRequest(request);
+	}
+
+	LoginResult handleOauth(HttpServletRequest request, HttpServletResponse response) throws IOException
+	{
+		return OAuthHandler.handleOauth(request, response);
+	}
+
+	String checkForPossibleSavedDeeplink(HttpServletRequest request)
+	{
+		return StatelessLoginUtils.checkForPossibleSavedDeeplink(request);
+	}
+
+	LoginResult mustAuthenticate(HttpServletRequest request, HttpServletResponse response, String solutionName) throws ServletException
+	{
+		return StatelessLoginHandler.mustAuthenticate(request, response, solutionName);
+	}
+
+	void writeLoginPage(HttpServletRequest request, HttpServletResponse response, String solutionName, LoginResult loginResult)
+		throws IOException, ServletException
+	{
+		StatelessLoginHandler.writeLoginPage(request, response, solutionName, loginResult);
+	}
+
+	ContentSecurityPolicyConfig addContentSecurityPolicyHeader(HttpServletRequest request, HttpServletResponse response)
+	{
+		return AngularIndexPageWriter.addcontentSecurityPolicyHeader(request, response, false); // for NG2 remove the unsafe-eval
+	}
+
+	void writeIndexPage(String page, HttpServletRequest request, HttpServletResponse response, String solutionName, String nonce)
+		throws IOException, ServletException
+	{
+		AngularIndexPageWriter.writeIndexPage(page, request, response, solutionName, nonce);
+	}
+
+	boolean handlePossibleCloudRequest(HttpServletRequest request, HttpServletResponse response, String solutionName) throws ServletException
+	{
+		return CloudStatelessAccessManager.handlePossibleCloudRequest(request, response, solutionName);
+	}
+
+	boolean handleDeeplink(HttpServletRequest request, HttpServletResponse response) throws IOException
+	{
+		return AngularIndexPageWriter.handleDeeplink(request, response);
+	}
+
 	@Override
 	public void init(FilterConfig filterConfig) throws ServletException
 	{
@@ -73,7 +144,7 @@ public class AngularIndexPageFilter implements Filter
 		{
 			throw new ServletException(e);
 		}
-		StatelessLoginHandler.init(filterConfig.getServletContext());
+		initLoginHandler(filterConfig.getServletContext());
 //		if (indexPage == null) throw new ServletException("Couldn't read 'WEB-INF/angular-index.html' from the context to get the angular index page");
 	}
 
@@ -96,19 +167,19 @@ public class AngularIndexPageFilter implements Filter
 			if ((requestURI.endsWith("/") || requestURI.endsWith("/" + solutionName) || requestURI.toLowerCase().endsWith("/index.html")) ||
 				requestURI.contains("/svy_oauth/"))
 			{
-				if (AngularIndexPageWriter.handleShortSolutionRequest(request, response))
+				if (handleShortSolutionRequest(request, response))
 				{
 					return;
 				}
 
-				Integer clientnr = AngularIndexPageWriter.getClientNr(requestURI, request);
+				Integer clientnr = getClientNr(requestURI, request);
 				INGClientWebsocketSession wsSession = null;
 				HttpSession httpSession = request.getSession(false);
 				if (clientnr != null && httpSession != null)
 				{
-					wsSession = (INGClientWebsocketSession)WebsocketSessionManager.getSession(CLIENT_ENDPOINT, httpSession, clientnr.intValue());
+					wsSession = getWebsocketSession(httpSession, clientnr.intValue());
 				}
-				if (AngularIndexPageWriter.handleMaintenanceMode(request, response, wsSession))
+				if (handleMaintenanceMode(request, response, wsSession))
 				{
 					return;
 				}
@@ -116,9 +187,9 @@ public class AngularIndexPageFilter implements Filter
 				try
 				{
 					LoginResult showLogin = null;
-					if (OAuthHandler.isOAuthRequest(request))
+					if (isOAuthRequest(request))
 					{
-						showLogin = OAuthHandler.handleOauth(request, response);
+						showLogin = handleOauth(request, response);
 						if (showLogin.isResponseHandled())
 						{
 							return;
@@ -126,7 +197,7 @@ public class AngularIndexPageFilter implements Filter
 						if (showLogin.isAuthenticated())
 						{
 							request.getSession().setAttribute(StatelessLoginHandler.ID_TOKEN, showLogin.getToken());
-							String queryString = StatelessLoginUtils.checkForPossibleSavedDeeplink(request);
+							String queryString = checkForPossibleSavedDeeplink(request);
 							String redirectBasePath = request.getRequestURI().replace("/svy_oauth", "");
 							if (!redirectBasePath.startsWith("/") || redirectBasePath.startsWith("//"))
 							{
@@ -142,12 +213,12 @@ public class AngularIndexPageFilter implements Filter
 					}
 					else
 					{
-						showLogin = StatelessLoginHandler.mustAuthenticate(request, response, solutionName);
+						showLogin = mustAuthenticate(request, response, solutionName);
 					}
 
 					if (!showLogin.isAuthenticated())
 					{
-						StatelessLoginHandler.writeLoginPage(request, response, solutionName, showLogin);
+						writeLoginPage(request, response, solutionName, showLogin);
 						return;
 					}
 					if (showLogin.getToken() != null)
@@ -163,11 +234,11 @@ public class AngularIndexPageFilter implements Filter
 				}
 
 
-				ContentSecurityPolicyConfig contentSecurityPolicyConfig = addcontentSecurityPolicyHeader(request, response, false); // for NG2 remove the unsafe-eval
+				ContentSecurityPolicyConfig contentSecurityPolicyConfig = addContentSecurityPolicyHeader(request, response); // for NG2 remove the unsafe-eval
 				if (this.indexPage != null)
 				{
 					request.getSession(); // now really make a session, we know we are going to render the index page to start a client.
-					AngularIndexPageWriter.writeIndexPage(this.indexPage, req, response, solutionName,
+					writeIndexPage(this.indexPage, req, response, solutionName,
 						contentSecurityPolicyConfig == null ? null : contentSecurityPolicyConfig.getNonce());
 				}
 				else
@@ -183,7 +254,7 @@ public class AngularIndexPageFilter implements Filter
 				}
 				return;
 			}
-			else if (solutionName != null && CloudStatelessAccessManager.handlePossibleCloudRequest(request, response, solutionName))
+			else if (solutionName != null && handlePossibleCloudRequest(request, response, solutionName))
 			{
 				return;
 			}
@@ -192,7 +263,7 @@ public class AngularIndexPageFilter implements Filter
 //				AngularIndexPageWriter.writeStartupJs(request, (HttpServletResponse)servletResponse, solutionName);
 //				return;
 //			}
-			else if (AngularIndexPageWriter.handleDeeplink(request, (HttpServletResponse)servletResponse))
+			else if (handleDeeplink(request, (HttpServletResponse)servletResponse))
 			{
 				return;
 			}

@@ -24,8 +24,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,7 +45,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.MockedStatic;
 import org.sablo.security.ContentSecurityPolicyConfig;
 import org.sablo.websocket.WebsocketSessionManager;
 
@@ -62,36 +63,29 @@ import jakarta.servlet.http.HttpSession;
 
 /**
  * Tests of the request routing of {@link AngularIndexPageFilter}. The page writer, the login handlers and the websocket session lookup the
- * filter delegates to are all static utilities; they are replaced with mockStatic, so only the decisions of the filter itself are tested.
+ * filter delegates to are static utilities. The filter reaches each one through a package-private method, which the tests stub on a mock of the
+ * filter, so only the decisions of the filter itself are tested.
  */
 @SuppressWarnings("nls")
 class AngularIndexPageFilterTest
 {
 	private static final String INDEX_PAGE = "<html>index</html>";
 
-	private MockedStatic<AngularIndexPageWriter> writer;
-	private MockedStatic<StatelessLoginHandler> loginHandler;
-	private MockedStatic<OAuthHandler> oauth;
-	private MockedStatic<CloudStatelessAccessManager> cloud;
-	private MockedStatic<StatelessLoginUtils> loginUtils;
-	private MockedStatic<WebsocketSessionManager> sessions;
 
 	private HttpServletRequest request;
 	private HttpServletResponse response;
 	private HttpSession httpSession;
 	private FilterChain chain;
 	private final StringWriter written = new StringWriter();
-	private final AngularIndexPageFilter filter = new AngularIndexPageFilter();
+	private AngularIndexPageFilter filter;
 
 	@BeforeEach
 	void setUp() throws Exception
 	{
-		writer = mockStatic(AngularIndexPageWriter.class);
-		loginHandler = mockStatic(StatelessLoginHandler.class);
-		oauth = mockStatic(OAuthHandler.class);
-		cloud = mockStatic(CloudStatelessAccessManager.class);
-		loginUtils = mockStatic(StatelessLoginUtils.class);
-		sessions = mockStatic(WebsocketSessionManager.class);
+		// the seams of the filter answer with Mockito defaults; only the routing of init and doFilter runs for real
+		filter = mock(AngularIndexPageFilter.class);
+		doCallRealMethod().when(filter).init(any());
+		doCallRealMethod().when(filter).doFilter(any(), any(), any());
 
 		request = mock(HttpServletRequest.class);
 		response = mock(HttpServletResponse.class);
@@ -102,17 +96,6 @@ class AngularIndexPageFilterTest
 		when(response.getWriter()).thenReturn(new PrintWriter(written, true));
 	}
 
-	@AfterEach
-	void tearDown()
-	{
-		writer.close();
-		loginHandler.close();
-		oauth.close();
-		cloud.close();
-		loginUtils.close();
-		sessions.close();
-	}
-
 	private void initWithIndexPage(String page) throws ServletException
 	{
 		ServletContext context = mock(ServletContext.class);
@@ -121,7 +104,7 @@ class AngularIndexPageFilterTest
 		FilterConfig config = mock(FilterConfig.class);
 		when(config.getServletContext()).thenReturn(context);
 		filter.init(config);
-		loginHandler.verify(() -> StatelessLoginHandler.init(context));
+		verify(filter).initLoginHandler(context);
 	}
 
 	private void requestFor(String uri)
@@ -164,7 +147,7 @@ class AngularIndexPageFilterTest
 
 		assertAll(
 			() -> verify(chain).doFilter(request, response),
-			() -> loginHandler.verify(() -> StatelessLoginHandler.mustAuthenticate(any(), any(), any()), never()));
+			() -> verify(filter, never()).mustAuthenticate(any(), any(), any()));
 	}
 
 	@Test
@@ -182,9 +165,9 @@ class AngularIndexPageFilterTest
 	class IndexPageRequests
 	{
 		@BeforeEach
-		void authenticated()
+		void authenticated() throws Exception
 		{
-			loginHandler.when(() -> StatelessLoginHandler.mustAuthenticate(any(), any(), anyString())).thenReturn(LoginResult.authenticated(null));
+			doReturn(LoginResult.authenticated(null)).when(filter).mustAuthenticate(any(), any(), anyString());
 		}
 
 		@ParameterizedTest
@@ -195,12 +178,12 @@ class AngularIndexPageFilterTest
 			requestFor(uri);
 			ContentSecurityPolicyConfig csp = mock(ContentSecurityPolicyConfig.class);
 			when(csp.getNonce()).thenReturn("nonce1");
-			writer.when(() -> AngularIndexPageWriter.addcontentSecurityPolicyHeader(request, response, false)).thenReturn(csp);
+			doReturn(csp).when(filter).addContentSecurityPolicyHeader(request, response);
 
 			filter.doFilter(request, response, chain);
 
 			assertAll(
-				() -> writer.verify(() -> AngularIndexPageWriter.writeIndexPage(INDEX_PAGE, request, response, "mySol", "nonce1")),
+				() -> verify(filter).writeIndexPage(INDEX_PAGE, request, response, "mySol", "nonce1"),
 				() -> verify(request).getSession(),
 				() -> verify(chain, never()).doFilter(any(), any()));
 		}
@@ -213,7 +196,7 @@ class AngularIndexPageFilterTest
 
 			filter.doFilter(request, response, chain);
 
-			writer.verify(() -> AngularIndexPageWriter.writeIndexPage(INDEX_PAGE, request, response, "a&lt;b&gt;", null));
+			verify(filter).writeIndexPage(INDEX_PAGE, request, response, "a&lt;b&gt;", null);
 		}
 
 		@Test
@@ -227,7 +210,7 @@ class AngularIndexPageFilterTest
 			assertAll(
 				() -> assertEquals("<html><body>No NGClient2 resources exported</body></html>", written.toString()),
 				() -> verify(response).setContentType("text/html"),
-				() -> writer.verify(() -> AngularIndexPageWriter.writeIndexPage(any(), any(), any(), any(), any()), never()));
+				() -> verify(filter, never()).writeIndexPage(any(), any(), any(), any(), any()));
 		}
 
 		@Test
@@ -235,7 +218,7 @@ class AngularIndexPageFilterTest
 		{
 			initWithIndexPage(INDEX_PAGE);
 			requestFor("/solution/mySol/index.html");
-			loginHandler.when(() -> StatelessLoginHandler.mustAuthenticate(any(), any(), anyString())).thenReturn(LoginResult.authenticated("tok"));
+			doReturn(LoginResult.authenticated("tok")).when(filter).mustAuthenticate(any(), any(), anyString());
 
 			filter.doFilter(request, response, chain);
 
@@ -246,12 +229,12 @@ class AngularIndexPageFilterTest
 		void shortSolutionRequestIsHandledByTheWriter() throws Exception
 		{
 			requestFor("/solution/mySol/index.html");
-			writer.when(() -> AngularIndexPageWriter.handleShortSolutionRequest(request, response)).thenReturn(Boolean.TRUE);
+			doReturn(Boolean.TRUE).when(filter).handleShortSolutionRequest(request, response);
 
 			filter.doFilter(request, response, chain);
 
 			assertAll(
-				() -> loginHandler.verify(() -> StatelessLoginHandler.mustAuthenticate(any(), any(), any()), never()),
+				() -> verify(filter, never()).mustAuthenticate(any(), any(), any()),
 				() -> verify(chain, never()).doFilter(any(), any()));
 		}
 
@@ -260,16 +243,16 @@ class AngularIndexPageFilterTest
 		{
 			requestFor("/solution/mySol/index.html");
 			when(request.getSession(false)).thenReturn(httpSession);
-			writer.when(() -> AngularIndexPageWriter.getClientNr(anyString(), any())).thenReturn(Integer.valueOf(2));
+			doReturn(Integer.valueOf(2)).when(filter).getClientNr(anyString(), any());
 			INGClientWebsocketSession wsSession = mock(INGClientWebsocketSession.class);
-			sessions.when(() -> WebsocketSessionManager.getSession(AngularIndexPageFilter.CLIENT_ENDPOINT, httpSession, 2)).thenReturn(wsSession);
-			writer.when(() -> AngularIndexPageWriter.handleMaintenanceMode(request, response, wsSession)).thenReturn(Boolean.TRUE);
+			doReturn(wsSession).when(filter).getWebsocketSession(httpSession, 2);
+			doReturn(Boolean.TRUE).when(filter).handleMaintenanceMode(request, response, wsSession);
 
 			filter.doFilter(request, response, chain);
 
 			assertAll(
-				() -> writer.verify(() -> AngularIndexPageWriter.handleMaintenanceMode(request, response, wsSession)),
-				() -> loginHandler.verify(() -> StatelessLoginHandler.mustAuthenticate(any(), any(), any()), never()));
+				() -> verify(filter).handleMaintenanceMode(request, response, wsSession),
+				() -> verify(filter, never()).mustAuthenticate(any(), any(), any()));
 		}
 
 		@Test
@@ -278,13 +261,13 @@ class AngularIndexPageFilterTest
 			initWithIndexPage(INDEX_PAGE);
 			requestFor("/solution/mySol/index.html");
 			LoginResult needsLogin = LoginResult.needsLogin();
-			loginHandler.when(() -> StatelessLoginHandler.mustAuthenticate(any(), any(), anyString())).thenReturn(needsLogin);
+			doReturn(needsLogin).when(filter).mustAuthenticate(any(), any(), anyString());
 
 			filter.doFilter(request, response, chain);
 
 			assertAll(
-				() -> loginHandler.verify(() -> StatelessLoginHandler.writeLoginPage(request, response, "mySol", needsLogin)),
-				() -> writer.verify(() -> AngularIndexPageWriter.writeIndexPage(any(), any(), any(), any(), any()), never()));
+				() -> verify(filter).writeLoginPage(request, response, "mySol", needsLogin),
+				() -> verify(filter, never()).writeIndexPage(any(), any(), any(), any(), any()));
 		}
 
 		@Test
@@ -292,12 +275,12 @@ class AngularIndexPageFilterTest
 		{
 			initWithIndexPage(INDEX_PAGE);
 			requestFor("/solution/mySol/index.html");
-			loginHandler.when(() -> StatelessLoginHandler.mustAuthenticate(any(), any(), anyString())).thenThrow(new IllegalStateException("login"));
+			doThrow(new IllegalStateException("login")).when(filter).mustAuthenticate(any(), any(), anyString());
 
 			filter.doFilter(request, response, chain);
 
 			assertAll(
-				() -> writer.verify(() -> AngularIndexPageWriter.writeIndexPage(any(), any(), any(), any(), any()), never()),
+				() -> verify(filter, never()).writeIndexPage(any(), any(), any(), any(), any()),
 				() -> verify(chain, never()).doFilter(any(), any()));
 		}
 	}
@@ -308,28 +291,28 @@ class AngularIndexPageFilterTest
 		@BeforeEach
 		void oauthRequest()
 		{
-			oauth.when(() -> OAuthHandler.isOAuthRequest(request)).thenReturn(Boolean.TRUE);
+			doReturn(Boolean.TRUE).when(filter).isOAuthRequest(request);
 		}
 
 		@Test
 		void handledOAuthResponseStopsTheRequest() throws Exception
 		{
 			requestFor("/solution/mySol/svy_oauth/index.html");
-			oauth.when(() -> OAuthHandler.handleOauth(request, response)).thenReturn(LoginResult.handled());
+			doReturn(LoginResult.handled()).when(filter).handleOauth(request, response);
 
 			filter.doFilter(request, response, chain);
 
 			assertAll(
 				() -> verify(response, never()).sendRedirect(anyString()),
-				() -> loginHandler.verify(() -> StatelessLoginHandler.writeLoginPage(any(), any(), any(), any()), never()));
+				() -> verify(filter, never()).writeLoginPage(any(), any(), any(), any()));
 		}
 
 		@Test
 		void authenticatedOAuthRedirectsToThePathWithoutOAuthAndTheSavedDeeplink() throws Exception
 		{
 			requestFor("/solution/mySol/svy_oauth/index.html");
-			oauth.when(() -> OAuthHandler.handleOauth(request, response)).thenReturn(LoginResult.authenticated("tok"));
-			loginUtils.when(() -> StatelessLoginUtils.checkForPossibleSavedDeeplink(request)).thenReturn("a=1");
+			doReturn(LoginResult.authenticated("tok")).when(filter).handleOauth(request, response);
+			doReturn("a=1").when(filter).checkForPossibleSavedDeeplink(request);
 
 			filter.doFilter(request, response, chain);
 
@@ -343,8 +326,8 @@ class AngularIndexPageFilterTest
 		void unsafeDeeplinkIsDropped(String query) throws Exception
 		{
 			requestFor("/solution/mySol/svy_oauth/index.html");
-			oauth.when(() -> OAuthHandler.handleOauth(request, response)).thenReturn(LoginResult.authenticated("tok"));
-			loginUtils.when(() -> StatelessLoginUtils.checkForPossibleSavedDeeplink(request)).thenReturn(query);
+			doReturn(LoginResult.authenticated("tok")).when(filter).handleOauth(request, response);
+			doReturn(query).when(filter).checkForPossibleSavedDeeplink(request);
 
 			filter.doFilter(request, response, chain);
 
@@ -355,7 +338,7 @@ class AngularIndexPageFilterTest
 		void protocolRelativeRedirectPathBecomesTheRoot() throws Exception
 		{
 			requestFor("//solution/mySol/svy_oauth/");
-			oauth.when(() -> OAuthHandler.handleOauth(request, response)).thenReturn(LoginResult.authenticated("tok"));
+			doReturn(LoginResult.authenticated("tok")).when(filter).handleOauth(request, response);
 
 			filter.doFilter(request, response, chain);
 
@@ -367,11 +350,11 @@ class AngularIndexPageFilterTest
 		{
 			requestFor("/solution/mySol/svy_oauth/index.html");
 			LoginResult needsLogin = LoginResult.needsLogin();
-			oauth.when(() -> OAuthHandler.handleOauth(request, response)).thenReturn(needsLogin);
+			doReturn(needsLogin).when(filter).handleOauth(request, response);
 
 			filter.doFilter(request, response, chain);
 
-			loginHandler.verify(() -> StatelessLoginHandler.writeLoginPage(request, response, "mySol", needsLogin));
+			verify(filter).writeLoginPage(request, response, "mySol", needsLogin);
 		}
 	}
 
@@ -382,20 +365,20 @@ class AngularIndexPageFilterTest
 		void cloudRequestIsHandledByTheCloudManager() throws Exception
 		{
 			requestFor("/solution/mySol/svy_cloud/x");
-			cloud.when(() -> CloudStatelessAccessManager.handlePossibleCloudRequest(request, response, "mySol")).thenReturn(Boolean.TRUE);
+			doReturn(Boolean.TRUE).when(filter).handlePossibleCloudRequest(request, response, "mySol");
 
 			filter.doFilter(request, response, chain);
 
 			assertAll(
 				() -> verify(chain, never()).doFilter(any(), any()),
-				() -> writer.verify(() -> AngularIndexPageWriter.handleDeeplink(any(), any()), never()));
+				() -> verify(filter, never()).handleDeeplink(any(), any()));
 		}
 
 		@Test
 		void deeplinkIsHandledByTheWriter() throws Exception
 		{
 			requestFor("/solution/mySol/some/deeplink");
-			writer.when(() -> AngularIndexPageWriter.handleDeeplink(request, response)).thenReturn(Boolean.TRUE);
+			doReturn(Boolean.TRUE).when(filter).handleDeeplink(request, response);
 
 			filter.doFilter(request, response, chain);
 
@@ -411,7 +394,7 @@ class AngularIndexPageFilterTest
 
 			assertAll(
 				() -> verify(chain).doFilter(request, response),
-				() -> writer.verify(() -> AngularIndexPageWriter.addcontentSecurityPolicyHeader(any(), any(), anyBoolean()), never()));
+				() -> verify(filter, never()).addContentSecurityPolicyHeader(any(), any()));
 		}
 	}
 

@@ -3426,8 +3426,8 @@ public class CloudStatelessAccessManagerTest
 
 	/**
 	 * A Servoy Cloud OAuth refresh: the cloud answers both the OAuth config request and the permission request with the same
-	 * response, the provider's token endpoint is replaced by a mocked OAuth service (OAuthUtils.createOauthService is static, so
-	 * mockStatic on this thread) that returns the given id_token, and the signature check by the JWTValidator test hook.
+	 * response, the provider's token endpoint is replaced by a mocked OAuth service (through the createOauthService method of the
+	 * manager, which the test overrides) that returns the given id_token, and the signature check by the JWTValidator test hook.
 	 */
 	private boolean cloudRefreshWithProviderIdToken(JSONObject oauthConfig, String idTokenAudience, LoginResult result,
 		java.util.concurrent.atomic.AtomicBoolean signatureChecked) throws Exception
@@ -3460,11 +3460,17 @@ public class CloudStatelessAccessManagerTest
 			signatureChecked.set(true);
 			return true;
 		});
-		try (MockedStatic<OAuthUtils> oauthUtils = mockStatic(OAuthUtils.class, CALLS_REAL_METHODS))
+		CloudStatelessAccessManager managerWithService = new CloudStatelessAccessManager(cloudSolution)
 		{
-			oauthUtils.when(() -> OAuthUtils.createOauthService(any(HttpServletRequest.class), any(JSONObject.class), anyMap()))
-				.thenReturn(service);
-			return manager.checkPermissions(null, null, false, new SvyID(oldToken), result, createMockRequest());
+			@Override
+			OAuth20Service createOauthService(HttpServletRequest request, JSONObject oauth, Map<String, String> additionalParameters)
+			{
+				return service;
+			}
+		};
+		try
+		{
+			return managerWithService.checkPermissions(null, null, false, new SvyID(oldToken), result, createMockRequest());
 		}
 		finally
 		{

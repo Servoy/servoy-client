@@ -26,6 +26,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
@@ -353,10 +354,18 @@ public class DebugUtils
 
 	public static Set<IFormController>[] getScopesAndFormsToReload(final ClientState clientState, Collection<IPersist> changes)
 	{
+		return getScopesAndFormsToReload(clientState, changes, WebComponentSpecProvider.getSpecProviderState(), ComponentFactory::flushValueList);
+	}
+
+	/**
+	 * The reload decision with the component spec state and the value list flush given by the caller, so that it does not depend on the static
+	 * spec provider and component factory.
+	 */
+	static Set<IFormController>[] getScopesAndFormsToReload(final ClientState clientState, Collection<IPersist> changes,
+		final SpecProviderState specProviderState, BiConsumer<ClientState, ValueList> flushValueList)
+	{
 		Set<IFormController> scopesToReload = new HashSet<IFormController>();
 		final Set<IFormController> formsToReload = new HashSet<IFormController>();
-
-		final SpecProviderState specProviderState = WebComponentSpecProvider.getSpecProviderState();
 
 		final Set<Form> formsUpdated = new HashSet<Form>();
 		for (IPersist persist : changes)
@@ -559,7 +568,7 @@ public class DebugUtils
 			}
 			else if (persist instanceof ValueList)
 			{
-				ComponentFactory.flushValueList(clientState, (ValueList)persist);
+				flushValueList.accept(clientState, (ValueList)persist);
 				List<IFormController> cachedFormControllers = clientState.getFormManager().getCachedFormControllers();
 				for (IFormController formController : cachedFormControllers)
 				{

@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.json.JSONObject;
 import org.owasp.encoder.Encode;
@@ -281,10 +282,27 @@ public class OAuthUtils
 
 	public static OAuth20Service createOauthService(JSONObject auth, Map<String, String> additionalParameters, String serverURL)
 	{
+		return createOauthService(auth, additionalParameters, serverURL, OAuthUtils::serverSettings);
+	}
+
+	/**
+	 * The server settings that %%key%% placeholders of an OAuth config are resolved with.
+	 */
+	static Properties serverSettings()
+	{
+		return ApplicationServerRegistry.get().getServerAccess().getSettings();
+	}
+
+	/**
+	 * The same, with the server settings given by the caller so that it does not depend on the static application server registry.
+	 */
+	static OAuth20Service createOauthService(JSONObject auth, Map<String, String> additionalParameters, String serverURL,
+		Supplier<Properties> serverSettings)
+	{
 		// Resolve %%key%% placeholders before reading any field values
 		try
 		{
-			Properties settings = ApplicationServerRegistry.get().getServerAccess().getSettings();
+			Properties settings = serverSettings.get();
 			// Check for unresolved placeholders BEFORE resolution (on the original auth)
 			List<String> unresolved = OAuthPropertyResolver.findUnresolved(auth, settings);
 			if (!unresolved.isEmpty())
@@ -381,11 +399,16 @@ public class OAuthUtils
 	 */
 	static String resolveOptString(JSONObject auth, String key)
 	{
+		return resolveOptString(auth, key, OAuthUtils::serverSettings);
+	}
+
+	static String resolveOptString(JSONObject auth, String key, Supplier<Properties> serverSettings)
+	{
 		String value = auth.optString(key, "");
 		if (value.isEmpty()) return value;
 		try
 		{
-			Properties settings = ApplicationServerRegistry.get().getServerAccess().getSettings();
+			Properties settings = serverSettings.get();
 			return OAuthPropertyResolver.resolvePlaceholders(value, settings);
 		}
 		catch (Exception e)
@@ -401,7 +424,12 @@ public class OAuthUtils
 	 */
 	static String resolveClientId(JSONObject auth)
 	{
-		return resolveOptString(auth, OAuthParameters.clientId.name());
+		return resolveClientId(auth, OAuthUtils::serverSettings);
+	}
+
+	static String resolveClientId(JSONObject auth, Supplier<Properties> serverSettings)
+	{
+		return resolveOptString(auth, OAuthParameters.clientId.name(), serverSettings);
 	}
 
 	/**
@@ -410,7 +438,12 @@ public class OAuthUtils
 	 */
 	static String resolveIssuer(JSONObject auth)
 	{
-		return resolveOptString(auth, OAuthParameters.issuer.name());
+		return resolveIssuer(auth, OAuthUtils::serverSettings);
+	}
+
+	static String resolveIssuer(JSONObject auth, Supplier<Properties> serverSettings)
+	{
+		return resolveOptString(auth, OAuthParameters.issuer.name(), serverSettings);
 	}
 
 	public static String generateNonce(ServletContext context, JSONObject oauth)

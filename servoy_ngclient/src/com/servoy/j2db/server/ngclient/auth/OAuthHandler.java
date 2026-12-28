@@ -357,6 +357,11 @@ public class OAuthHandler extends AbstractAuthenticatorManager implements IToken
 		return null;
 	}
 
+	OAuth20Service createOauthService(HttpServletRequest request, JSONObject auth, Map<String, String> additionalParameters)
+	{
+		return OAuthUtils.createOauthService(request, auth, additionalParameters);
+	}
+
 	private boolean refreshOAuthTokenIfPossible(LoginResult result, SvyID oldToken, HttpServletRequest request,
 		HttpServletResponse response)
 	{
@@ -367,7 +372,7 @@ public class OAuthHandler extends AbstractAuthenticatorManager implements IToken
 			if (properties != null && properties.has(StatelessLoginHandler.OAUTH_CUSTOM_PROPERTIES))
 			{
 				JSONObject auth = properties.getJSONObject(StatelessLoginHandler.OAUTH_CUSTOM_PROPERTIES);
-				OAuth20Service service = OAuthUtils.createOauthService(request, auth, new HashMap<>());
+				OAuth20Service service = createOauthService(request, auth, new HashMap<>());
 				if (service != null)
 				{
 					try

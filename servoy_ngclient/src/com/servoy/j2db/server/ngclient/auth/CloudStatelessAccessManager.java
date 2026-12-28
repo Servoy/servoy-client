@@ -166,6 +166,11 @@ public class CloudStatelessAccessManager extends AbstractAuthenticatorManager im
 		return super.getLoginHTML(request, customHTML);
 	}
 
+	OAuth20Service createOauthService(HttpServletRequest request, JSONObject oauth, Map<String, String> additionalParameters)
+	{
+		return OAuthUtils.createOauthService(request, oauth, additionalParameters);
+	}
+
 	@Override
 	public boolean checkPermissions(String username, String password, boolean remember, SvyID oldToken,
 		LoginResult result, HttpServletRequest request)
@@ -191,7 +196,7 @@ public class CloudStatelessAccessManager extends AbstractAuthenticatorManager im
 			{
 				provider = oldToken.getStringClaim(CLOUD_OAUTH_ENDPOINT);
 				JSONObject oauth = getOAuthConfigFromTheCloud(solution, request, provider);
-				OAuth20Service service = OAuthUtils.createOauthService(request, oauth, new HashMap<>());
+				OAuth20Service service = createOauthService(request, oauth, new HashMap<>());
 				if (service != null)
 				{
 					try

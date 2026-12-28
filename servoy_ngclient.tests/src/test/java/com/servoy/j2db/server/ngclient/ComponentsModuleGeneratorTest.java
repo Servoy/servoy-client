@@ -47,13 +47,28 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Tests of {@link ComponentsModuleGenerator}. The spec providers are static singletons, replaced with mockStatic.
+ * Tests of {@link ComponentsModuleGenerator}. The spec provider states come in as arguments of the package-private generateComponentsModule()
+ * and through the package-private getServiceSpecProviderState() and getComponentSpecProviderState() of the servlet, which the tests override.
  */
 @SuppressWarnings({ "nls", "unchecked" })
 class ComponentsModuleGeneratorTest
 {
-	private MockedStatic<WebComponentSpecProvider> componentProvider;
-	private MockedStatic<WebServiceSpecProvider> serviceProvider;
+	private SpecProviderState components;
+	private SpecProviderState services;
+	private final ComponentsModuleGenerator generator = new ComponentsModuleGenerator()
+	{
+		@Override
+		SpecProviderState getServiceSpecProviderState()
+		{
+			return services;
+		}
+
+		@Override
+		SpecProviderState getComponentSpecProviderState()
+		{
+			return components;
+		}
+	};
 
 	private static WebObjectSpecification spec(String name, boolean hasDefinition)
 	{
@@ -68,32 +83,20 @@ class ComponentsModuleGeneratorTest
 	{
 		WebObjectSpecification[] componentSpecs = { spec("servoydefault-button", true), spec("titanium-only", false), spec("my-tab-panel", true) };
 		WebObjectSpecification[] serviceSpecs = { spec("my-service", true), spec("sablo-array", true), spec("unused-service", true) };
-		SpecProviderState components = mock(SpecProviderState.class);
+		components = mock(SpecProviderState.class);
 		when(components.getAllWebObjectSpecifications()).thenReturn(componentSpecs);
-		SpecProviderState services = mock(SpecProviderState.class);
+		services = mock(SpecProviderState.class);
 		when(services.getAllWebObjectSpecifications()).thenReturn(serviceSpecs);
 		PackageSpecification<WebObjectSpecification> sablo = mock(PackageSpecification.class);
 		WebObjectSpecification sabloArray = spec("sablo-array", true);
 		when(sablo.getSpecifications()).thenReturn(Map.of("sablo-array", sabloArray));
 		when(services.getWebObjectSpecifications()).thenReturn(Map.of("sablo", sablo));
-
-		componentProvider = mockStatic(WebComponentSpecProvider.class);
-		componentProvider.when(WebComponentSpecProvider::getSpecProviderState).thenReturn(components);
-		serviceProvider = mockStatic(WebServiceSpecProvider.class);
-		serviceProvider.when(WebServiceSpecProvider::getSpecProviderState).thenReturn(services);
-	}
-
-	@AfterEach
-	void tearDown()
-	{
-		componentProvider.close();
-		serviceProvider.close();
 	}
 
 	@Test
 	void allSpecsWithADefinitionBecomeCamelCasedModules()
 	{
-		String module = ComponentsModuleGenerator.generateComponentsModule(null, null).toString();
+		String module = ComponentsModuleGenerator.generateComponentsModule(null, null, services, components).toString();
 
 		assertAll(
 			() -> assertTrue(module.startsWith("angular.module('servoy-components', [ "), module),
@@ -109,7 +112,7 @@ class ComponentsModuleGeneratorTest
 	@Test
 	void onlyTheGivenNamesAndTheSabloServicesAreIncluded()
 	{
-		String module = ComponentsModuleGenerator.generateComponentsModule(Set.of("my-service"), Set.of("my-tab-panel")).toString();
+		String module = ComponentsModuleGenerator.generateComponentsModule(Set.of("my-service"), Set.of("my-tab-panel"), services, components).toString();
 
 		assertAll(
 			() -> assertTrue(module.contains("'myService'"), module),
@@ -128,9 +131,9 @@ class ComponentsModuleGeneratorTest
 		StringWriter written = new StringWriter();
 		when(response.getWriter()).thenReturn(new PrintWriter(written, true));
 
-		new ComponentsModuleGenerator().doGet(request, response);
+		generator.doGet(request, response);
 
-		String expected = ComponentsModuleGenerator.generateComponentsModule(null, null).toString();
+		String expected = ComponentsModuleGenerator.generateComponentsModule(null, null, services, components).toString();
 		assertAll(
 			() -> assertEquals(expected.length(), written.toString().length()),
 			() -> assertTrue(written.toString().contains("'myTabPanel'")),

@@ -1356,20 +1356,15 @@ public class OAuthHandlerTest
 
 	/**
 	 * Runs refreshOAuthTokenIfPossible (through checkUser) with the provider's token endpoint replaced: the OAuth service that
-	 * OAuthUtils.createOauthService builds (a static call, so mockStatic on this thread) returns the given id_token on refresh.
+	 * OAuthUtils.createOauthService builds (through the createOauthService method of the handler, which the test overrides) returns the given id_token on refresh.
 	 */
 	private boolean refreshWithProviderIdToken(String idToken, LoginResult result) throws Exception
 	{
 		OAuth20Service service = refreshingService("provider-refresh-token", idToken);
 		String oldToken = new SvyTokenBuilder(TEST_USERNAME, TEST_USER_UID, TEST_PERMISSIONS)
 			.withRefreshToken("provider-refresh-token").sign();
-		try (MockedStatic<OAuthUtils> oauthUtils = mockStatic(OAuthUtils.class, CALLS_REAL_METHODS))
-		{
-			oauthUtils.when(() -> OAuthUtils.createOauthService(any(HttpServletRequest.class), any(JSONObject.class), anyMap()))
-				.thenReturn(service);
-			return invokeRefreshOAuthTokenIfPossible(mainSolution, result, new SvyID(oldToken), createMockRequestForLoginPage(),
-				createMockResponse());
-		}
+		return newHandler(mainSolution, service).checkUser(null, null, false, new SvyID(oldToken), result, createMockRequestForLoginPage(),
+			createMockResponse());
 	}
 
 	/**
@@ -1498,6 +1493,19 @@ public class OAuthHandlerTest
 	/** the persistence objects of these tests get any name */
 	private static final IValidateName ANY_NAME = (nameToCheck, skipElementUuid, searchContext, sqlRelated) -> {
 	};
+
+	/** a handler whose OAuth service is the given one instead of the one built from the config */
+	private static OAuthHandler newHandler(Solution solution, OAuth20Service service)
+	{
+		return new OAuthHandler(solution)
+		{
+			@Override
+			OAuth20Service createOauthService(HttpServletRequest request, JSONObject auth, Map<String, String> additionalParameters)
+			{
+				return service;
+			}
+		};
+	}
 
 	private boolean invokeRefreshOAuthTokenIfPossible(Solution solution, LoginResult result, SvyID oldToken, HttpServletRequest request,
 		HttpServletResponse response) throws Exception

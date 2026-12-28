@@ -48,7 +48,7 @@ public class ClientFunctionsServlet extends HttpServlet
 		HttpSession httpSession = req.getSession(false);
 		if (clientNr != null && httpSession != null)
 		{
-			IWebsocketSession wsSession = WebsocketSessionManager.getSession(CLIENT_ENDPOINT, httpSession, clientNr.intValue());
+			IWebsocketSession wsSession = getWebsocketSession(httpSession, clientNr.intValue());
 			if (wsSession instanceof INGClientWebsocketSession)
 			{
 				INGApplication client = ((INGClientWebsocketSession)wsSession).getClient();
@@ -74,5 +74,13 @@ public class ClientFunctionsServlet extends HttpServlet
 
 		}
 		resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+	}
+
+	/**
+	 * The websocket session of the client with the given number in the given http session, or null.
+	 */
+	IWebsocketSession getWebsocketSession(HttpSession httpSession, int clientNr)
+	{
+		return WebsocketSessionManager.getSession(CLIENT_ENDPOINT, httpSession, clientNr);
 	}
 }

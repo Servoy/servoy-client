@@ -56,7 +56,6 @@ import com.servoy.j2db.persistence.ChangeHandler;
 import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.server.ngclient.property.TestRepository;
-import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.server.shared.IServiceRegistry;
@@ -71,25 +70,26 @@ import jakarta.servlet.http.HttpSession;
 
 /**
  * Behaviour tests of {@link NGClientEntryFilter} with mocked servlet objects. The application server registry (a static
- * singleton the filter reaches directly) is replaced with mockStatic for every test.
+ * singleton) is reached through seams of the filter, which the tests override.
  */
 @SuppressWarnings("nls")
 class NGClientEntryFilterTest
 {
-	private MockedStatic<ApplicationServerRegistry> registry;
+	private IApplicationServer server;
+	private IServiceRegistry serviceRegistry;
 	private IApplicationServerSingleton applicationServer;
 	private HttpServletRequest request;
 	private HttpServletResponse response;
 	private FilterChain chain;
 	private StringWriter written;
 	private NGClientEntryFilter filter;
+	private INGClientWebsocketSession clientSession;
+	private boolean webEntryInitialised;
 
 	@BeforeEach
 	void setUp() throws Exception
 	{
 		applicationServer = mock(IApplicationServerSingleton.class);
-		registry = mockStatic(ApplicationServerRegistry.class);
-		registry.when(ApplicationServerRegistry::get).thenReturn(applicationServer);
 
 		request = mock(HttpServletRequest.class);
 		response = mock(HttpServletResponse.class);
@@ -100,13 +100,38 @@ class NGClientEntryFilterTest
 		when(request.getContextPath()).thenReturn("");
 		when(request.getDateHeader(anyString())).thenReturn(-1L);
 		when(request.getSession()).thenReturn(mock(HttpSession.class));
-		filter = new NGClientEntryFilter();
-	}
+		filter = new NGClientEntryFilter()
+		{
+			@Override
+			IApplicationServerSingleton getApplicationServerSingleton()
+			{
+				return applicationServer;
+			}
 
-	@AfterEach
-	void tearDown()
-	{
-		registry.close();
+			@Override
+			IApplicationServer lookupApplicationServer()
+			{
+				return server;
+			}
+
+			@Override
+			INGClientWebsocketSession getWebsocketSession(HttpSession httpSession, int clientnr)
+			{
+				return clientnr == 3 ? clientSession : null;
+			}
+
+			@Override
+			void initWebEntry(FilterConfig fc)
+			{
+				webEntryInitialised = true;
+			}
+
+			@Override
+			IServiceRegistry getServiceRegistry()
+			{
+				return serviceRegistry;
+			}
+		};
 	}
 
 	private void requestFor(String uri)
@@ -211,7 +236,7 @@ class NGClientEntryFilterTest
 	@Test
 	void missingSolutionGives404() throws Exception
 	{
-		registry.when(() -> ApplicationServerRegistry.getService(IApplicationServer.class)).thenReturn(mock(IApplicationServer.class));
+		server = mock(IApplicationServer.class);
 		when(applicationServer.getLocalRepository()).thenReturn(mock(IRepository.class));
 		requestFor("/solutions/mySol/index.html");
 
@@ -224,7 +249,6 @@ class NGClientEntryFilterTest
 	@Nested
 	class WithClientSession
 	{
-		private MockedStatic<WebsocketSessionManager> sessions;
 		private FlattenedSolution fs;
 
 		@BeforeEach
@@ -240,14 +264,7 @@ class NGClientEntryFilterTest
 			when(wsSession.getClient()).thenReturn(client);
 			when(request.getSession(false)).thenReturn(mock(HttpSession.class));
 			when(request.getParameter("clientnr")).thenReturn("3");
-			sessions = mockStatic(WebsocketSessionManager.class);
-			sessions.when(() -> WebsocketSessionManager.getSession(eq(WebsocketSessionFactory.CLIENT_ENDPOINT), any(), eq(3))).thenReturn(wsSession);
-		}
-
-		@AfterEach
-		void closeSessions()
-		{
-			sessions.close();
+			clientSession = wsSession;
 		}
 
 		@Test
@@ -305,13 +322,11 @@ class NGClientEntryFilterTest
 	{
 		private ServletContext servletContext;
 		private FilterConfig filterConfig;
-		private MockedStatic<WebComponentSpecProvider> componentSpecs;
-		private MockedStatic<WebServiceSpecProvider> serviceSpecs;
 
 		@BeforeEach
 		void mockConfig()
 		{
-			registry.when(ApplicationServerRegistry::getServiceRegistry).thenReturn(mock(IServiceRegistry.class));
+			serviceRegistry = mock(IServiceRegistry.class);
 			servletContext = mock(ServletContext.class);
 			filterConfig = mock(FilterConfig.class);
 			when(filterConfig.getServletContext()).thenReturn(servletContext);
@@ -319,16 +334,6 @@ class NGClientEntryFilterTest
 				.thenReturn(new ByteArrayInputStream("locations=comp1;comp2".getBytes(StandardCharsets.UTF_8)));
 			when(servletContext.getResourceAsStream("/WEB-INF/services.properties"))
 				.thenReturn(new ByteArrayInputStream("locations=".getBytes(StandardCharsets.UTF_8)));
-			// the spec providers are global singletons; keep them untouched by this init
-			componentSpecs = mockStatic(WebComponentSpecProvider.class);
-			serviceSpecs = mockStatic(WebServiceSpecProvider.class);
-		}
-
-		@AfterEach
-		void closeSpecs()
-		{
-			componentSpecs.close();
-			serviceSpecs.close();
 		}
 
 		@Test
@@ -337,6 +342,7 @@ class NGClientEntryFilterTest
 			filter.init(filterConfig);
 
 			assertAll(
+				() -> assertTrue(webEntryInitialised, "the sablo base init runs after the locations are read"),
 				() -> assertEquals(List.of("comp1", "comp2"), List.of(filter.getWebComponentBundleNames())),
 				() -> assertEquals(0, filter.getServiceBundleNames().length));
 		}
@@ -372,11 +378,6 @@ class NGClientEntryFilterTest
 			when(servletContext.getResource("/WEB-INF/groupid.properties")).thenReturn(groupId.toURI().toURL());
 
 			filter.init(filterConfig);
-			componentSpecs.close();
-			serviceSpecs.close();
-			// back to the real (possibly empty) spec provider state for the contributions lookup
-			componentSpecs = mockStatic(WebComponentSpecProvider.class, org.mockito.Mockito.CALLS_REAL_METHODS);
-			serviceSpecs = mockStatic(WebServiceSpecProvider.class, org.mockito.Mockito.CALLS_REAL_METHODS);
 
 			List<String> css = filter.filterCSSContributions(List.of("my.css"));
 			List<String> js = filter.filterJSContributions(List.of("my.js"));

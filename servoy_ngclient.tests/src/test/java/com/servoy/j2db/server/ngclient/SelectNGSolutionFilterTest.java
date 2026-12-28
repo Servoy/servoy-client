@@ -23,7 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -34,7 +33,6 @@ import java.io.StringWriter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 
 import com.servoy.j2db.IDebugClientHandler;
 import com.servoy.j2db.IDebugNGClient;
@@ -45,7 +43,6 @@ import com.servoy.j2db.persistence.RootObjectMetaData;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.server.ngclient.property.TestRepository;
-import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.util.Settings;
 import com.servoy.j2db.util.UUID;
@@ -55,15 +52,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Tests of {@link SelectNGSolutionFilter} with mocked servlet objects. The application server registry is a static singleton,
- * replaced with mockStatic; the solution browsing setting is removed from the {@link Settings} singleton after each test.
+ * Tests of {@link SelectNGSolutionFilter} with mocked servlet objects. The application server comes in through the package-private
+ * getApplicationServer() of the filter; the solution browsing setting is removed from the {@link Settings} singleton after each test.
  */
 @SuppressWarnings("nls")
 class SelectNGSolutionFilterTest
 {
 	private static final String BROWSING_SETTING = "servoy.allowSolutionBrowsing";
 
-	private MockedStatic<ApplicationServerRegistry> registry;
 	private IApplicationServerSingleton applicationServer;
 	private IRepository repository;
 	private HttpServletRequest request;
@@ -73,7 +69,14 @@ class SelectNGSolutionFilterTest
 	private final TestRepository testRepository = new TestRepository()
 	{
 	};
-	private final SelectNGSolutionFilter filter = new SelectNGSolutionFilter();
+	private final SelectNGSolutionFilter filter = new SelectNGSolutionFilter()
+	{
+		@Override
+		IApplicationServerSingleton getApplicationServer()
+		{
+			return applicationServer;
+		}
+	};
 
 	@BeforeEach
 	void setUp() throws Exception
@@ -81,8 +84,6 @@ class SelectNGSolutionFilterTest
 		applicationServer = mock(IApplicationServerSingleton.class);
 		repository = mock(IRepository.class);
 		when(applicationServer.getLocalRepository()).thenReturn(repository);
-		registry = mockStatic(ApplicationServerRegistry.class);
-		registry.when(ApplicationServerRegistry::get).thenReturn(applicationServer);
 
 		request = mock(HttpServletRequest.class);
 		response = mock(HttpServletResponse.class);
@@ -93,7 +94,6 @@ class SelectNGSolutionFilterTest
 	@AfterEach
 	void tearDown()
 	{
-		registry.close();
 		Settings.getInstance().remove(BROWSING_SETTING);
 	}
 

@@ -82,7 +82,7 @@ class DebugUtilsReloadTest {
 	private ScopesScope scopesScope;
 	private IEventsManager eventsManager;
 	private FoundSetManager foundSetManager;
-	private MockedStatic<WebComponentSpecProvider> specProvider;
+	private final List<ValueList> flushedValueLists = new ArrayList<>();
 	private SpecProviderState specProviderState;
 
 	@BeforeEach
@@ -102,18 +102,11 @@ class DebugUtilsReloadTest {
 		when(client.getEventsManager()).thenReturn(eventsManager);
 		doReturn(foundSetManager).when(client).getFoundSetManager();
 		specProviderState = mock(SpecProviderState.class);
-		specProvider = mockStatic(WebComponentSpecProvider.class);
-		specProvider.when(WebComponentSpecProvider::getSpecProviderState).thenReturn(specProviderState);
-	}
-
-	@AfterEach
-	void tearDown() {
-		specProvider.close();
 	}
 
 	private Set<IFormController>[] run(IPersist... changes) {
 		List<IPersist> list = new ArrayList<>(List.of(changes));
-		return DebugUtils.getScopesAndFormsToReload(client, list);
+		return DebugUtils.getScopesAndFormsToReload(client, list, specProviderState, (c, valueList) -> flushedValueLists.add(valueList));
 	}
 
 	private static IFormController controller(Form form, String dataSource) {
@@ -422,12 +415,10 @@ class DebugUtilsReloadTest {
 		IFormController notUsing = controller(unrelated, null);
 		when(formManager.getCachedFormControllers()).thenReturn(List.of(using, notUsing));
 
-		try (MockedStatic<ComponentFactory> factory = mockStatic(ComponentFactory.class)) {
-			Set<IFormController>[] result = run(valueList);
+		Set<IFormController>[] result = run(valueList);
 
-			factory.verify(() -> ComponentFactory.flushValueList(client, valueList));
-			assertEquals(Set.of(using), result[1]);
-		}
+		assertEquals(List.of(valueList), flushedValueLists);
+		assertEquals(Set.of(using), result[1]);
 	}
 
 	@Test
@@ -441,9 +432,7 @@ class DebugUtilsReloadTest {
 		IFormController using = controller(form, null);
 		when(formManager.getCachedFormControllers()).thenReturn(List.of(using));
 
-		try (MockedStatic<ComponentFactory> factory = mockStatic(ComponentFactory.class)) {
-			assertEquals(Set.of(using), run(valueList)[1]);
-		}
+		assertEquals(Set.of(using), run(valueList)[1]);
 	}
 
 	@Test

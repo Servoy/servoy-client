@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import com.servoy.j2db.J2DBGlobals;
 import com.servoy.j2db.server.ngclient.INGApplication;
 import com.servoy.j2db.server.ngclient.NGClientWebsocketSession;
+import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 
 /**
  * Runnable of the ScriptThread that executes {@link Event} objects.
@@ -75,6 +76,11 @@ public class NGEventDispatcher extends EventDispatcher
 		}
 	}
 
+	boolean isDeveloperStartup()
+	{
+		return ApplicationServerRegistry.get().isDeveloperStartup();
+	}
+
 	@Override
 	protected void handleException(Event event, Throwable t)
 	{
@@ -87,7 +93,7 @@ public class NGEventDispatcher extends EventDispatcher
 		}
 		try
 		{
-			NGClientWebsocketSession.sendInternalError(t);
+			NGClientWebsocketSession.sendInternalError(t, this::isDeveloperStartup);
 		}
 		finally
 		{

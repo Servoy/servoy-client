@@ -56,6 +56,26 @@ public class HeadlessClientFactoryInternal
 	public static ISessionClient createSessionBean(final ServletRequest req, final String solutionname, final String username, final String password,
 		final Object[] solutionOpenMethodArgs) throws Exception
 	{
+		return createSessionBean(req, solutionname, username, password, solutionOpenMethodArgs, ApplicationServerRegistry.get(),
+			(request, user, pass, args, solution) -> new HeadlessClient(request, user, pass, null, args, solution));
+	}
+
+	/**
+	 * Creates the client of a session bean.
+	 */
+	@FunctionalInterface
+	interface HeadlessClientCreator
+	{
+		ISessionClient create(ServletRequest req, String username, String password, Object[] solutionOpenMethodArgs, String solutionName) throws Exception;
+	}
+
+	/**
+	 * The same with the application server singleton and the creation of a (non debug) client given by the caller, so that it does not depend on the
+	 * static application server registry.
+	 */
+	static ISessionClient createSessionBean(final ServletRequest req, final String solutionname, final String username, final String password,
+		final Object[] solutionOpenMethodArgs, final IApplicationServerSingleton as, final HeadlessClientCreator creator) throws Exception
+	{
 		final ISessionClient[] sc = { null };
 		final Exception[] exception = { null };
 		Runnable createSessionBeanRunner = new Runnable()
@@ -64,8 +84,6 @@ public class HeadlessClientFactoryInternal
 			{
 				try
 				{
-					IApplicationServerSingleton as = ApplicationServerRegistry.get();
-
 					boolean nodebug = false;
 					Object[] openArgs = solutionOpenMethodArgs;
 					if (solutionOpenMethodArgs != null && solutionOpenMethodArgs.length != 0 &&
@@ -81,7 +99,7 @@ public class HeadlessClientFactoryInternal
 					}
 					else
 					{
-						sc[0] = new HeadlessClient(req, username, password, null, openArgs, solutionname);
+						sc[0] = creator.create(req, username, password, openArgs, solutionname);
 					}
 					sc[0].setUseLoginSolution(false);
 					sc[0].loadSolution(solutionname);
@@ -127,15 +145,36 @@ public class HeadlessClientFactoryInternal
 
 	public static ISessionClient createImportHookClient(final Solution importHookModule, final IXMLImportUserChannel channel) throws Exception
 	{
+		return createImportHookClient(importHookModule, channel, ApplicationServerRegistry.get(),
+			ApplicationServerRegistry.getService(IApplicationServer.class));
+	}
+
+	/**
+	 * The same with the application server singleton and service given by the caller.
+	 */
+	static ISessionClient createImportHookClient(final Solution importHookModule, final IXMLImportUserChannel channel,
+		final IApplicationServerSingleton givenSingleton, final IApplicationServer givenServer) throws Exception
+	{
 		final String[] loadException = new String[1];
 		// assuming no login and no method args for import hooks
 		SessionClient sc = new SessionClient(null, null, null, null, null, importHookModule.getName())
 		{
 			@Override
+			protected IApplicationServerSingleton getApplicationServerSingleton()
+			{
+				return givenSingleton;
+			}
+
+			@Override
+			protected IApplicationServer lookupApplicationServer()
+			{
+				return givenServer;
+			}
+
+			@Override
 			protected IActiveSolutionHandler createActiveSolutionHandler()
 			{
-				IApplicationServer as = ApplicationServerRegistry.getService(IApplicationServer.class);
-				return new LocalActiveSolutionHandler(as, this)
+				return new LocalActiveSolutionHandler(givenServer, this)
 				{
 					@Override
 					protected Solution loadSolution(RootObjectMetaData solutionDef) throws RemoteException, RepositoryException
@@ -181,7 +220,7 @@ public class HeadlessClientFactoryInternal
 		if (userName != null)
 		{
 			// let the import hook client run with credentials from the logged in user from the admin page.
-			sc.getClientInfo().setUserUid(ApplicationServerRegistry.get().getUserManager().getUserUID(sc.getClientID(), userName));
+			sc.getClientInfo().setUserUid(givenSingleton.getUserManager().getUserUID(sc.getClientID(), userName));
 			sc.getClientInfo().setUserName(userName);
 		}
 		sc.setOutputChannel(channel);

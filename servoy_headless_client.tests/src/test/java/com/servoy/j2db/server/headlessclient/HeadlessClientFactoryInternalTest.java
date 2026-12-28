@@ -51,7 +51,6 @@ import com.servoy.j2db.util.xmlxport.IXMLImportUserChannel;
  * client is created on the calling thread.
  */
 class HeadlessClientFactoryInternalTest {
-	private MockedStatic<ApplicationServerRegistry> registry;
 	private IApplicationServerSingleton singleton;
 	private IApplicationServer server;
 
@@ -66,14 +65,26 @@ class HeadlessClientFactoryInternalTest {
 		IPluginManagerInternal pm = mock(IPluginManagerInternal.class);
 		when(pm.createEfficientCopy(any())).thenReturn(pm);
 		when(singleton.getPluginManager()).thenReturn(pm);
-		registry = mockStatic(ApplicationServerRegistry.class);
-		registry.when(ApplicationServerRegistry::get).thenReturn(singleton);
-		registry.when(() -> ApplicationServerRegistry.getService(IApplicationServer.class)).thenReturn(server);
 	}
 
-	@AfterEach
-	void tearDown() {
-		registry.close();
+	private ISessionClient create(String solution, String user, String password, Object[] args) throws Exception {
+		return HeadlessClientFactoryInternal.createSessionBean(null, solution, user, password, args, singleton, this::newClient);
+	}
+
+	/** a real headless client whose application server lookups answer with the mocks of this test */
+	private ISessionClient newClient(jakarta.servlet.ServletRequest req, String user, String password, Object[] args, String solution)
+			throws Exception {
+		return new HeadlessClient(req, user, password, null, args, solution) {
+			@Override
+			protected IApplicationServerSingleton getApplicationServerSingleton() {
+				return singleton;
+			}
+
+			@Override
+			protected IApplicationServer lookupApplicationServer() {
+				return server;
+			}
+		};
 	}
 
 	@Test
@@ -85,7 +96,7 @@ class HeadlessClientFactoryInternalTest {
 		when(handler.createDebugHeadlessClient(any(), eq("u"), eq("p"), any(), any(), eq("sol")))
 				.thenReturn(debugClient);
 
-		ISessionClient created = HeadlessClientFactoryInternal.createHeadlessClient("sol", "u", "p", null);
+		ISessionClient created = create("sol", "u", "p", null);
 
 		assertSame(debugClient, created);
 		verify(debugClient).setUseLoginSolution(false);
@@ -99,8 +110,7 @@ class HeadlessClientFactoryInternalTest {
 		// the solution does not exist on the (mocked) server: loading fails, the client
 		// must be shut down and the failure thrown
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> HeadlessClientFactoryInternal.createHeadlessClient("sol", "u", "p",
-						new Object[] { "arg", "nodebug" }));
+				() -> create("sol", "u", "p", new Object[] { "arg", "nodebug" }));
 
 		assertTrue(e.getMessage().contains("sol"));
 		verify(singleton, never()).getDebugClientHandler();
@@ -111,7 +121,7 @@ class HeadlessClientFactoryInternalTest {
 		when(singleton.isDeveloperStartup()).thenReturn(false);
 
 		assertThrows(IllegalArgumentException.class,
-				() -> HeadlessClientFactoryInternal.createSessionBean(null, "unknown", null, null, null));
+				() -> create("unknown", null, null, null));
 
 		verify(server).getSolutionDefinition(eq("unknown"), anyInt());
 		verify(singleton, never()).getDebugClientHandler();
@@ -127,7 +137,7 @@ class HeadlessClientFactoryInternalTest {
 		org.mockito.Mockito.doThrow(new IllegalStateException("load failed")).when(debugClient).loadSolution("sol");
 
 		assertThrows(IllegalStateException.class,
-				() -> HeadlessClientFactoryInternal.createHeadlessClient("sol", null, null, null));
+				() -> create("sol", null, null, null));
 
 		verify(debugClient).shutDown(true);
 	}
@@ -139,7 +149,7 @@ class HeadlessClientFactoryInternalTest {
 		IXMLImportUserChannel channel = mock(IXMLImportUserChannel.class);
 
 		assertThrows(IllegalArgumentException.class,
-				() -> HeadlessClientFactoryInternal.createImportHookClient(hook, channel));
+				() -> HeadlessClientFactoryInternal.createImportHookClient(hook, channel, singleton, server));
 
 		verify(server).getSolutionDefinition(eq("hook"), anyInt());
 	}
@@ -155,7 +165,7 @@ class HeadlessClientFactoryInternalTest {
 		when(userManager.getUserUID("client-1", "admin")).thenReturn("uid-admin");
 
 		assertThrows(IllegalArgumentException.class,
-				() -> HeadlessClientFactoryInternal.createImportHookClient(hook, channel));
+				() -> HeadlessClientFactoryInternal.createImportHookClient(hook, channel, singleton, server));
 
 		verify(userManager).getUserUID("client-1", "admin");
 	}

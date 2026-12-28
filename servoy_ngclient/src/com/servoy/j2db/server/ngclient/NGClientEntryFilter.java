@@ -53,6 +53,8 @@ import com.servoy.j2db.server.ngclient.template.FormTemplateGenerator;
 import com.servoy.j2db.server.ngclient.template.JSTemplateGenerator;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServer;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
+import com.servoy.j2db.server.shared.IServiceRegistry;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.Settings;
 
@@ -150,12 +152,40 @@ public class NGClientEntryFilter extends WebEntry
 		super(CLIENT_ENDPOINT);
 	}
 
+	IApplicationServerSingleton getApplicationServerSingleton()
+	{
+		return ApplicationServerRegistry.get();
+	}
+
+	IApplicationServer lookupApplicationServer()
+	{
+		return ApplicationServerRegistry.getService(IApplicationServer.class);
+	}
+
+	/**
+	 * The init of the sablo base class: it registers the websocket session factory and initialises the spec providers, which are static singletons.
+	 */
+	void initWebEntry(FilterConfig fc) throws ServletException
+	{
+		super.init(fc);
+	}
+
+	INGClientWebsocketSession getWebsocketSession(HttpSession httpSession, int clientnr)
+	{
+		return (INGClientWebsocketSession)WebsocketSessionManager.getSession(CLIENT_ENDPOINT, httpSession, clientnr);
+	}
+
+	IServiceRegistry getServiceRegistry()
+	{
+		return ApplicationServerRegistry.getServiceRegistry();
+	}
+
 	@Override
 	public void init(final FilterConfig fc) throws ServletException
 	{
-		ApplicationServerRegistry.getServiceRegistry().registerService(IMessagesRecorder.class, new MessageRecorder());
+		getServiceRegistry().registerService(IMessagesRecorder.class, new MessageRecorder());
 		// when started in developer - init is done in the ResourceProvider filter
-		if (!ApplicationServerRegistry.get().isDeveloperStartup())
+		if (!getApplicationServerSingleton().isDeveloperStartup())
 		{
 			try
 			{
@@ -221,7 +251,7 @@ public class NGClientEntryFilter extends WebEntry
 				}
 			}
 
-			super.init(fc);
+			initWebEntry(fc);
 		}
 	}
 
@@ -311,7 +341,7 @@ public class NGClientEntryFilter extends WebEntry
 						HttpSession httpSession = request.getSession(false);
 						if (clientnr != null && httpSession != null)
 						{
-							wsSession = (INGClientWebsocketSession)WebsocketSessionManager.getSession(CLIENT_ENDPOINT, httpSession, clientnr.intValue());
+							wsSession = getWebsocketSession(httpSession, clientnr.intValue());
 						}
 						FlattenedSolution fs = null;
 						boolean closeFS = false;
@@ -324,13 +354,13 @@ public class NGClientEntryFilter extends WebEntry
 							try
 							{
 								closeFS = true;
-								IApplicationServer as = ApplicationServerRegistry.getService(IApplicationServer.class);
+								IApplicationServer as = lookupApplicationServer();
 								if (AngularIndexPageWriter.applicationServerUnavailable(response, as))
 								{
 									return;
 								}
 
-								SolutionMetaData solutionMetaData = (SolutionMetaData)ApplicationServerRegistry.get().getLocalRepository()
+								SolutionMetaData solutionMetaData = (SolutionMetaData)getApplicationServerSingleton().getLocalRepository()
 									.getRootObjectMetaData(
 										solutionName, SOLUTIONS);
 								if (AngularIndexPageWriter.solutionMissing(response, solutionName, solutionMetaData))
@@ -343,7 +373,7 @@ public class NGClientEntryFilter extends WebEntry
 									@Override
 									public IRepository getRepository()
 									{
-										return ApplicationServerRegistry.get().getLocalRepository();
+										return getApplicationServerSingleton().getLocalRepository();
 									}
 								});
 							}
@@ -529,7 +559,7 @@ public class NGClientEntryFilter extends WebEntry
 		String uri = request.getRequestURI();
 		if (uri != null && uri.endsWith(".recording"))
 		{
-			IMessagesRecorder recorder = ApplicationServerRegistry.get().getService(IMessagesRecorder.class);
+			IMessagesRecorder recorder = getApplicationServerSingleton().getService(IMessagesRecorder.class);
 			int index = uri.lastIndexOf('/');
 			CharSequence message = recorder.getMessage(StringEscapeUtils.escapeHtml4(uri.substring(index + 1, uri.length() - 10)));
 			if (message != null)
@@ -816,7 +846,7 @@ public class NGClientEntryFilter extends WebEntry
 			allIndexJS.addAll(appendGroupIdRequestParamToUrls(asList(INDEX_SERVOY_JS)));
 			allIndexJS.addAll(appendGroupIdRequestParamToUrls(jsContributions));
 		}
-		if (ApplicationServerRegistry.get().isDeveloperStartup()) allIndexJS.add("js/debug.js");
+		if (getApplicationServerSingleton().isDeveloperStartup()) allIndexJS.add("js/debug.js");
 		return allIndexJS;
 	}
 

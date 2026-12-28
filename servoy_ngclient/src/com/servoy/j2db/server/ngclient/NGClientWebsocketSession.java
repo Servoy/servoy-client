@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
@@ -612,10 +613,18 @@ public class NGClientWebsocketSession extends BaseWebsocketSession implements IN
 	 */
 	public static void sendInternalError(Throwable e)
 	{
+		sendInternalError(e, () -> ApplicationServerRegistry.get().isDeveloperStartup());
+	}
+
+	/**
+	 * Same as {@link #sendInternalError(Throwable)}, with the developer check given by the caller. It is only asked when there is a window to send the error to.
+	 */
+	public static void sendInternalError(Throwable e, BooleanSupplier developerStartup)
+	{
 		if (CurrentWindow.exists() && CurrentWindow.get().getEndpoint().hasSession())
 		{
 			Map<String, String> internalError = new HashMap<>();
-			if (ApplicationServerRegistry.get().isDeveloperStartup())
+			if (developerStartup.getAsBoolean())
 			{
 				StringWriter stackTrace = new StringWriter();
 				e.printStackTrace(new PrintWriter(stackTrace));

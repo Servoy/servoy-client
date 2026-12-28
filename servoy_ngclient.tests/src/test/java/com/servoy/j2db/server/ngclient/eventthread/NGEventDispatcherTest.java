@@ -74,6 +74,7 @@ class NGEventDispatcherTest
 	private INGApplication client;
 	private INGClientWebsocketSession session;
 	private NGEventDispatcher dispatcher;
+	private boolean developerStartup;
 
 	@BeforeEach
 	void setUp()
@@ -85,7 +86,14 @@ class NGEventDispatcherTest
 		when(session.getWindows()).thenReturn(new ArrayList<>());
 		when(client.getWebsocketSession()).thenReturn(session);
 		when(client.getRuntimeWindowManager()).thenReturn(mock(NGRuntimeWindowManager.class));
-		dispatcher = new NGEventDispatcher(client);
+		dispatcher = new NGEventDispatcher(client)
+		{
+			@Override
+			boolean isDeveloperStartup()
+			{
+				return developerStartup;
+			}
+		};
 		when(session.getEventDispatcher()).thenReturn(dispatcher);
 	}
 
@@ -162,14 +170,8 @@ class NGEventDispatcherTest
 		NGEvent event = (NGEvent)dispatcher.createEvent(null, IEventDispatcher.EVENT_LEVEL_DEFAULT);
 		CurrentWindow.set(null);
 
-		IApplicationServerSingleton applicationServer = mock(IApplicationServerSingleton.class);
-		when(applicationServer.isDeveloperStartup()).thenReturn(true);
-		try (MockedStatic<ApplicationServerRegistry> registry = mockStatic(ApplicationServerRegistry.class))
-		{
-			registry.when(ApplicationServerRegistry::get).thenReturn(applicationServer);
-
-			dispatcher.handleException(event, new IllegalStateException("boom"));
-		}
+		developerStartup = true;
+		dispatcher.handleException(event, new IllegalStateException("boom"));
 
 		@SuppressWarnings("unchecked")
 		ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
@@ -194,12 +196,7 @@ class NGEventDispatcherTest
 		when(session.getClientService("$sessionService")).thenReturn(sessionService);
 		CurrentWindow.set(window);
 
-		try (MockedStatic<ApplicationServerRegistry> registry = mockStatic(ApplicationServerRegistry.class))
-		{
-			registry.when(ApplicationServerRegistry::get).thenReturn(mock(IApplicationServerSingleton.class));
-
-			dispatcher.handleException(null, new IllegalStateException("boom"));
-		}
+		dispatcher.handleException(null, new IllegalStateException("boom"));
 
 		@SuppressWarnings("unchecked")
 		ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);

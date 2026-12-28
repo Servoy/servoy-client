@@ -25,6 +25,9 @@ import java.security.interfaces.RSAPublicKey;
 import java.util.List;
 import java.util.Map;
 
+import java.util.Properties;
+import java.util.function.Supplier;
+
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,6 +56,7 @@ public class JWTValidator
 {
 	static final Logger log = LoggerFactory.getLogger("stateless.login");
 
+	// Test hook, kept on purpose: the signature check is reached through static entry points (handleOauth, checkOauthIdToken) with no instance to override.
 	private static java.util.function.BiPredicate<DecodedJWT, String> jwtVerifier = null;
 
 	/**
@@ -80,13 +84,21 @@ public class JWTValidator
 	 */
 	public static boolean verifyJWT(DecodedJWT decodedJWT, JSONObject auth) throws MalformedURLException
 	{
+		return verifyJWT(decodedJWT, auth, OAuthUtils::serverSettings);
+	}
+
+	/**
+	 * The same, with the server settings that resolve the %%key%% placeholders of the config given by the caller.
+	 */
+	static boolean verifyJWT(DecodedJWT decodedJWT, JSONObject auth, Supplier<Properties> serverSettings) throws MalformedURLException
+	{
 		String jwks_uri = auth.optString(OAuthParameters.jwks_uri.name(), null);
 		if (jwks_uri == null || jwks_uri.isEmpty())
 		{
 			log.error("The jwks_uri is missing.");
 			return false;
 		}
-		if (!checkAudienceAndIssuer(decodedJWT, auth))
+		if (!checkAudienceAndIssuer(decodedJWT, auth, serverSettings))
 		{
 			return false;
 		}
@@ -128,7 +140,12 @@ public class JWTValidator
 	 */
 	static boolean checkAudienceAndIssuer(DecodedJWT decodedJWT, JSONObject auth)
 	{
-		String clientId = OAuthUtils.resolveClientId(auth);
+		return checkAudienceAndIssuer(decodedJWT, auth, OAuthUtils::serverSettings);
+	}
+
+	static boolean checkAudienceAndIssuer(DecodedJWT decodedJWT, JSONObject auth, Supplier<Properties> serverSettings)
+	{
+		String clientId = OAuthUtils.resolveClientId(auth, serverSettings);
 		if (clientId.isEmpty() || OAuthPropertyResolver.PLACEHOLDER.matcher(clientId).find())
 		{
 			log.error("Cannot verify the id_token: the clientId of the OAuth config is missing or has an unresolved %%key%% placeholder.");
@@ -146,7 +163,7 @@ public class JWTValidator
 		}
 		if (auth.has(OAuthParameters.issuer.name()) && !auth.optString(OAuthParameters.issuer.name(), "").isEmpty())
 		{
-			String issuer = OAuthUtils.resolveIssuer(auth);
+			String issuer = OAuthUtils.resolveIssuer(auth, serverSettings);
 			if (OAuthPropertyResolver.PLACEHOLDER.matcher(issuer).find())
 			{
 				log.error("Cannot verify the id_token: the issuer of the OAuth config has an unresolved %%key%% placeholder.");
@@ -188,6 +205,17 @@ public class JWTValidator
 		DecodedJWT decodedJWT, HttpServletRequest request, HttpServletResponse response, String refreshToken, boolean checkNonce,
 		JSONObject oauthConfig)
 	{
+		return checkOauthIdToken(result, solution, authenticator, decodedJWT, request, response, refreshToken, checkNonce, oauthConfig,
+			OAuthUtils::serverSettings);
+	}
+
+	/**
+	 * The same, with the server settings that resolve the %%key%% placeholders of the OAuth config.
+	 */
+	static boolean checkOauthIdToken(LoginResult result, Solution solution, AUTHENTICATOR_TYPE authenticator,
+		DecodedJWT decodedJWT, HttpServletRequest request, HttpServletResponse response, String refreshToken, boolean checkNonce,
+		JSONObject oauthConfig, Supplier<Properties> serverSettings)
+	{
 		if (!"svy".equals(decodedJWT.getIssuer()))
 		{
 			JSONObject auth;
@@ -215,7 +243,7 @@ public class JWTValidator
 			{
 				try
 				{
-					if (verifyJWT(decodedJWT, auth))
+					if (verifyJWT(decodedJWT, auth, serverSettings))
 					{
 						Boolean remember = Boolean.valueOf("offline".equals(auth.optString("access_type")));
 						String payload = new String(java.util.Base64.getUrlDecoder().decode(decodedJWT.getPayload()));

@@ -19,6 +19,7 @@ package com.servoy.j2db.server.ngclient;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -31,7 +32,9 @@ import static org.mockito.Mockito.when;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -46,31 +49,38 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * Tests of {@link ClientFunctionsServlet}. The websocket session lookup is a static call, replaced with mockStatic.
+ * Tests of {@link ClientFunctionsServlet}. The websocket session comes in through the package-private getWebsocketSession()
+ * of the servlet, which the tests override.
  */
 @SuppressWarnings("nls")
 class ClientFunctionsServletTest
 {
-	private MockedStatic<WebsocketSessionManager> sessions;
 	private HttpServletRequest request;
 	private HttpServletResponse response;
 	private final StringWriter written = new StringWriter();
-	private final ClientFunctionsServlet servlet = new ClientFunctionsServlet();
+	/** the session the servlet finds, null when there is none */
+	private IWebsocketSession foundSession;
+	/** the client numbers the servlet asked a session for */
+	private final List<Integer> lookups = new ArrayList<>();
+	private HttpSession lookedUpIn;
+	private final ClientFunctionsServlet servlet = new ClientFunctionsServlet()
+	{
+		@Override
+		IWebsocketSession getWebsocketSession(HttpSession httpSession, int clientNr)
+		{
+			lookedUpIn = httpSession;
+			lookups.add(Integer.valueOf(clientNr));
+			return foundSession;
+		}
+	};
 
 	@BeforeEach
 	void setUp() throws Exception
 	{
-		sessions = mockStatic(WebsocketSessionManager.class);
 		request = mock(HttpServletRequest.class);
 		response = mock(HttpServletResponse.class);
 		when(response.getWriter()).thenReturn(new PrintWriter(written, true));
 		when(request.getRequestURI()).thenReturn("/solution/mySol/4/clientfunctions.js");
-	}
-
-	@AfterEach
-	void tearDown()
-	{
-		sessions.close();
 	}
 
 	@Test
@@ -84,7 +94,7 @@ class ClientFunctionsServletTest
 		when(client.getClientFunctions()).thenReturn(functions);
 		INGClientWebsocketSession wsSession = mock(INGClientWebsocketSession.class);
 		when(wsSession.getClient()).thenReturn(client);
-		sessions.when(() -> WebsocketSessionManager.getSession(WebsocketSessionFactory.CLIENT_ENDPOINT, httpSession, 4)).thenReturn(wsSession);
+		foundSession = wsSession;
 
 		servlet.doGet(request, response);
 
@@ -96,7 +106,9 @@ class ClientFunctionsServletTest
 			() -> assertTrue(js.endsWith("})();\n"), js),
 			() -> verify(response).setContentType("text/javascript"),
 			() -> verify(response).setContentLength(js.length()),
-			() -> verify(response, never()).sendError(anyInt()));
+			() -> verify(response, never()).sendError(anyInt()),
+			() -> assertEquals(List.of(4), lookups),
+			() -> assertSame(httpSession, lookedUpIn));
 	}
 
 	@Test
@@ -113,8 +125,7 @@ class ClientFunctionsServletTest
 	void sessionThatIsNotAnNGClientSessionGivesNotFound() throws Exception
 	{
 		when(request.getSession(false)).thenReturn(mock(HttpSession.class));
-		sessions.when(() -> WebsocketSessionManager.getSession(eq(WebsocketSessionFactory.CLIENT_ENDPOINT), any(), eq(4)))
-			.thenReturn(mock(IWebsocketSession.class));
+		foundSession = mock(IWebsocketSession.class);
 
 		servlet.doGet(request, response);
 
@@ -131,6 +142,6 @@ class ClientFunctionsServletTest
 
 		assertAll(
 			() -> verify(response).sendError(HttpServletResponse.SC_NOT_FOUND),
-			() -> sessions.verify(() -> WebsocketSessionManager.getSession(any(), any(HttpSession.class), anyInt()), never()));
+			() -> assertTrue(lookups.isEmpty(), "no session lookup without a client number"));
 	}
 }

@@ -304,23 +304,15 @@ class AngularIndexPageWriterTest
 	@Nested
 	class MaintenanceMode
 	{
-		private MockedStatic<ApplicationServerRegistry> registry;
 		private IDataServer dataServer;
+		private IApplicationServerSingleton as;
 
 		@BeforeEach
 		void mockRegistry()
 		{
 			dataServer = mock(IDataServer.class);
-			IApplicationServerSingleton as = mock(IApplicationServerSingleton.class);
+			as = mock(IApplicationServerSingleton.class);
 			when(as.getDataServer()).thenReturn(dataServer);
-			registry = mockStatic(ApplicationServerRegistry.class);
-			registry.when(ApplicationServerRegistry::get).thenReturn(as);
-		}
-
-		@AfterEach
-		void closeRegistry()
-		{
-			registry.close();
 		}
 
 		@Test
@@ -328,7 +320,7 @@ class AngularIndexPageWriterTest
 		{
 			when(dataServer.isInServerMaintenanceMode()).thenReturn(true);
 
-			assertTrue(AngularIndexPageWriter.handleMaintenanceMode(request, response, null));
+			assertTrue(AngularIndexPageWriter.handleMaintenanceMode(request, response, null, as));
 			verify(response).setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
 			assertTrue(written.toString().contains("maintenance mode"));
 		}
@@ -339,27 +331,27 @@ class AngularIndexPageWriterTest
 			when(dataServer.isInServerMaintenanceMode()).thenReturn(true);
 			when(request.getSession(false)).thenReturn(mock(HttpSession.class));
 
-			assertFalse(AngularIndexPageWriter.handleMaintenanceMode(request, response, null));
+			assertFalse(AngularIndexPageWriter.handleMaintenanceMode(request, response, null, as));
 		}
 
 		@Test
 		void notInMaintenanceMode() throws Exception
 		{
-			assertFalse(AngularIndexPageWriter.handleMaintenanceMode(request, response, null));
+			assertFalse(AngularIndexPageWriter.handleMaintenanceMode(request, response, null, as));
 			verify(response, never()).setStatus(anyInt());
 		}
 
 		@Test
 		void existingClientIsLetThrough() throws Exception
 		{
-			assertFalse(AngularIndexPageWriter.handleMaintenanceMode(request, response, mock(INGClientWebsocketSession.class)));
+			assertFalse(AngularIndexPageWriter.handleMaintenanceMode(request, response, mock(INGClientWebsocketSession.class), as));
 			verify(dataServer, never()).isInServerMaintenanceMode();
 		}
 
 		@Test
 		void indexPageWithoutApplicationServerWrites503() throws Exception
 		{
-			// ApplicationServerRegistry.getService is mocked to return null: no application server
+			// no service registry is set in the test JVM, so there is no application server
 			when(request.getRequestURI()).thenReturn("/solution/mySol/index.html");
 			AngularIndexPageWriter.writeIndexPage("<html></html>", request, response, "mySol", null);
 

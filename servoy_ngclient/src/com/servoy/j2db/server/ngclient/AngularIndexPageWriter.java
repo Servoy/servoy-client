@@ -53,6 +53,7 @@ import com.servoy.j2db.scripting.StartupArguments;
 import com.servoy.j2db.server.headlessclient.util.HCUtils;
 import com.servoy.j2db.server.ngclient.auth.SvyID;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.Pair;
@@ -509,8 +510,14 @@ public class AngularIndexPageWriter
 	protected static boolean handleMaintenanceMode(HttpServletRequest request, HttpServletResponse response, INGClientWebsocketSession wsSession)
 		throws IOException
 	{
+		return handleMaintenanceMode(request, response, wsSession, ApplicationServerRegistry.get());
+	}
+
+	static boolean handleMaintenanceMode(HttpServletRequest request, HttpServletResponse response, INGClientWebsocketSession wsSession,
+		IApplicationServerSingleton applicationServer) throws IOException
+	{
 		boolean maintenanceMode = wsSession == null //
-			&& ApplicationServerRegistry.get().getDataServer().isInServerMaintenanceMode() //
+			&& applicationServer.getDataServer().isInServerMaintenanceMode() //
 			// when there is a http session, let the new client go through, otherwise another
 			// client from the same browser may be killed by a load balancer
 			&& request.getSession(false) == null;

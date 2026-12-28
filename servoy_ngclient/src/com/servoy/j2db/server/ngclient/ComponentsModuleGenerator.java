@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.sablo.specification.SpecProviderState;
 import org.sablo.specification.WebComponentSpecProvider;
 import org.sablo.specification.WebObjectSpecification;
 import org.sablo.specification.WebServiceSpecProvider;
@@ -49,9 +50,25 @@ public class ComponentsModuleGenerator extends HttpServlet
 	{
 		resp.setContentType("text/javascript");
 		HTTPUtils.checkAndSetUnmodified(req, resp, System.currentTimeMillis());
-		StringBuilder sb = generateComponentsModule(null, null);
+		StringBuilder sb = generateComponentsModule(null, null, getServiceSpecProviderState(), getComponentSpecProviderState());
 		resp.setContentLength(sb.length());
 		resp.getWriter().write(sb.toString());
+	}
+
+	/**
+	 * The spec provider state of the services.
+	 */
+	SpecProviderState getServiceSpecProviderState()
+	{
+		return WebServiceSpecProvider.getSpecProviderState();
+	}
+
+	/**
+	 * The spec provider state of the components.
+	 */
+	SpecProviderState getComponentSpecProviderState()
+	{
+		return WebComponentSpecProvider.getSpecProviderState();
 	}
 
 	private static Set<String> getAllNames(WebObjectSpecification[] allWebSpecifications, Set<String> namesToBeIncluded)
@@ -68,6 +85,16 @@ public class ComponentsModuleGenerator extends HttpServlet
 	@SuppressWarnings("nls")
 	public static StringBuilder generateComponentsModule(Set<String> services, Set<String> components)
 	{
+		return generateComponentsModule(services, components, WebServiceSpecProvider.getSpecProviderState(), WebComponentSpecProvider.getSpecProviderState());
+	}
+
+	/**
+	 * Same as the public method, with the spec provider states of the services and of the components given.
+	 */
+	@SuppressWarnings("nls")
+	static StringBuilder generateComponentsModule(Set<String> services, Set<String> components, SpecProviderState serviceState,
+		SpecProviderState componentState)
+	{
 		Set<String> servicesIncludingOnesServedFromJARSInWarDeployment = null;
 		if (services != null)
 		{
@@ -75,13 +102,12 @@ public class ComponentsModuleGenerator extends HttpServlet
 			// so add those needed services (array/custom object/object types for example) to this module so they are found by the system even in (default) optimized/wro grouped war mode
 			servicesIncludingOnesServedFromJARSInWarDeployment = new HashSet<>(services);
 			servicesIncludingOnesServedFromJARSInWarDeployment
-				.addAll(WebServiceSpecProvider.getSpecProviderState().getWebObjectSpecifications().get("sablo").getSpecifications().keySet());
+				.addAll(serviceState.getWebObjectSpecifications().get("sablo").getSpecifications().keySet());
 		}
 
 		StringBuilder sb = new StringBuilder("angular.module('servoy-components', [ ");
-		generateModules(sb,
-			getAllNames(WebServiceSpecProvider.getSpecProviderState().getAllWebObjectSpecifications(), servicesIncludingOnesServedFromJARSInWarDeployment));
-		generateModules(sb, getAllNames(WebComponentSpecProvider.getSpecProviderState().getAllWebObjectSpecifications(), components));
+		generateModules(sb, getAllNames(serviceState.getAllWebObjectSpecifications(), servicesIncludingOnesServedFromJARSInWarDeployment));
+		generateModules(sb, getAllNames(componentState.getAllWebObjectSpecifications(), components));
 		sb.setLength(sb.length() - 1);
 		sb.append("]);");
 		return sb;
