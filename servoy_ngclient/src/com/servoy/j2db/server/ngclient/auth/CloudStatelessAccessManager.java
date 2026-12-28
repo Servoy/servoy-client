@@ -65,7 +65,6 @@ import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.Solution.AUTHENTICATOR_TYPE;
 import com.servoy.j2db.server.ngclient.AngularIndexPageWriter;
 import com.servoy.j2db.server.ngclient.StatelessLoginHandler;
-import com.servoy.j2db.server.ngclient.auth.OAuthUtils.OAuthParameters;
 import com.servoy.j2db.util.Pair;
 import com.servoy.j2db.util.Utils;
 
@@ -201,7 +200,7 @@ public class CloudStatelessAccessManager extends AbstractAuthenticatorManager im
 						OpenIdOAuth2AccessToken token = (OpenIdOAuth2AccessToken)service.refreshAccessToken(refresh_token);
 						String id_token = token.getOpenIdToken();
 						DecodedJWT decodedJWT = JWT.decode(id_token);
-						if (!JWTValidator.verifyJWT(decodedJWT, oauth.getString(OAuthParameters.jwks_uri.name())))
+						if (!JWTValidator.verifyJWT(decodedJWT, oauth))
 						{
 							return false;
 						}
