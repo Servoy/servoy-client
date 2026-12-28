@@ -90,7 +90,7 @@ class BasicFormControllerLoadDataTest {
 		serverProxies.put("_sv_inmem", InMemFoundSetFixture.inMemServer());
 		solution.setServerProxies(serverProxies);
 		application = (IApplication) fsm.getApplication();
-		org.mockito.Mockito.when(application.getFormManager()).thenReturn(HeadlessTestFormController.FORM_MANAGER);
+		HeadlessTestFormController.useFormManager(application);
 	}
 
 	@AfterEach

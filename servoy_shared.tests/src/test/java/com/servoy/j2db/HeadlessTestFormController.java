@@ -60,6 +60,16 @@ public class HeadlessTestFormController extends BasicFormController {
 	 */
 	public static final IBasicFormManager FORM_MANAGER = formManager();
 
+	/**
+	 * Gives the application the shared form manager. The manager is read before the
+	 * stubbing starts: its first use creates and stubs it, which must not happen
+	 * inside the thenReturn of another stubbing.
+	 */
+	public static void useFormManager(IApplication application) {
+		IBasicFormManager manager = FORM_MANAGER;
+		when(application.getFormManager()).thenReturn(manager);
+	}
+
 	private static IBasicFormManager formManager() {
 		IBasicFormManager manager = mock(IBasicFormManager.class);
 		when(manager.isFormEnabled(anyString())).thenReturn(Boolean.TRUE);

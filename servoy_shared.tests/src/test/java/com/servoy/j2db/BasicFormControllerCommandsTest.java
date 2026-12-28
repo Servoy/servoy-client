@@ -99,7 +99,7 @@ class BasicFormControllerCommandsTest {
 
 		engine = fixture.useRealScriptEngine();
 		application = (IApplication) fsm.getApplication();
-		org.mockito.Mockito.when(application.getFormManager()).thenReturn(HeadlessTestFormController.FORM_MANAGER);
+		HeadlessTestFormController.useFormManager(application);
 	}
 
 	private static ScriptMethod method(Form form, String name) throws Exception {

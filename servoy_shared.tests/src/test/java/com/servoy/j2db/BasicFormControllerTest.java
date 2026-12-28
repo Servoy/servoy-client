@@ -102,7 +102,7 @@ class BasicFormControllerTest {
 
 		engine = fixture.useRealScriptEngine();
 		application = (IApplication) fsm.getApplication();
-		org.mockito.Mockito.when(application.getFormManager()).thenReturn(HeadlessTestFormController.FORM_MANAGER);
+		HeadlessTestFormController.useFormManager(application);
 		controller = new HeadlessTestFormController(application, application.getFlattenedSolution().getForm("items"),
 				"items");
 		controller.init();

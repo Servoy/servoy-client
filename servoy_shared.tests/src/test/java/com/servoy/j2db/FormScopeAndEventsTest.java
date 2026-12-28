@@ -121,7 +121,7 @@ class FormScopeAndEventsTest {
 
 		engine = fixture.useRealScriptEngine();
 		application = (IApplication) fsm.getApplication();
-		org.mockito.Mockito.when(application.getFormManager()).thenReturn(HeadlessTestFormController.FORM_MANAGER);
+		HeadlessTestFormController.useFormManager(application);
 		controller = newController();
 		js = controller.initForJSUsage();
 		controller.loadAllRecordsImpl(false);
