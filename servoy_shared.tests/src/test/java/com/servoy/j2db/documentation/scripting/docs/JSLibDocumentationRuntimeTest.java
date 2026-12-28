@@ -53,6 +53,10 @@ import org.mozilla.javascript.Scriptable;
  * the in operator and typeof look for child elements, so for XML and XMLList
  * the own property names of the prototype are checked as well.
  * <p>
+ * The names are the behaviour under test here: the test compares the names that the stubs document with the names that
+ * the runtime has, so reading the stubs by reflection and looking names up in the script is the point, not a shortcut.
+ * </p>
+ * <p>
  * This package has stub classes named String, Object, Number, Math, Date, Map,
  * Set, Function and Boolean, so the java.lang ones are imported explicitly and
  * the stubs are named by their full name.

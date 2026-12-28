@@ -32,8 +32,15 @@ import org.mozilla.javascript.NativeJavaMethod;
 import org.mozilla.javascript.ScriptableObject;
 
 /**
- * @author jcomp
+ * How {@link InstanceJavaMembers} turns the methods of a java class into script members (getters and setters become
+ * properties, the js_ prefix and the annotations decide what is a method, a field or hidden), checked on
+ * {@link BeanTestObject}.
+ * <p>
+ * The method and field names are written as text on purpose: the naming rules (get/set/is, js_, jsFunction_) are the
+ * behaviour under test, not a way to reach a member.
+ * </p>
  *
+ * @author jcomp
  */
 public class ServoyJavaMembersTest
 {

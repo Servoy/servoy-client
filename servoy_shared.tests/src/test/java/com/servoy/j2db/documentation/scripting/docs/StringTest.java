@@ -33,6 +33,10 @@ import org.junit.jupiter.params.provider.MethodSource;
  * reflection (InstanceJavaMembers, QualifiedDocumentationName, the documentation generator). So the test checks each
  * variant they rely on, not how many there are: a new variant must not break it.
  * </p>
+ * <p>
+ * The name js_replaceAll and its parameter types are written as text and read by reflection on purpose: that name and
+ * those signatures are the contract with the code that reads the stub, so they are the behaviour under test.
+ * </p>
  * Note: in this package {@code String} is the documentation stub, not {@code java.lang.String}.
  */
 @SuppressWarnings("nls")
