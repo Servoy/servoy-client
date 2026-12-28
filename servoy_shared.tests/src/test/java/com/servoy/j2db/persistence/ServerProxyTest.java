@@ -132,11 +132,10 @@ class ServerProxyTest {
 
 	@Test
 	void theCachedTablesSurviveSerialization() throws Exception {
-		IServer serializable = mock(IServer.class, org.mockito.Mockito.withSettings().serializable());
-		when(serializable.getTable(org.mockito.ArgumentMatchers.any())).thenReturn(orders);
-		when(serializable.getInitializedTables()).thenReturn(Map.of());
-		ServerProxy original = new ServerProxy(serializable);
-		original.getTable("orders");
+		// no server is serialized: the cache is filled from another proxy, and the copy has no server to fall back on
+		proxy.getTable("orders");
+		ServerProxy original = new ServerProxy(null);
+		original.combineTables(proxy);
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
 			out.writeObject(original);
