@@ -633,7 +633,7 @@ public class NGClientEntryFilter extends WebEntry
 	{
 		Map<String, Object> variableSubstitution = new HashMap<>();
 
-		variableSubstitution.put("solution", solutionName);
+		variableSubstitution.put("solution", fs.getSolution().getName());
 		variableSubstitution.put("clientnr", clientnr);
 
 		variableSubstitution.put("contextPath", Settings.getInstance().getProperty("servoy.context.path", request.getContextPath() + '/'));
