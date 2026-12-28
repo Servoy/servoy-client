@@ -54,6 +54,7 @@ import com.servoy.j2db.scripting.IExecutingEnviroment;
 import com.servoy.j2db.scripting.ScriptEngine;
 import com.servoy.j2db.scripting.StartupArguments;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.server.shared.WebCredentials;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.ServoyException;
@@ -109,7 +110,7 @@ public abstract class AbstractApplication extends ClientState implements IApplic
 		try
 		{
 			String port = "";
-			int webServerPort = ApplicationServerRegistry.get().getWebServerPort();
+			int webServerPort = getApplicationServerSingleton().getWebServerPort();
 			if (webServerPort > 0)
 			{
 				port = ":" + webServerPort;
@@ -244,10 +245,18 @@ public abstract class AbstractApplication extends ClientState implements IApplic
 		}
 	}
 
+	/**
+	 * The application server singleton this client runs in.
+	 */
+	IApplicationServerSingleton getApplicationServerSingleton()
+	{
+		return ApplicationServerRegistry.get();
+	}
+
 	@Override
 	protected void createPluginManager()
 	{
-		pluginManager = ApplicationServerRegistry.get().getPluginManager().createEfficientCopy(this);
+		pluginManager = getApplicationServerSingleton().getPluginManager().createEfficientCopy(this);
 		pluginManager.init();
 		pluginManager.initClientPlugins(this, (IClientPluginAccess)(pluginAccess = createClientPluginAccess()));
 		((FoundSetManager)getFoundSetManager()).setColumnManangers(pluginManager.getColumnValidatorManager(), pluginManager.getColumnConverterManager(),
@@ -499,11 +508,11 @@ public abstract class AbstractApplication extends ClientState implements IApplic
 			{
 				properties = new Properties();
 				Messages.invalidConnection = false;
-				Messages.loadMessagesFromDatabaseInternal(null, ApplicationServerRegistry.get().getClientId(), getSettings(), getDataServer(), getRepository(),
+				Messages.loadMessagesFromDatabaseInternal(null, getApplicationServerSingleton().getClientId(), getSettings(), getDataServer(), getRepository(),
 					properties, loc, getFoundSetManager());
 				if (getSolution() != null) //must be sure that solution is loaded, app might retrieve system messages, before solution loaded!
 				{
-					Messages.loadMessagesFromDatabaseInternal(getSolution().getI18nDataSource(), ApplicationServerRegistry.get().getClientId(), getSettings(),
+					Messages.loadMessagesFromDatabaseInternal(getSolution().getI18nDataSource(), getApplicationServerSingleton().getClientId(), getSettings(),
 						getDataServer(), getRepository(), properties, loc, getFoundSetManager());
 					messages.put(loc, properties);
 				}

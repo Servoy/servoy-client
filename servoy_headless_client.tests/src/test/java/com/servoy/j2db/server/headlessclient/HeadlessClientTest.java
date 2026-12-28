@@ -41,7 +41,6 @@ import com.servoy.j2db.server.shared.IClientManager;
  * application server is replaced by mocks (see {@link SessionClientTest}).
  */
 class HeadlessClientTest {
-	private MockedStatic<ApplicationServerRegistry> registry;
 	private IApplicationServerSingleton singleton;
 	private IApplicationServer server;
 
@@ -56,19 +55,26 @@ class HeadlessClientTest {
 		IPluginManagerInternal pm = mock(IPluginManagerInternal.class);
 		when(pm.createEfficientCopy(any())).thenReturn(pm);
 		when(singleton.getPluginManager()).thenReturn(pm);
-		registry = mockStatic(ApplicationServerRegistry.class);
-		registry.when(ApplicationServerRegistry::get).thenReturn(singleton);
-		registry.when(() -> ApplicationServerRegistry.getService(IApplicationServer.class)).thenReturn(server);
 	}
 
-	@AfterEach
-	void tearDown() {
-		registry.close();
+	/** a client on the mocked application server: the seams of the client are overridden, no static registry is needed */
+	private HeadlessClient newClient() throws Exception {
+		return new HeadlessClient(null, "u", "p", null, null, "sol") {
+			@Override
+			IApplicationServerSingleton getApplicationServerSingleton() {
+				return singleton;
+			}
+
+			@Override
+			IApplicationServer lookupApplicationServer() {
+				return server;
+			}
+		};
 	}
 
 	@Test
 	void closeSolutionWithoutSolutionSucceedsAndResetsClientState() throws Exception {
-		HeadlessClient client = new HeadlessClient(null, "u", "p", null, null, "sol");
+		HeadlessClient client = newClient();
 		client.putClientProperty("k", "v");
 
 		assertTrue(client.closeSolution(true, null));
@@ -79,7 +85,7 @@ class HeadlessClientTest {
 
 	@Test
 	void closeSolutionRunsOnTheCallingThreadUnderTheExecutionLock() throws Exception {
-		HeadlessClient client = new HeadlessClient(null, "u", "p", null, null, "sol");
+		HeadlessClient client = newClient();
 		assertTrue(client.closeSolution(false));
 		assertFalse(client.isExecutionLocked());
 	}

@@ -324,7 +324,7 @@ public class SessionClient extends AbstractApplication implements ISessionClient
 		{
 			registered = super.registerClient(uc); // when registered is false, client is registered but with a trial license
 			// access the server directly to mark the client as local
-			ApplicationServerRegistry.get().setServerProcess(getClientID());
+			getApplicationServerSingleton().setServerProcess(getClientID());
 		}
 		catch (final ApplicationException e)
 		{
@@ -454,13 +454,21 @@ public class SessionClient extends AbstractApplication implements ISessionClient
 		return new HeadlessFormManager(this, new DummyMainContainer(this));
 	}
 
+	/**
+	 * The application server service this client connects to.
+	 */
+	IApplicationServer lookupApplicationServer()
+	{
+		return ApplicationServerRegistry.getService(IApplicationServer.class);
+	}
+
 	//overridden ssl-rmi seems not to work localy
 	@Override
 	protected boolean startApplicationServerConnection()
 	{
 		try
 		{
-			applicationServer = ApplicationServerRegistry.getService(IApplicationServer.class);
+			applicationServer = lookupApplicationServer();
 			return true;
 		}
 		catch (Exception ex)

@@ -84,9 +84,21 @@ class SessionClientTest {
 	 * SessionClient with the two managers that need a real solution replaced by
 	 * mocks.
 	 */
-	static class TestClient extends SessionClient {
+	/** an inner class: the seams below are called by the constructor of SessionClient, when only the fields of the test exist yet */
+	class TestClient extends SessionClient {
 		TestClient(HttpServletRequest req) throws Exception {
 			super(req, "user", "pass", "method", new Object[] { "arg" }, "mySolution");
+		}
+
+		@Override
+		IApplicationServerSingleton getApplicationServerSingleton() {
+			return singleton;
+		}
+
+		@Override
+		IApplicationServer lookupApplicationServer() {
+			if (lookupFailure != null) throw lookupFailure;
+			return server;
 		}
 
 		@Override
@@ -104,7 +116,8 @@ class SessionClientTest {
 		}
 	}
 
-	private MockedStatic<ApplicationServerRegistry> registry;
+	/** when set, the lookup of the application server fails with it */
+	private RuntimeException lookupFailure;
 	private IApplicationServerSingleton singleton;
 	private IApplicationServer server;
 	private IClientHost host;
@@ -121,14 +134,6 @@ class SessionClientTest {
 		IPluginManagerInternal pm = mock(IPluginManagerInternal.class);
 		when(pm.createEfficientCopy(any())).thenReturn(pm);
 		when(singleton.getPluginManager()).thenReturn(pm);
-		registry = mockStatic(ApplicationServerRegistry.class);
-		registry.when(ApplicationServerRegistry::get).thenReturn(singleton);
-		registry.when(() -> ApplicationServerRegistry.getService(IApplicationServer.class)).thenReturn(server);
-	}
-
-	@AfterEach
-	void tearDown() {
-		registry.close();
 	}
 
 	private TestClient newClient() throws Exception {
@@ -232,8 +237,7 @@ class SessionClientTest {
 
 	@Test
 	void missingApplicationServerServiceIsReportedAndRegistrationFails() {
-		registry.when(() -> ApplicationServerRegistry.getService(IApplicationServer.class))
-				.thenThrow(new IllegalStateException("no server"));
+		lookupFailure = new IllegalStateException("no server");
 
 		assertThrows(ApplicationException.class, this::newClient);
 	}

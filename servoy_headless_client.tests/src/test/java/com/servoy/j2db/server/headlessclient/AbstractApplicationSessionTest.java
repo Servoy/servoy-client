@@ -50,9 +50,21 @@ import com.servoy.j2db.util.ServoyException;
  * tested through a {@link SessionClient} on a mocked application server.
  */
 class AbstractApplicationSessionTest {
-	static class TestClient extends SessionClient {
+	/** an inner class: the seams below are called by the constructor of SessionClient, when only the fields of the test exist yet */
+	class TestClient extends SessionClient {
 		TestClient() throws Exception {
 			super(null, "user", "pass", null, null, "sol");
+		}
+
+		@Override
+		IApplicationServerSingleton getApplicationServerSingleton() {
+			return singleton;
+		}
+
+		@Override
+		IApplicationServer lookupApplicationServer() {
+			if (lookupFailure != null) throw lookupFailure;
+			return server;
 		}
 
 		@Override
@@ -66,7 +78,8 @@ class AbstractApplicationSessionTest {
 		}
 	}
 
-	private MockedStatic<ApplicationServerRegistry> registry;
+	/** when set, the lookup of the application server fails with it */
+	private RuntimeException lookupFailure;
 	private IApplicationServerSingleton singleton;
 	private IApplicationServer server;
 	private IClientHost host;
@@ -82,14 +95,6 @@ class AbstractApplicationSessionTest {
 		IPluginManagerInternal pm = mock(IPluginManagerInternal.class);
 		when(pm.createEfficientCopy(any())).thenReturn(pm);
 		when(singleton.getPluginManager()).thenReturn(pm);
-		registry = mockStatic(ApplicationServerRegistry.class);
-		registry.when(ApplicationServerRegistry::get).thenReturn(singleton);
-		registry.when(() -> ApplicationServerRegistry.getService(IApplicationServer.class)).thenReturn(server);
-	}
-
-	@AfterEach
-	void tearDown() {
-		registry.close();
 	}
 
 	@Test
