@@ -1937,13 +1937,18 @@ public final class Utils
 		}
 	}
 
-	public static String calculateMD5HashBase64(String password)
+	/**
+	 * Calculates the MD5 hash of the given input (UTF-8) and returns it base64 encoded.
+	 * MD5 is cryptographically broken: use this only for non-security hashing (ids, pk hashes, the public JSUtils MD5 API)
+	 * and never to hash or store credentials.
+	 */
+	public static String calculateMD5HashBase64(String input)
 	{
 		String result = null;
 		try
 		{
 			MessageDigest md = MessageDigest.getInstance("MD5"); //$NON-NLS-1$
-			byte[] hash = md.digest(password.getBytes("UTF-8")); //$NON-NLS-1$
+			byte[] hash = md.digest(input.getBytes("UTF-8")); //$NON-NLS-1$
 			result = encodeBASE64(hash).trim();
 		}
 		catch (Exception e)
@@ -2025,6 +2030,11 @@ public final class Utils
 		return calculateMD5HashBase64(input);
 	}
 
+	/**
+	 * Calculates the MD5 hash of the given input and returns it as base16 (hex).
+	 * MD5 is cryptographically broken: use this only for non-security hashing (ids, pk hashes, the public JSUtils MD5 API)
+	 * and never to hash or store credentials.
+	 */
 	public static String calculateMD5HashBase16(String input)
 	{
 		String result = null;

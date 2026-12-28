@@ -182,6 +182,10 @@ public class CryptUtils
 	 *             for decryption use {@link #fileDecryption(File, String)}.
 	 *             This method uses MD5 key derivation and AES/ECB — both cryptographically weak.
 	 *             It is kept only to support legacy-format decryption inside {@link #fileDecryption}.
+	 *             <p>
+	 *             This is intentionally kept so that <code>.servoy</code> solution exports encrypted before the AES-GCM format
+	 *             (files without the "SENC" header) can still be imported (see {@link #fileDecryption}, used by the solution import wizard).
+	 *             It must not be used for new encryption. Removing it means old encrypted exports can no longer be imported, which is a product decision.
 	 */
 	@Deprecated
 	public static Cipher createCipher(String passwd, int mode) throws Exception
@@ -218,6 +222,8 @@ public class CryptUtils
 	}
 
 	// Backward compatibility: MD5-derived key, AES/ECB — used only for files encrypted before the AES-GCM migration
+	// Intentionally kept so that old encrypted .servoy exports (no "SENC" header) can still be imported; never use it to encrypt new data.
+	// Removing it is a product decision, because those old exports could then no longer be imported.
 	private static byte[] decryptLegacy(byte[] data, String password) throws Exception
 	{
 		return createCipher(password, Cipher.DECRYPT_MODE).doFinal(data);
