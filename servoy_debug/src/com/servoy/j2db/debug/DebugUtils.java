@@ -71,6 +71,7 @@ import com.servoy.j2db.server.ngclient.NGClient;
 import com.servoy.j2db.server.ngclient.NGRuntimeWindowManager;
 import com.servoy.j2db.server.ngclient.WebFormUI;
 import com.servoy.j2db.server.ngclient.component.WebFormController;
+import com.servoy.j2db.server.ngclient.INGClientWebsocketSession;
 import com.servoy.j2db.server.ngclient.eventthread.NGClientWebsocketSessionWindows;
 import com.servoy.j2db.server.ngclient.property.types.FormComponentPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.MenuPropertyType;
@@ -669,6 +670,16 @@ public class DebugUtils
 	 */
 	public static void reloadForms(NGClient client, Collection<IFormController> forms, boolean forcePageReload)
 	{
+		reloadForms(client, forms, forcePageReload, NGClientWebsocketSessionWindows::new);
+	}
+
+	/**
+	 * Seam: the same as {@link #reloadForms(NGClient, Collection, boolean)}, with the windows of the session made by the given factory.
+	 * A test passes a mock, because the real windows need a connected websocket session.
+	 */
+	static void reloadForms(NGClient client, Collection<IFormController> forms, boolean forcePageReload,
+		java.util.function.Function<INGClientWebsocketSession, WebsocketSessionWindows> windowsFactory)
+	{
 		boolean reload = forcePageReload;
 		if (forms != null && forms.size() > 0)
 		{
@@ -722,7 +733,7 @@ public class DebugUtils
 		}
 		if (reload)
 		{
-			WebsocketSessionWindows allendpoints = new NGClientWebsocketSessionWindows(client.getWebsocketSession());
+			WebsocketSessionWindows allendpoints = windowsFactory.apply(client.getWebsocketSession());
 			allendpoints.executeAsyncServiceCall(client.getWebsocketSession().getClientService(NGRuntimeWindowManager.WINDOW_SERVICE), "reload", null, null);
 			try
 			{

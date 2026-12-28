@@ -11,7 +11,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,6 +19,7 @@ import static org.mockito.Mockito.withSettings;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -26,8 +27,8 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedConstruction;
 import org.mozilla.javascript.Function;
+import org.sablo.eventthread.WebsocketSessionWindows;
 import org.sablo.specification.PropertyDescription;
 import org.sablo.specification.SpecProviderState;
 import org.sablo.specification.WebComponentSpecProvider;
@@ -66,7 +67,6 @@ import com.servoy.j2db.server.ngclient.NGClient;
 import com.servoy.j2db.server.ngclient.NGRuntimeWindowManager;
 import com.servoy.j2db.server.ngclient.WebFormUI;
 import com.servoy.j2db.server.ngclient.component.WebFormController;
-import com.servoy.j2db.server.ngclient.eventthread.NGClientWebsocketSessionWindows;
 import com.servoy.j2db.server.ngclient.property.types.MenuPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.RelationPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.ValueListPropertyType;
@@ -465,8 +465,14 @@ class DebugUtilsReloadTest {
 	private NGClient ngClient;
 	private INGFormManager ngFormManager;
 	private INGClientWebsocketSession session;
+	private WebsocketSessionWindows windows;
+
+	private void reload(Collection<IFormController> forms, boolean forcePageReload) {
+		DebugUtils.reloadForms(ngClient, forms, forcePageReload, windowsSession -> windows);
+	}
 
 	private void setUpNgClient() {
+		windows = mock(WebsocketSessionWindows.class);
 		ngClient = mock(NGClient.class);
 		ngFormManager = mock(INGFormManager.class);
 		session = mock(INGClientWebsocketSession.class);
@@ -477,12 +483,9 @@ class DebugUtilsReloadTest {
 	@Test
 	void reloadFormsWithoutFormsAndNoForceDoesNothing() {
 		setUpNgClient();
-		try (MockedConstruction<NGClientWebsocketSessionWindows> windows = mockConstruction(
-				NGClientWebsocketSessionWindows.class)) {
-			DebugUtils.reloadForms(ngClient, Collections.emptyList(), false);
-			DebugUtils.reloadForms(ngClient, null, false);
-			assertTrue(windows.constructed().isEmpty());
-		}
+		reload(Collections.emptyList(), false);
+		reload(null, false);
+		verifyNoInteractions(windows);
 	}
 
 	@Test
@@ -490,27 +493,21 @@ class DebugUtilsReloadTest {
 		setUpNgClient();
 		org.sablo.websocket.IClientService windowService = mock(org.sablo.websocket.IClientService.class);
 		when(session.getClientService(NGRuntimeWindowManager.WINDOW_SERVICE)).thenReturn(windowService);
-		try (MockedConstruction<NGClientWebsocketSessionWindows> windows = mockConstruction(
-				NGClientWebsocketSessionWindows.class)) {
-			DebugUtils.reloadForms(ngClient, null, true);
+		reload(null, true);
 
-			NGClientWebsocketSessionWindows created = windows.constructed().get(0);
-			verify(created).executeAsyncServiceCall(windowService, "reload", null, null);
-			verify(created).flush();
-		}
+		verify(windows).executeAsyncServiceCall(windowService, "reload", null, null);
+		verify(windows).flush();
 	}
 
 	@Test
 	void reloadFormsReportsFlushFailure() throws Exception {
 		setUpNgClient();
 		IOException failure = new IOException("flush");
-		try (MockedConstruction<NGClientWebsocketSessionWindows> windows = mockConstruction(
-				NGClientWebsocketSessionWindows.class,
-				(mock, ctx) -> doThrow(failure).when(mock).flush())) {
-			DebugUtils.reloadForms(ngClient, null, true);
+		doThrow(failure).when(windows).flush();
 
-			verify(ngClient).reportError("error sending changes to the client", failure);
-		}
+		reload(null, true);
+
+		verify(ngClient).reportError("error sending changes to the client", failure);
 	}
 
 	@Test
@@ -523,17 +520,14 @@ class DebugUtilsReloadTest {
 		when(controller.isDestroyed()).thenReturn(false);
 		when(ngFormManager.getCachedFormControllers()).thenReturn(List.of(controller));
 
-		try (MockedConstruction<NGClientWebsocketSessionWindows> windows = mockConstruction(
-				NGClientWebsocketSessionWindows.class)) {
-			DebugUtils.reloadForms(ngClient, List.<IFormController>of(controller), false);
+		reload(List.<IFormController>of(controller), false);
 
-			verify(formUI).clearCachedFormElements();
-			verify(controller).notifyVisible(eq(false), anyList(), eq(true));
-			verify(controller).initFormUI();
-			verify(controller).forceExecuteOnLoadMethod();
-			verify(controller).notifyVisible(eq(true), anyList(), eq(true));
-			verify(windows.constructed().get(0)).flush();
-		}
+		verify(formUI).clearCachedFormElements();
+		verify(controller).notifyVisible(eq(false), anyList(), eq(true));
+		verify(controller).initFormUI();
+		verify(controller).forceExecuteOnLoadMethod();
+		verify(controller).notifyVisible(eq(true), anyList(), eq(true));
+		verify(windows).flush();
 	}
 
 	@Test
@@ -546,15 +540,12 @@ class DebugUtilsReloadTest {
 		when(destroyed.isDestroyed()).thenReturn(true);
 		when(ngFormManager.getCachedFormControllers()).thenReturn(Collections.emptyList());
 
-		try (MockedConstruction<NGClientWebsocketSessionWindows> windows = mockConstruction(
-				NGClientWebsocketSessionWindows.class)) {
-			DebugUtils.reloadForms(ngClient, List.<IFormController>of(hidden, destroyed), false);
+		reload(List.<IFormController>of(hidden, destroyed), false);
 
-			verify(hidden).initFormUI();
-			verify(hidden, never()).forceExecuteOnLoadMethod();
-			verify(hidden, never()).notifyVisible(anyBoolean(), anyList(), anyBoolean());
-			verify(destroyed, never()).initFormUI();
-		}
+		verify(hidden).initFormUI();
+		verify(hidden, never()).forceExecuteOnLoadMethod();
+		verify(hidden, never()).notifyVisible(anyBoolean(), anyList(), anyBoolean());
+		verify(destroyed, never()).initFormUI();
 	}
 
 	@Test
@@ -576,14 +567,11 @@ class DebugUtilsReloadTest {
 		when(fsm.getSharedFoundSet("db:/srv/new")).thenReturn(foundset);
 		when(ngFormManager.getCachedFormControllers()).thenReturn(Collections.emptyList());
 
-		try (MockedConstruction<NGClientWebsocketSessionWindows> windows = mockConstruction(
-				NGClientWebsocketSessionWindows.class)) {
-			DebugUtils.reloadForms(ngClient, List.of(old), false);
+		reload(List.of(old), false);
 
-			verify(old).destroy();
-			verify(foundset).loadAllRecords();
-			verify(fresh).loadRecords(foundset);
-		}
+		verify(old).destroy();
+		verify(foundset).loadAllRecords();
+		verify(fresh).loadRecords(foundset);
 	}
 
 	@Test
@@ -603,12 +591,9 @@ class DebugUtilsReloadTest {
 		when(fsm.getSharedFoundSet(any(String.class))).thenThrow(new com.servoy.j2db.util.ServoyException(0));
 		when(ngFormManager.getCachedFormControllers()).thenReturn(Collections.emptyList());
 
-		try (MockedConstruction<NGClientWebsocketSessionWindows> windows = mockConstruction(
-				NGClientWebsocketSessionWindows.class)) {
-			DebugUtils.reloadForms(ngClient, List.of(old), false);
+		reload(List.of(old), false);
 
-			verify(fresh, never()).loadRecords(any());
-			assertFalse(windows.constructed().isEmpty());
-		}
+		verify(fresh, never()).loadRecords(any());
+		verify(windows).flush();
 	}
 }
