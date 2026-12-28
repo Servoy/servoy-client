@@ -52,7 +52,15 @@ public class GroupLayoutWrapper implements ILayoutWrapper
 	public void setBounds(int x, int y, int width, int height)
 	{
 		setLocation(x, y);
-		MobileFormLayout.layoutGroup(x, y, width, height, getLayoutElements());
+		layoutGroup(x, y, width, height, getLayoutElements());
+	}
+
+	/**
+	 * Lays out the given elements of this group in the given bounds.
+	 */
+	void layoutGroup(int x, int y, int width, int height, List<ILayoutWrapper> elements)
+	{
+		MobileFormLayout.layoutGroup(x, y, width, height, elements);
 	}
 
 	public void setLocation(int x, int y)
@@ -74,7 +82,10 @@ public class GroupLayoutWrapper implements ILayoutWrapper
 		return MobileFormLayout.calculateGroupHeight(getLayoutElements());
 	}
 
-	private List<ILayoutWrapper> getLayoutElements()
+	/**
+	 * The layout wrappers of the elements of this group that can be laid out.
+	 */
+	List<ILayoutWrapper> getLayoutElements()
 	{
 		List<ILayoutWrapper> elements = new ArrayList<ILayoutWrapper>();
 		for (ISupportFormElement element : MobileFormLayout.getGroupElements(group))

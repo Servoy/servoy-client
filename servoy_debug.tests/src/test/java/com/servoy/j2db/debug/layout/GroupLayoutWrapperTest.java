@@ -63,20 +63,25 @@ class GroupLayoutWrapperTest {
 		return wrapper;
 	}
 
+	/** the arguments of the layoutGroup calls of the wrapper made by {@link #groupConsistingOf} */
+	private final List<List<Object>> layoutCalls = new ArrayList<>();
+
 	/**
-	 * Makes the group consist of the given fake wrappers: the static element lookup
-	 * and wrapper factory are replaced for this thread.
+	 * A group wrapper that consists of the given fake wrappers: it overrides the package-private
+	 * getLayoutElements() and layoutGroup() of the wrapper, so the static MobileFormLayout is not used.
 	 */
-	private static void groupConsistsOf(MockedStatic<MobileFormLayout> layout, FormElementGroup group, JSForm form,
-			ILayoutWrapper... wrappers) {
-		List<ISupportFormElement> persists = new ArrayList<>();
-		for (int i = 0; i < wrappers.length; i++) {
-			persists.add(mock(ISupportFormElement.class));
-		}
-		layout.when(() -> MobileFormLayout.getGroupElements(group)).thenReturn(persists);
-		// consecutive calls hand out the wrappers in the order of the elements
-		layout.when(() -> MobileFormLayout.createLayoutWrapper(any(), eq(form))).thenReturn(wrappers[0],
-				java.util.Arrays.copyOfRange(wrappers, 1, wrappers.length));
+	private GroupLayoutWrapper groupConsistingOf(ILayoutWrapper... wrappers) {
+		return new GroupLayoutWrapper(group, form) {
+			@Override
+			List<ILayoutWrapper> getLayoutElements() {
+				return List.of(wrappers);
+			}
+
+			@Override
+			void layoutGroup(int x, int y, int width, int height, List<ILayoutWrapper> elements) {
+				layoutCalls.add(List.of(x, y, width, height, elements));
+			}
+		};
 	}
 
 	@Test
@@ -84,13 +89,9 @@ class GroupLayoutWrapperTest {
 		ILayoutWrapper first = element(10, 20, 30, 40);
 		ILayoutWrapper second = element(50, 60, 70, 80);
 		when(group.getLocation()).thenReturn(new Point(5, 6));
-		GroupLayoutWrapper wrapper = new GroupLayoutWrapper(group, form);
+		GroupLayoutWrapper wrapper = groupConsistingOf(first, second);
 
-		try (MockedStatic<MobileFormLayout> layout = mockStatic(MobileFormLayout.class)) {
-			groupConsistsOf(layout, group, form, first, second);
-
-			wrapper.setLocation(5, 6);
-		}
+		wrapper.setLocation(5, 6);
 
 		verify(first, never()).setBounds(anyInt(), anyInt(), anyInt(), anyInt());
 		verify(second, never()).setBounds(anyInt(), anyInt(), anyInt(), anyInt());
@@ -101,13 +102,9 @@ class GroupLayoutWrapperTest {
 		ILayoutWrapper first = element(10, 20, 30, 40);
 		ILayoutWrapper second = element(50, 60, 70, 80);
 		when(group.getLocation()).thenReturn(new Point(5, 6));
-		GroupLayoutWrapper wrapper = new GroupLayoutWrapper(group, form);
+		GroupLayoutWrapper wrapper = groupConsistingOf(first, second);
 
-		try (MockedStatic<MobileFormLayout> layout = mockStatic(MobileFormLayout.class)) {
-			groupConsistsOf(layout, group, form, first, second);
-
-			wrapper.setLocation(8, 2);
-		}
+		wrapper.setLocation(8, 2);
 
 		// moved by dx = +3, dy = -4; size is kept
 		verify(first).setBounds(13, 16, 30, 40);
@@ -118,15 +115,11 @@ class GroupLayoutWrapperTest {
 	void setBoundsMovesGroupAndThenLaysOutItsElementsInTheNewBounds() {
 		ILayoutWrapper first = element(10, 20, 30, 40);
 		when(group.getLocation()).thenReturn(new Point(5, 6));
-		GroupLayoutWrapper wrapper = new GroupLayoutWrapper(group, form);
+		GroupLayoutWrapper wrapper = groupConsistingOf(first);
 
-		try (MockedStatic<MobileFormLayout> layout = mockStatic(MobileFormLayout.class)) {
-			groupConsistsOf(layout, group, form, first);
+		wrapper.setBounds(6, 7, 100, 200);
 
-			wrapper.setBounds(6, 7, 100, 200);
-
-			verify(first).setBounds(11, 21, 30, 40);
-			layout.verify(() -> MobileFormLayout.layoutGroup(eq(6), eq(7), eq(100), eq(200), eq(List.of(first))));
-		}
+		verify(first).setBounds(11, 21, 30, 40);
+		assertEquals(List.of(List.of(6, 7, 100, 200, List.of(first))), layoutCalls);
 	}
 }
