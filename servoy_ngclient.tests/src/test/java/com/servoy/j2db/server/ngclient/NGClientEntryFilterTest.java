@@ -292,7 +292,7 @@ class NGClientEntryFilterTest
 			assertAll(
 				() -> verify(response).setContentType("text/html"),
 				() -> assertTrue(html.contains(">TestSolution</title>"), "the solution name is the fallback title: " + html),
-				() -> assertTrue(html.contains("solutions/mySol/3/main/setmodule.js"), html),
+				() -> assertTrue(html.contains("solutions/TestSolution/3/main/setmodule.js"), html),
 				() -> assertTrue(html.contains("href=\"css/servoy.css\""), html),
 				() -> assertTrue(html.contains("src=\"js/servoy.js\""), html),
 				() -> assertTrue(html.contains("src=\"js/debug.js\""), "developer startup adds the debug script: " + html),
