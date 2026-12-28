@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import java.lang.reflect.Method;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -33,7 +32,7 @@ import jakarta.servlet.http.HttpServletRequest;
 public class AuthenticatorManagerUtilsTest extends Log4JToConsoleTest
 {
 	// =========================================================================
-	// addCustomParameters (private static) â via reflection
+	// addCustomParameters (package-private static)
 	// =========================================================================
 
 	@Test
@@ -97,7 +96,7 @@ public class AuthenticatorManagerUtilsTest extends Log4JToConsoleTest
 	}
 
 	// =========================================================================
-	// addParsedStateParameterToJson (private static) â via reflection
+	// addParsedStateParameterToJson (package-private static)
 	// =========================================================================
 
 	@Test
@@ -196,7 +195,7 @@ public class AuthenticatorManagerUtilsTest extends Log4JToConsoleTest
 	{
 		Solution solution = createSolutionWithAuthType(AUTHENTICATOR_TYPE.AUTHENTICATOR);
 
-		// Verify via reflection that OAUTH_AUTHENTICATOR check returns false for AUTHENTICATOR type
+		// Verify that the OAUTH_AUTHENTICATOR check returns false for AUTHENTICATOR type
 		assertTrue(solution.getAuthenticator() != AUTHENTICATOR_TYPE.OAUTH_AUTHENTICATOR, "AUTHENTICATOR type must not equal OAUTH_AUTHENTICATOR");
 	}
 

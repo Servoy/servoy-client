@@ -9,12 +9,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -33,6 +33,8 @@ import com.auth0.jwt.JWT;
 import com.github.scribejava.apis.openid.OpenIdOAuth2AccessToken;
 import com.github.scribejava.core.model.OAuth2AccessToken;
 import com.github.scribejava.core.oauth.OAuth20Service;
+import com.servoy.j2db.server.shared.IUserManager;
+import com.servoy.j2db.plugins.IServerAccess;
 import com.servoy.j2db.ClientLogin;
 import com.servoy.j2db.Credentials;
 import com.servoy.j2db.persistence.ChangeHandler;
@@ -250,37 +252,7 @@ public class OAuthHandlerTest
 		ServletContext servletContext = createMockServletContext(contextAttributes);
 		Cookie idTokenCookie = new Cookie(StatelessLoginHandler.ID_TOKEN, nonSvyToken);
 
-		HttpServletRequest request = createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getParameterMap" :
-					return Collections.emptyMap();
-				case "getParameter" :
-					return null;
-				case "getCookies" :
-					return new Cookie[] { idTokenCookie };
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				case "getRequestURI" :
-					return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-				case "getServletPath" :
-					return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-				case "getContextPath" :
-					return "";
-				case "getHeader" :
-					return "accept-language".equals(args[0]) ? "en" : null;
-				case "getLocale" :
-					return Locale.ENGLISH;
-				case "getSession" :
-					return null;
-				case "getRemoteAddr" :
-					return "127.0.0.1";
-				case "getServletContext" :
-					return servletContext;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		HttpServletRequest request = new ServletMocks.Request(new HashMap<>(), new HashMap<>()).cookies(idTokenCookie).path("/solution/" + MAIN_SOLUTION_NAME + "/index.html").context(servletContext).header("accept-language", "en").withoutSession().build();
 
 		StringWriter output = new StringWriter();
 		HttpServletResponse response = createMockResponseWithWriter(output, new ArrayList<>());
@@ -306,15 +278,7 @@ public class OAuthHandlerTest
 	{
 		final String[] redirectedTo = { null };
 		HttpServletRequest request = createMockRequestForLoginPage();
-		HttpServletResponse response = createProxy(HttpServletResponse.class, (proxy, method, args) -> {
-			if ("sendRedirect".equals(method.getName()))
-			{
-				redirectedTo[0] = (String)args[0];
-				return null;
-			}
-			if ("getWriter".equals(method.getName())) return new PrintWriter(new StringWriter());
-			return getDefaultReturnValue(method);
-		});
+		HttpServletResponse response = new ServletMocks.Response().onRedirect(url -> redirectedTo[0] = url).build();
 		JSONObject auth = new JSONObject();
 		auth.put("login_failed_url", "https://example.com/login-failed");
 		OAuthHandler.handleLoginFailed(request, response, null, auth);
@@ -477,46 +441,7 @@ public class OAuthHandlerTest
 			Map<String, Object> contextAttributes = new HashMap<>();
 			ServletContext servletContext = createMockServletContext(contextAttributes);
 
-			HttpServletRequest indexRequest = createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return Collections.emptyMap();
-					case "getParameter" :
-						return null;
-					case "getCookies" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-					case "getServletPath" :
-						return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return null;
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return servletContext;
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+			HttpServletRequest indexRequest = new ServletMocks.Request(new HashMap<>(), new HashMap<>()).path("/solution/" + MAIN_SOLUTION_NAME + "/index.html").header("accept-language", "en").context(servletContext).withoutSession().build();
 
 			// mustAuthenticate should return needsLogin since authenticator is OAUTH
 			StringWriter loginOutput = new StringWriter();
@@ -603,46 +528,7 @@ public class OAuthHandlerTest
 			Map<String, Object> contextAttributes = new HashMap<>();
 			ServletContext servletContext = createMockServletContext(contextAttributes);
 
-			HttpServletRequest indexRequest = createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return Collections.emptyMap();
-					case "getParameter" :
-						return null;
-					case "getCookies" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-					case "getServletPath" :
-						return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return null;
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return servletContext;
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+			HttpServletRequest indexRequest = new ServletMocks.Request(new HashMap<>(), new HashMap<>()).path("/solution/" + MAIN_SOLUTION_NAME + "/index.html").header("accept-language", "en").context(servletContext).withoutSession().build();
 			StringWriter loginOutput = new StringWriter();
 			HttpServletResponse indexResponse = createMockResponseWithWriter(loginOutput, new ArrayList<>());
 
@@ -712,46 +598,7 @@ public class OAuthHandlerTest
 			Map<String, Object> contextAttributes = new HashMap<>();
 			ServletContext servletContext = createMockServletContext(contextAttributes);
 
-			HttpServletRequest indexRequest = createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return Collections.emptyMap();
-					case "getParameter" :
-						return null;
-					case "getCookies" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-					case "getServletPath" :
-						return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return null;
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return servletContext;
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+			HttpServletRequest indexRequest = new ServletMocks.Request(new HashMap<>(), new HashMap<>()).path("/solution/" + MAIN_SOLUTION_NAME + "/index.html").header("accept-language", "en").context(servletContext).withoutSession().build();
 			StringWriter loginOutput = new StringWriter();
 			HttpServletResponse indexResponse = createMockResponseWithWriter(loginOutput, new ArrayList<>());
 
@@ -785,15 +632,7 @@ public class OAuthHandlerTest
 			HttpServletRequest callbackRequest = createFullFlowRequest(
 				"https://localhost:8080/solution/" + MAIN_SOLUTION_NAME + "/index.html", requestParams, contextAttributes);
 			final String[] redirectedTo = { null };
-			HttpServletResponse callbackResponse = createProxy(HttpServletResponse.class, (proxy, method, args) -> {
-				if ("sendRedirect".equals(method.getName()))
-				{
-					redirectedTo[0] = (String)args[0];
-					return null;
-				}
-				if ("getWriter".equals(method.getName())) return new PrintWriter(new StringWriter());
-				return getDefaultReturnValue(method);
-			});
+			HttpServletResponse callbackResponse = new ServletMocks.Response().onRedirect(url -> redirectedTo[0] = url).build();
 
 			LoginResult result = OAuthHandler.handleOauth(callbackRequest, callbackResponse);
 
@@ -820,26 +659,7 @@ public class OAuthHandlerTest
 		params.put("csrf_token", new String[] { csrfToken });
 
 		Cookie csrfCookie = new Cookie("csrf_token", csrfToken);
-		HttpServletRequest request = createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getParameterMap" :
-					return params;
-				case "getParameter" :
-					String[] values = params.get(args[0]);
-					return values != null && values.length > 0 ? values[0] : null;
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				case "getRequestURI" :
-					return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-				case "getCookies" :
-					return new Cookie[] { csrfCookie };
-				case "getSession" :
-					return null;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		HttpServletRequest request = new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(params).cookies(csrfCookie).path("/solution/" + MAIN_SOLUTION_NAME + "/index.html").withoutSession().build();
 		HttpServletResponse response = createMockResponse();
 
 		LoginResult result = StatelessLoginHandler.mustAuthenticate(request, response, MAIN_SOLUTION_NAME);
@@ -890,47 +710,7 @@ public class OAuthHandlerTest
 			Map<String, String[]> loginPageParams = new HashMap<>();
 			loginPageParams.put("provider", new String[] { "google" });
 
-			HttpServletRequest loginRequest = createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return loginPageParams;
-					case "getParameter" :
-						String[] v = loginPageParams.get(args[0]);
-						return v != null && v.length > 0 ? v[0] : null;
-					case "getCookies" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-					case "getServletPath" :
-						return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return null;
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return loginServletContext;
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+			HttpServletRequest loginRequest = new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(loginPageParams).path("/solution/" + MAIN_SOLUTION_NAME + "/index.html").header("accept-language", "en").context(loginServletContext).withoutSession().build();
 			StringWriter output = new StringWriter();
 			HttpServletResponse loginResponse2 = createMockResponseWithWriter(output, new ArrayList<>());
 
@@ -985,47 +765,7 @@ public class OAuthHandlerTest
 			Map<String, String[]> loginPageParams = new HashMap<>();
 			loginPageParams.put("query", new String[] { "deeplink=/dashboard" });
 
-			HttpServletRequest loginRequest = createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return loginPageParams;
-					case "getParameter" :
-						String[] v = loginPageParams.get(args[0]);
-						return v != null && v.length > 0 ? v[0] : null;
-					case "getCookies" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-					case "getServletPath" :
-						return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return null;
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return servletContext;
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+			HttpServletRequest loginRequest = new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(loginPageParams).path("/solution/" + MAIN_SOLUTION_NAME + "/index.html").header("accept-language", "en").context(servletContext).withoutSession().build();
 			StringWriter loginOutput = new StringWriter();
 			HttpServletResponse loginResp = createMockResponseWithWriter(loginOutput, new ArrayList<>());
 
@@ -1083,22 +823,7 @@ public class OAuthHandlerTest
 
 	private HttpServletRequest createMockRequestWithUri(String uri, Map<String, String[]> parameters)
 	{
-		return createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getRequestURI" :
-					return uri;
-				case "getParameterMap" :
-					return parameters;
-				case "getParameter" :
-					String[] values = parameters.get(args[0]);
-					return values != null && values.length > 0 ? values[0] : null;
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		return new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(parameters).path(uri).build();
 	}
 
 	// ===== Full flow: checkUser via mustAuthenticate with expired token =====
@@ -1135,53 +860,7 @@ public class OAuthHandlerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		ServletContext servletContext = createMockServletContext(contextAttributes);
 
-		HttpServletRequest request = createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getParameterMap" :
-					return params;
-				case "getParameter" :
-					String[] vals = params.get(args[0]);
-					return vals != null && vals.length > 0 ? vals[0] : null;
-				case "getCookies" :
-					return null;
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				case "setCharacterEncoding" :
-					return null;
-				case "getRequestURI" :
-					return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-				case "getRequestURL" :
-					return new StringBuffer("https://localhost:8080/solution/" + MAIN_SOLUTION_NAME + "/index.html");
-				case "getServletPath" :
-					return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-				case "getContextPath" :
-					return "";
-				case "getScheme" :
-					return "https";
-				case "getServerName" :
-					return "localhost";
-				case "getServerPort" :
-					return Integer.valueOf(8080);
-				case "getHeader" :
-					if ("accept-language".equals(args[0])) return "en";
-					return null;
-				case "getLocale" :
-					return Locale.ENGLISH;
-				case "getSession" :
-					return null;
-				case "getRemoteAddr" :
-					return "127.0.0.1";
-				case "getServletContext" :
-					return servletContext;
-				case "getQueryString" :
-					return null;
-				case "getMethod" :
-					return "POST";
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		HttpServletRequest request = new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(params).path("/solution/" + MAIN_SOLUTION_NAME + "/index.html").header("accept-language", "en").context(servletContext).method("POST").withoutSession().build();
 
 		HttpServletResponse response = createMockResponse();
 		LoginResult result = StatelessLoginHandler.mustAuthenticate(request, response, MAIN_SOLUTION_NAME);
@@ -1215,53 +894,7 @@ public class OAuthHandlerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		ServletContext servletContext = createMockServletContext(contextAttributes);
 
-		HttpServletRequest request = createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getParameterMap" :
-					return params;
-				case "getParameter" :
-					String[] vals = params.get(args[0]);
-					return vals != null && vals.length > 0 ? vals[0] : null;
-				case "getCookies" :
-					return null;
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				case "setCharacterEncoding" :
-					return null;
-				case "getRequestURI" :
-					return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-				case "getRequestURL" :
-					return new StringBuffer("https://localhost:8080/solution/" + MAIN_SOLUTION_NAME + "/index.html");
-				case "getServletPath" :
-					return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-				case "getContextPath" :
-					return "";
-				case "getScheme" :
-					return "https";
-				case "getServerName" :
-					return "localhost";
-				case "getServerPort" :
-					return Integer.valueOf(8080);
-				case "getHeader" :
-					if ("accept-language".equals(args[0])) return "en";
-					return null;
-				case "getLocale" :
-					return Locale.ENGLISH;
-				case "getSession" :
-					return null;
-				case "getRemoteAddr" :
-					return "127.0.0.1";
-				case "getServletContext" :
-					return servletContext;
-				case "getQueryString" :
-					return null;
-				case "getMethod" :
-					return "POST";
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		HttpServletRequest request = new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(params).path("/solution/" + MAIN_SOLUTION_NAME + "/index.html").header("accept-language", "en").context(servletContext).method("POST").withoutSession().build();
 
 		HttpServletResponse response = createMockResponse();
 		LoginResult result = StatelessLoginHandler.mustAuthenticate(request, response, MAIN_SOLUTION_NAME);
@@ -1515,42 +1148,6 @@ public class OAuthHandlerTest
 		return handler.checkUser(null, null, false, oldToken, result, request, response);
 	}
 
-	@SuppressWarnings("unchecked")
-	private <T> T createProxy(Class<T> iface, InvocationHandler handler)
-	{
-		return (T)Proxy.newProxyInstance(getClass().getClassLoader(), new Class< ? >[] { iface }, handler);
-	}
-
-	private static Class< ? >[] getAllInterfaces(Class< ? > iface)
-	{
-		java.util.Set<Class< ? >> interfaces = new java.util.LinkedHashSet<>();
-		collectInterfaces(iface, interfaces);
-		return interfaces.toArray(new Class< ? >[0]);
-	}
-
-	private static void collectInterfaces(Class< ? > iface, java.util.Set<Class< ? >> interfaces)
-	{
-		interfaces.add(iface);
-		for (Class< ? > superIface : iface.getInterfaces())
-		{
-			collectInterfaces(superIface, interfaces);
-		}
-	}
-
-	private static Object getDefaultReturnValue(Method method)
-	{
-		Class< ? > returnType = method.getReturnType();
-		if (returnType == boolean.class) return Boolean.FALSE;
-		if (returnType == int.class) return Integer.valueOf(0);
-		if (returnType == long.class) return Long.valueOf(0L);
-		if (returnType == double.class) return Double.valueOf(0.0);
-		if (returnType == float.class) return Float.valueOf(0.0f);
-		if (returnType == char.class) return Character.valueOf('\0');
-		if (returnType == byte.class) return Byte.valueOf((byte)0);
-		if (returnType == short.class) return Short.valueOf((short)0);
-		return null;
-	}
-
 	private Solution createSolution(String name, int solutionType, String modulesNames) throws Exception
 	{
 		SolutionMetaData metaData = new SolutionMetaData(UUID.randomUUID(), name, IRepository.SOLUTIONS, 1, 1);
@@ -1572,118 +1169,64 @@ public class OAuthHandlerTest
 		module.createNewGlobalScriptMethod(ANY_NAME, "globals", "getOAuthConfig");
 	}
 
-	private IRepository createMockRepository()
+	private IRepository createMockRepository() throws Exception
 	{
-		return (IRepository)Proxy.newProxyInstance(getClass().getClassLoader(),
-			new Class< ? >[] { IRepository.class },
-			(proxy, method, args) -> {
-				if ("getActiveRootObject".equals(method.getName()) && args.length == 2)
-				{
-					if (args[0] instanceof String)
-					{
-						String name = (String)args[0];
-						if (AUTHENTICATOR_MODULE_NAME.equals(name)) return authenticatorModule;
-						if (MAIN_SOLUTION_NAME.equals(name)) return mainSolution;
-					}
-					else if (args[0] instanceof UUID)
-				{
-					UUID uuid = (UUID)args[0];
-					if (mainSolution != null && uuid.equals(mainSolution.getUUID())) return mainSolution;
-					if (authenticatorModule != null && uuid.equals(authenticatorModule.getUUID())) return authenticatorModule;
-				}
-				}
-				if ("getActiveRootObject".equals(method.getName()) && args.length == 1)
-				{
-					if (args[0] instanceof UUID)
-					{
-						UUID uuid = (UUID)args[0];
-						if (mainSolution != null && uuid.equals(mainSolution.getUUID())) return mainSolution;
-						if (authenticatorModule != null && uuid.equals(authenticatorModule.getUUID())) return authenticatorModule;
-					}
-				}
-				if ("getRootObjectMetaData".equals(method.getName()) && args.length == 2)
-				{
-					String name = (String)args[0];
-					if (MAIN_SOLUTION_NAME.equals(name)) return mainSolution.getSolutionMetaData();
-					if (AUTHENTICATOR_MODULE_NAME.equals(name)) return authenticatorModule.getSolutionMetaData();
-				}
-				if ("getActiveSolutionModuleMetaDatas".equals(method.getName()))
-				{
-					// Return a list with the main solution reference so FlattenedSolution can load it
-					UUID solUuid = (UUID)args[0];
-					RootObjectMetaData meta = null;
-					if (mainSolution != null && solUuid.equals(mainSolution.getUUID()))
-					{
-						meta = mainSolution.getSolutionMetaData();
-					}
-					else if (authenticatorModule != null && solUuid.equals(authenticatorModule.getUUID()))
-				{
-					meta = authenticatorModule.getSolutionMetaData();
-				}
-					if (meta != null)
-					{
-						return java.util.Collections.singletonList(new RootObjectReference(meta, 1));
-					}
-					return java.util.Collections.emptyList();
-				}
-				return getDefaultReturnValue(method);
-			});
+		// mainSolution and authenticatorModule are created after the repository, so the answers read them when they are called
+		IRepository repository = mock(IRepository.class);
+		when(repository.getActiveRootObject(any(String.class), anyInt())).thenAnswer(invocation -> {
+			String name = invocation.getArgument(0);
+			if (AUTHENTICATOR_MODULE_NAME.equals(name)) return authenticatorModule;
+			if (MAIN_SOLUTION_NAME.equals(name)) return mainSolution;
+			return null;
+		});
+		when(repository.getActiveRootObject(any(UUID.class))).thenAnswer(invocation -> {
+			UUID uuid = invocation.getArgument(0);
+			if (mainSolution != null && uuid.equals(mainSolution.getUUID())) return mainSolution;
+			if (authenticatorModule != null && uuid.equals(authenticatorModule.getUUID())) return authenticatorModule;
+			return null;
+		});
+		when(repository.getRootObjectMetaData(any(String.class), anyInt())).thenAnswer(invocation -> {
+			String name = invocation.getArgument(0);
+			if (MAIN_SOLUTION_NAME.equals(name)) return mainSolution.getSolutionMetaData();
+			if (AUTHENTICATOR_MODULE_NAME.equals(name)) return authenticatorModule.getSolutionMetaData();
+			return null;
+		});
+		// a list with the solution reference so FlattenedSolution can load it
+		when(repository.getActiveSolutionModuleMetaDatas(any(UUID.class))).thenAnswer(invocation -> {
+			UUID solUuid = invocation.getArgument(0);
+			RootObjectMetaData meta = null;
+			if (mainSolution != null && solUuid.equals(mainSolution.getUUID())) meta = mainSolution.getSolutionMetaData();
+			else if (authenticatorModule != null && solUuid.equals(authenticatorModule.getUUID())) meta = authenticatorModule.getSolutionMetaData();
+			return meta != null ? Collections.singletonList(new RootObjectReference(meta, 1)) : Collections.emptyList();
+		});
+		return repository;
 	}
-
-	private IApplicationServerSingleton createMockApplicationServer()
+	private IApplicationServerSingleton createMockApplicationServer() throws Exception
 	{
 		Properties settings = new Properties();
 		settings.setProperty(StatelessLoginUtils.JWT_Password, TEST_JWT_PASSWORD);
 
-		Object serverAccess = Proxy.newProxyInstance(getClass().getClassLoader(),
-			getAllInterfaces(com.servoy.j2db.plugins.IServerAccess.class),
-			(proxy, method, args) -> {
-				if ("getSettings".equals(method.getName())) return settings;
-				return getDefaultReturnValue(method);
-			});
+		IServerAccess serverAccess = mock(IServerAccess.class);
+		when(serverAccess.getSettings()).thenReturn(settings);
 
 		IRepository repository = createMockRepository();
 
-		IApplicationServer applicationServer = (IApplicationServer)Proxy.newProxyInstance(getClass().getClassLoader(),
-			new Class< ? >[] { IApplicationServer.class },
-			(proxy, method, args) -> {
-				if ("login".equals(method.getName()))
-				{
-					lastCredentials = (Credentials)args[0];
-					return loginResponse;
-				}
-				if ("getLoginSolutionDefinitions".equals(method.getName()))
-				{
-					return new SolutionMetaData[0];
-				}
-				return getDefaultReturnValue(method);
-			});
-
-		IServiceRegistry serviceRegistry = createProxy(IServiceRegistry.class, (proxy, method, args) -> {
-			if ("getService".equals(method.getName()) && args != null && args.length == 1)
-			{
-				if (args[0] == IApplicationServer.class) return applicationServer;
-			}
-			return getDefaultReturnValue(method);
+		IApplicationServer applicationServer = mock(IApplicationServer.class);
+		when(applicationServer.login(any())).thenAnswer(invocation -> {
+			lastCredentials = invocation.getArgument(0);
+			return loginResponse;
 		});
+		when(applicationServer.getLoginSolutionDefinitions(any())).thenReturn(new SolutionMetaData[0]);
+
+		IServiceRegistry serviceRegistry = mock(IServiceRegistry.class);
+		when(serviceRegistry.getService(IApplicationServer.class)).thenReturn(applicationServer);
 		ApplicationServerRegistry.setServiceRegistry(serviceRegistry);
 
-		return createProxy(IApplicationServerSingleton.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getLocalRepository" :
-					return repository;
-				case "getServerAccess" :
-					return serverAccess;
-				case "calculateProtectionPassword" :
-					return null;
-				case "getService" :
-					if (args != null && args.length == 1 && args[0] == IApplicationServer.class) return applicationServer;
-					return null;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		IApplicationServerSingleton singleton = mock(IApplicationServerSingleton.class);
+		when(singleton.getLocalRepository()).thenReturn(repository);
+		when(singleton.getServerAccess()).thenReturn(serverAccess);
+		when(singleton.getService(IApplicationServer.class)).thenReturn(applicationServer);
+		return singleton;
 	}
 
 	private HttpServletRequest createMockRequestForLoginPage()
@@ -1692,74 +1235,17 @@ public class OAuthHandlerTest
 		contextAttributes.put("nonce", new java.util.concurrent.ConcurrentHashMap<String, JSONObject>());
 		ServletContext servletContext = createMockServletContext(contextAttributes);
 
-		return createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getParameterMap" :
-					return Collections.emptyMap();
-				case "getParameter" :
-					return null;
-				case "getCookies" :
-					return null;
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				case "getRequestURI" :
-					return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-				case "getServletPath" :
-					return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-				case "getContextPath" :
-					return "";
-				case "getScheme" :
-					return "https";
-				case "getServerName" :
-					return "localhost";
-				case "getServerPort" :
-					return Integer.valueOf(8080);
-				case "getHeader" :
-					if ("accept-language".equals(args[0])) return "en";
-					return null;
-				case "getLocale" :
-					return Locale.ENGLISH;
-				case "getSession" :
-					return null;
-				case "getRemoteAddr" :
-					return "127.0.0.1";
-				case "getServletContext" :
-					return servletContext;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		return new ServletMocks.Request(new HashMap<>(), new HashMap<>()).path("/solution/" + MAIN_SOLUTION_NAME + "/index.html").header("accept-language", "en").context(servletContext).withoutSession().build();
 	}
 
 	private HttpServletResponse createMockResponseWithWriter(StringWriter output, List<Cookie> cookies)
 	{
-		return createProxy(HttpServletResponse.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getWriter" :
-					return new PrintWriter(output, true);
-				case "addCookie" :
-					cookies.add((Cookie)args[0]);
-					return null;
-				case "setCharacterEncoding" :
-				case "setContentType" :
-				case "setContentLengthLong" :
-				case "setHeader" :
-				case "addHeader" :
-				case "setContentLength" :
-					return null;
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		return new ServletMocks.Response().writer(new PrintWriter(output, true)).cookies(cookies).build();
 	}
 
 	private HttpServletResponse createMockResponse()
 	{
-		return createProxy(HttpServletResponse.class, (proxy, method, args) -> getDefaultReturnValue(method));
+		return new ServletMocks.Response().build();
 	}
 
 	private ServletContext createMockServletContext(Map<String, Object> attributes)
@@ -1770,27 +1256,8 @@ public class OAuthHandlerTest
 		{
 			attributes.put("nonce", new java.util.concurrent.ConcurrentHashMap<String, JSONObject>());
 		}
-		else if (attributes.get("nonce") instanceof Map)
-		{
-			// Keep existing nonce cache - it's already set up by the test
-		}
-		return (ServletContext)Proxy.newProxyInstance(
-			ServletContext.class.getClassLoader(),
-			new Class< ? >[] { ServletContext.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getAttribute" :
-						return attributes.get(args[0]);
-					case "setAttribute" :
-						attributes.put((String)args[0], args[1]);
-						return null;
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return ServletMocks.context(attributes);
 	}
-
 	private HttpServletRequest createFullFlowRequest(String requestUrl, Map<String, String[]> params, Map<String, Object> contextAttributes)
 	{
 		int portStart = requestUrl.indexOf("://") + 3;
@@ -1803,49 +1270,7 @@ public class OAuthHandlerTest
 
 		ServletContext servletContext = createMockServletContext(contextAttributes);
 
-		return createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getRequestURL" :
-					return new StringBuffer(requestUrl);
-				case "getRequestURI" :
-					return path;
-				case "getParameter" :
-					String[] vals = params.get(args[0]);
-					return vals != null && vals.length > 0 ? vals[0] : null;
-				case "getParameterMap" :
-					return params;
-				case "getScheme" :
-					return scheme;
-				case "getServerName" :
-					return serverName;
-				case "getServerPort" :
-					return Integer.valueOf(serverPort);
-				case "getContextPath" :
-					return "";
-				case "getServletPath" :
-					return path;
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				case "getLocale" :
-					return Locale.ENGLISH;
-				case "getSession" :
-					return null;
-				case "getServletContext" :
-					return servletContext;
-				case "getCookies" :
-					return null;
-				case "getHeader" :
-					if ("accept-language".equals(args[0])) return "en";
-					return null;
-				case "getRemoteAddr" :
-					return "127.0.0.1";
-				case "getQueryString" :
-					return null;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		return new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(params).path(path).context(servletContext).withoutSession().build();
 	}
 
 	private HttpServletRequest createMockOAuthCallbackRequest(String requestUrl, String idToken, String code, String queryString)
@@ -1862,39 +1287,6 @@ public class OAuthHandlerTest
 		if (idToken != null) params.put("id_token", new String[] { idToken });
 		if (code != null) params.put("code", new String[] { code });
 
-		return createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getRequestURL" :
-					return new StringBuffer(requestUrl);
-				case "getRequestURI" :
-					return path;
-				case "getParameter" :
-					String[] values = params.get(args[0]);
-					return values != null && values.length > 0 ? values[0] : null;
-				case "getParameterMap" :
-					return params;
-				case "getScheme" :
-					return scheme;
-				case "getServerName" :
-					return serverName;
-				case "getServerPort" :
-					return Integer.valueOf(serverPort);
-				case "getContextPath" :
-					return "";
-				case "getQueryString" :
-					return queryString;
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				case "getServletPath" :
-					return path;
-				case "getLocale" :
-					return Locale.ENGLISH;
-				case "getSession" :
-					return null;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		return new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(params).path(path).queryString(queryString).withoutSession().build();
 	}
 }

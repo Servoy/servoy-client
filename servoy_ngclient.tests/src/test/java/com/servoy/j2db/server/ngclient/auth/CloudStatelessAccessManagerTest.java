@@ -6,15 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -45,7 +47,10 @@ import com.servoy.j2db.persistence.Solution.AUTHENTICATOR_TYPE;
 import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.server.ngclient.StatelessLoginHandler;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.plugins.IServerAccess;
+import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
+import com.servoy.j2db.server.shared.IServiceRegistry;
 import com.servoy.j2db.util.UUID;
 
 import jakarta.servlet.http.Cookie;
@@ -444,112 +449,11 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> sessionAttributes = new HashMap<>();
 		final List<jakarta.servlet.http.Cookie> responseCookies = new ArrayList<>();
 
-		HttpServletRequest cloudPostRequest = (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return loginParams;
-					case "getParameter" :
-						String[] vals = loginParams.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/svylogin/login";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/svylogin/login");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/svylogin/login";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "POST";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		HttpServletRequest cloudPostRequest = new ServletMocks.Request(sessionAttributes, contextAttributes).params(loginParams).cookies(csrfCookie).path("/solution/" + SOLUTION_NAME + "/svylogin/login").header("accept-language", "en").method("POST").build();
 
 		StringWriter errorPageOutput = new StringWriter();
 		PrintWriter errorPrintWriter = new PrintWriter(errorPageOutput);
-		HttpServletResponse cloudPostResponse = (HttpServletResponse)Proxy.newProxyInstance(
-			HttpServletResponse.class.getClassLoader(),
-			new Class< ? >[] { HttpServletResponse.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getWriter" :
-						return errorPrintWriter;
-					case "addCookie" :
-						responseCookies.add((jakarta.servlet.http.Cookie)args[0]);
-						return null;
-					case "setCharacterEncoding" :
-					case "setContentType" :
-					case "setContentLengthLong" :
-					case "addHeader" :
-					case "setHeader" :
-					case "setStatus" :
-					case "sendRedirect" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		HttpServletResponse cloudPostResponse = new ServletMocks.Response().writer(errorPrintWriter).cookies(responseCookies).build();
 
 		boolean handled = CloudStatelessAccessManager.handlePossibleCloudRequest(cloudPostRequest, cloudPostResponse, SOLUTION_NAME);
 		assertTrue(handled, "Should be handled by cloud manager");
@@ -616,87 +520,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new java.util.concurrent.ConcurrentHashMap<String, JSONObject>());
 
-		HttpServletRequest checkPermRequest = (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return revalidateParams;
-					case "getParameter" :
-						String[] vals = revalidateParams.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "POST";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		HttpServletRequest checkPermRequest = new ServletMocks.Request(sessionAttributes, contextAttributes).params(revalidateParams).cookies(csrfCookie).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").method("POST").build();
 
 		HttpServletResponse checkPermResponse = createMockResponse();
 		LoginResult checkResult = StatelessLoginHandler.mustAuthenticate(checkPermRequest, checkPermResponse, SOLUTION_NAME);
@@ -1227,87 +1051,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new java.util.concurrent.ConcurrentHashMap<String, JSONObject>());
 
-		HttpServletRequest refreshRequest = (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "POST";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		HttpServletRequest refreshRequest = new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).cookies(csrfCookie).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").method("POST").build();
 
 		HttpServletResponse refreshResponse = createMockResponse();
 		LoginResult refreshResult = StatelessLoginHandler.mustAuthenticate(refreshRequest, refreshResponse, SOLUTION_NAME);
@@ -1340,88 +1084,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new java.util.concurrent.ConcurrentHashMap<String, JSONObject>());
 
-		HttpServletRequest request = (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "POST";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		HttpServletRequest request = new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).cookies(csrfCookie).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").header("user-agent", "Mozilla/5.0").method("POST").build();
 
 		HttpServletResponse response = createMockResponse();
 		LoginResult result = StatelessLoginHandler.mustAuthenticate(request, response, SOLUTION_NAME);
@@ -1479,87 +1142,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new java.util.concurrent.ConcurrentHashMap<String, JSONObject>());
 
-		HttpServletRequest loginRequest = (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return loginParams;
-					case "getParameter" :
-						String[] vals = loginParams.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "POST";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		HttpServletRequest loginRequest = new ServletMocks.Request(sessionAttributes, contextAttributes).params(loginParams).cookies(csrfCookie).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").method("POST").build();
 
 		HttpServletResponse loginResponse = createMockResponse();
 		LoginResult loginResult = StatelessLoginHandler.mustAuthenticate(loginRequest, loginResponse, SOLUTION_NAME);
@@ -1806,89 +1389,7 @@ public class CloudStatelessAccessManagerTest
 		String csrfValue = params.containsKey("csrf_token") ? params.get("csrf_token")[0] : "123456";
 		jakarta.servlet.http.Cookie csrfCookie = new jakarta.servlet.http.Cookie("csrf_token", csrfValue);
 
-		return (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return servletPath;
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080" + servletPath);
-					case "getServletPath" :
-						return servletPath;
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						if (args != null && args.length == 1 && Boolean.FALSE.equals(args[0])) return null;
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return httpMethod;
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).cookies(csrfCookie).path(servletPath).header("accept-language", "en").header("user-agent", "Mozilla/5.0").method(httpMethod).withoutExistingSession().build();
 	}
 
 	private HttpServletRequest createHandlePossibleCloudRequestWithSecure(String servletPath, Map<String, String[]> params, String httpMethod,
@@ -1903,91 +1404,7 @@ public class CloudStatelessAccessManagerTest
 		String csrfValue = params.containsKey("csrf_token") ? params.get("csrf_token")[0] : "123456";
 		jakarta.servlet.http.Cookie csrfCookie = new jakarta.servlet.http.Cookie("csrf_token", csrfValue);
 
-		return (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "isSecure" :
-						return Boolean.valueOf(secure);
-					case "getRequestURI" :
-						return servletPath;
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080" + servletPath);
-					case "getServletPath" :
-						return servletPath;
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return secure ? "https" : "http";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						if (args != null && args.length == 1 && Boolean.FALSE.equals(args[0])) return null;
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return httpMethod;
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).cookies(csrfCookie).path(servletPath).header("accept-language", "en").header("user-agent", "Mozilla/5.0").method(httpMethod).secure(secure).withoutExistingSession().build();
 	}
 
 	private HttpServletRequest createHandlePossibleCloudRequestNoCachedEndpoints(String servletPath, Map<String, String[]> params, String httpMethod)
@@ -2000,89 +1417,7 @@ public class CloudStatelessAccessManagerTest
 		String csrfValue = params.containsKey("csrf_token") ? params.get("csrf_token")[0] : "123456";
 		jakarta.servlet.http.Cookie csrfCookie = new jakarta.servlet.http.Cookie("csrf_token", csrfValue);
 
-		return (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return servletPath;
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080" + servletPath);
-					case "getServletPath" :
-						return servletPath;
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						if (args != null && args.length == 1 && Boolean.FALSE.equals(args[0])) return null;
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return httpMethod;
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).cookies(csrfCookie).path(servletPath).header("accept-language", "en").header("user-agent", "Mozilla/5.0").method(httpMethod).withoutExistingSession().build();
 	}
 
 	@Test
@@ -2349,88 +1684,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new java.util.concurrent.ConcurrentHashMap<String, JSONObject>());
 
-		HttpServletRequest refreshRequest = (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "POST";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		HttpServletRequest refreshRequest = new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).cookies(csrfCookie).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").header("user-agent", "Mozilla/5.0").method("POST").build();
 
 		HttpServletResponse refreshResponse = createMockResponse();
 		LoginResult refreshResult = StatelessLoginHandler.mustAuthenticate(refreshRequest, refreshResponse, SOLUTION_NAME);
@@ -2474,87 +1728,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new java.util.concurrent.ConcurrentHashMap<String, JSONObject>());
 
-		HttpServletRequest checkRequest = (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "POST";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		HttpServletRequest checkRequest = new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).cookies(csrfCookie).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").method("POST").build();
 
 		HttpServletResponse checkResponse = createMockResponse();
 		LoginResult checkResult = StatelessLoginHandler.mustAuthenticate(checkRequest, checkResponse, SOLUTION_NAME);
@@ -2663,14 +1837,9 @@ public class CloudStatelessAccessManagerTest
 	{
 		// a browser that supports content security policy level 3, so the header is written
 		HttpServletRequest browserRequest = createMockRequest();
-		HttpServletRequest request = (HttpServletRequest)Proxy.newProxyInstance(HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class }, (proxy, method, args) -> {
-				if ("getHeader".equals(method.getName()) && "user-agent".equals(args[0]))
-				{
-					return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-				}
-				return method.invoke(browserRequest, args);
-			});
+		HttpServletRequest request = mock(HttpServletRequest.class, delegatesTo(browserRequest));
+		doReturn("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36").when(request)
+			.getHeader("user-agent");
 		Map<String, List<String>> responseHeaders = new HashMap<>();
 		HttpServletResponse mockResponse = createMockResponseWithHeaders(responseHeaders);
 
@@ -2920,87 +2089,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new java.util.concurrent.ConcurrentHashMap<String, JSONObject>());
 
-		HttpServletRequest request = (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "POST";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		HttpServletRequest request = new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).cookies(csrfCookie).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").method("POST").build();
 
 		HttpServletResponse response = createMockResponse();
 		LoginResult result = StatelessLoginHandler.mustAuthenticate(request, response, SOLUTION_NAME);
@@ -3035,88 +2124,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new java.util.concurrent.ConcurrentHashMap<String, JSONObject>());
 
-		HttpServletRequest request = (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "POST";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		HttpServletRequest request = new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).cookies(csrfCookie).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").header("user-agent", "Mozilla/5.0").method("POST").build();
 
 		HttpServletResponse response = createMockResponse();
 		LoginResult result = StatelessLoginHandler.mustAuthenticate(request, response, SOLUTION_NAME);
@@ -3147,18 +2155,7 @@ public class CloudStatelessAccessManagerTest
 	public void testStatelessLoginHandler_logoutAndRevokeToken_noIdToken_setsLogoutOnly() throws Exception
 	{
 		Map<String, Object> sessionAttrs = new HashMap<>();
-		jakarta.servlet.http.HttpSession session = createProxy(jakarta.servlet.http.HttpSession.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getAttribute" :
-					return sessionAttrs.get(args[0]);
-				case "setAttribute" :
-					sessionAttrs.put((String)args[0], args[1]);
-					return null;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		jakarta.servlet.http.HttpSession session = ServletMocks.session(sessionAttrs);
 
 		StatelessLoginHandler.logoutAndRevokeToken(session, cloudSolution);
 		assertEquals(Boolean.TRUE, sessionAttrs.get("logout"));
@@ -3177,18 +2174,7 @@ public class CloudStatelessAccessManagerTest
 
 		Map<String, Object> sessionAttrs = new HashMap<>();
 		sessionAttrs.put(StatelessLoginHandler.ID_TOKEN, tokenNoRefresh);
-		jakarta.servlet.http.HttpSession session = createProxy(jakarta.servlet.http.HttpSession.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getAttribute" :
-					return sessionAttrs.get(args[0]);
-				case "setAttribute" :
-					sessionAttrs.put((String)args[0], args[1]);
-					return null;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		jakarta.servlet.http.HttpSession session = ServletMocks.session(sessionAttrs);
 
 		StatelessLoginHandler.logoutAndRevokeToken(session, cloudSolution);
 		assertEquals(Boolean.TRUE, sessionAttrs.get("logout"));
@@ -3219,18 +2205,7 @@ public class CloudStatelessAccessManagerTest
 
 		Map<String, Object> sessionAttrs = new HashMap<>();
 		sessionAttrs.put(StatelessLoginHandler.ID_TOKEN, tokenWithRefresh);
-		jakarta.servlet.http.HttpSession session = createProxy(jakarta.servlet.http.HttpSession.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getAttribute" :
-					return sessionAttrs.get(args[0]);
-				case "setAttribute" :
-					sessionAttrs.put((String)args[0], args[1]);
-					return null;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		jakarta.servlet.http.HttpSession session = ServletMocks.session(sessionAttrs);
 
 		StatelessLoginHandler.logoutAndRevokeToken(session, cloudSolution);
 		assertEquals(Boolean.TRUE, sessionAttrs.get("logout"));
@@ -3243,18 +2218,7 @@ public class CloudStatelessAccessManagerTest
 	public void testStatelessLoginHandler_init_setsNonceAttribute() throws Exception
 	{
 		Map<String, Object> contextAttrs = new HashMap<>();
-		jakarta.servlet.ServletContext context = createProxy(jakarta.servlet.ServletContext.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getAttribute" :
-					return contextAttrs.get(args[0]);
-				case "setAttribute" :
-					contextAttrs.put((String)args[0], args[1]);
-					return null;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		jakarta.servlet.ServletContext context = ServletMocks.context(contextAttrs);
 
 		StatelessLoginHandler.init(context);
 		assertNotNull(contextAttrs.get("nonce"), "Nonce map should be set");
@@ -3298,48 +2262,7 @@ public class CloudStatelessAccessManagerTest
 		params.put("id_token", new String[] { validToken });
 		params.put("csrf_token", new String[] { "some-csrf-value" });
 
-		HttpServletRequest request = createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getParameterMap" :
-					return params;
-				case "getParameter" :
-					String[] vals = params.get(args[0]);
-					return vals != null && vals.length > 0 ? vals[0] : null;
-				case "getCookies" :
-					// Return cookies but WITHOUT a matching csrf_token cookie
-					return new Cookie[] { new Cookie("other_cookie", "value") };
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				case "getRequestURI" :
-					return "/solution/" + SOLUTION_NAME + "/index.html";
-				case "getServletPath" :
-					return "/solution/" + SOLUTION_NAME + "/index.html";
-				case "getContextPath" :
-					return "";
-				case "getScheme" :
-					return "https";
-				case "getServerName" :
-					return "localhost";
-				case "getServerPort" :
-					return Integer.valueOf(8080);
-				case "getHeader" :
-					if ("accept-language".equals(args[0])) return "en";
-					return null;
-				case "getLocale" :
-					return java.util.Locale.ENGLISH;
-				case "getSession" :
-					return null;
-				case "getRemoteAddr" :
-					return "127.0.0.1";
-				case "getQueryString" :
-					return null;
-				case "getMethod" :
-					return "POST";
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		HttpServletRequest request = new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(params).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").method("POST").withoutSession().build();
 
 		HttpServletResponse response = createMockResponse();
 		// This should throw ServletException "Access forbidden due to failed security validation"
@@ -3372,47 +2295,7 @@ public class CloudStatelessAccessManagerTest
 		params.put("csrf_token", new String[] { csrfToken });
 
 		Cookie csrfCookie = new Cookie("csrf_token", csrfToken);
-		HttpServletRequest request = createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getParameterMap" :
-					return params;
-				case "getParameter" :
-					String[] vals = params.get(args[0]);
-					return vals != null && vals.length > 0 ? vals[0] : null;
-				case "getCookies" :
-					return new Cookie[] { csrfCookie };
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				case "getRequestURI" :
-					return "/solution/" + SOLUTION_NAME + "/index.html";
-				case "getServletPath" :
-					return "/solution/" + SOLUTION_NAME + "/index.html";
-				case "getContextPath" :
-					return "";
-				case "getScheme" :
-					return "https";
-				case "getServerName" :
-					return "localhost";
-				case "getServerPort" :
-					return Integer.valueOf(8080);
-				case "getHeader" :
-					if ("accept-language".equals(args[0])) return "en";
-					return null;
-				case "getLocale" :
-					return java.util.Locale.ENGLISH;
-				case "getSession" :
-					return null;
-				case "getRemoteAddr" :
-					return "127.0.0.1";
-				case "getQueryString" :
-					return null;
-				case "getMethod" :
-					return "POST";
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		HttpServletRequest request = new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(params).cookies(csrfCookie).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").method("POST").withoutSession().build();
 
 		HttpServletResponse response = createMockResponse();
 		LoginResult result = StatelessLoginHandler.mustAuthenticate(request, response, SOLUTION_NAME);
@@ -3527,12 +2410,6 @@ public class CloudStatelessAccessManagerTest
 		assertFalse(verified, "without a client id there is no audience to check the token against");
 		assertFalse(signatureChecked.get(), "the audience is checked before the signature");
 		assertFalse(result.isAuthenticated());
-	}
-
-	@SuppressWarnings("unchecked")
-	private <T> T createProxy(Class<T> iface, InvocationHandler handler)
-	{
-		return (T)Proxy.newProxyInstance(getClass().getClassLoader(), new Class< ? >[] { iface }, handler);
 	}
 
 	/** the login page of the manager: the cloud login page, or the standard login page when the cloud gives none */
@@ -3691,23 +2568,12 @@ public class CloudStatelessAccessManagerTest
 	@SuppressWarnings("unchecked")
 	private <T> HttpResponse<T> createMockHttpResponse(HttpRequest request, T body)
 	{
-		return (HttpResponse<T>)Proxy.newProxyInstance(getClass().getClassLoader(),
-			new Class< ? >[] { HttpResponse.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "statusCode" :
-						return Integer.valueOf(lastCloudStatusCode);
-					case "body" :
-						return body;
-					case "request" :
-						return request;
-					case "headers" :
-						return java.net.http.HttpHeaders.of(Collections.emptyMap(), (a, b) -> true);
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		HttpResponse<T> response = mock(HttpResponse.class);
+		when(response.statusCode()).thenAnswer(invocation -> Integer.valueOf(lastCloudStatusCode));
+		when(response.body()).thenReturn(body);
+		when(response.request()).thenReturn(request);
+		when(response.headers()).thenReturn(java.net.http.HttpHeaders.of(Collections.emptyMap(), (a, b) -> true));
+		return response;
 	}
 
 	private HttpServletRequest createMockRequest()
@@ -3716,88 +2582,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new HashMap<String, Object>());
 
-		return (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return Collections.emptyMap();
-					case "getParameter" :
-						return null;
-					case "getCookies" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("Accept-Language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "GET";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Request(sessionAttributes, contextAttributes).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").header("Accept-Language", "en").header("user-agent", "Mozilla/5.0").method("GET").build();
 	}
 
 	private Solution createSolution(String name, int solutionType, String modulesNames) throws Exception
@@ -3814,264 +2599,75 @@ public class CloudStatelessAccessManagerTest
 		return sol;
 	}
 
-	private IRepository createMockRepository()
+	private IRepository createMockRepository() throws Exception
 	{
-		return (IRepository)Proxy.newProxyInstance(getClass().getClassLoader(),
-			new Class< ? >[] { IRepository.class },
-			(proxy, method, args) -> {
-				if ("getActiveRootObject".equals(method.getName()))
-				{
-					if (args.length == 2 && args[0] instanceof String)
-					{
-						if (SOLUTION_NAME.equals(args[0])) return cloudSolution;
-					}
-					if (args.length == 1 && args[0] instanceof UUID)
-					{
-						if (cloudSolution != null && args[0].equals(cloudSolution.getUUID())) return cloudSolution;
-					}
-				}
-				if ("getRootObjectMetaData".equals(method.getName()) && args.length == 2)
-				{
-					if (SOLUTION_NAME.equals(args[0])) return cloudSolution.getSolutionMetaData();
-				}
-				if ("getActiveSolutionModuleMetaDatas".equals(method.getName()))
-				{
-					UUID solUuid = (UUID)args[0];
-					if (cloudSolution != null && solUuid.equals(cloudSolution.getUUID()))
-					{
-						return java.util.Collections.singletonList(
-							new com.servoy.j2db.persistence.RootObjectReference(cloudSolution.getSolutionMetaData(), 1));
-					}
-					return java.util.Collections.emptyList();
-				}
-				return getDefaultReturnValue(method);
-			});
+		IRepository repository = mock(IRepository.class);
+		// cloudSolution is created after the application server, so the answers read it when they are called
+		when(repository.getActiveRootObject(any(String.class), anyInt()))
+			.thenAnswer(invocation -> SOLUTION_NAME.equals(invocation.getArgument(0)) ? cloudSolution : null);
+		when(repository.getActiveRootObject(any(UUID.class)))
+			.thenAnswer(invocation -> cloudSolution != null && invocation.getArgument(0).equals(cloudSolution.getUUID()) ? cloudSolution : null);
+		when(repository.getRootObjectMetaData(any(String.class), anyInt()))
+			.thenAnswer(invocation -> SOLUTION_NAME.equals(invocation.getArgument(0)) ? cloudSolution.getSolutionMetaData() : null);
+		when(repository.getActiveSolutionModuleMetaDatas(any(UUID.class))).thenAnswer(invocation -> {
+			if (cloudSolution != null && invocation.getArgument(0).equals(cloudSolution.getUUID()))
+			{
+				return Collections.singletonList(new com.servoy.j2db.persistence.RootObjectReference(cloudSolution.getSolutionMetaData(), 1));
+			}
+			return Collections.emptyList();
+		});
+		return repository;
 	}
 
-	private IApplicationServerSingleton createMockApplicationServer()
+	private IApplicationServerSingleton createMockApplicationServer() throws Exception
 	{
 		Properties settings = new Properties();
 		settings.setProperty(StatelessLoginUtils.JWT_Password, TEST_JWT_PASSWORD);
 
-		Object serverAccess = Proxy.newProxyInstance(getClass().getClassLoader(),
-			getAllInterfaces(com.servoy.j2db.plugins.IServerAccess.class),
-			(proxy, method, args) -> {
-				if ("getSettings".equals(method.getName())) return settings;
-				return getDefaultReturnValue(method);
-			});
+		IServerAccess serverAccess = mock(IServerAccess.class);
+		when(serverAccess.getSettings()).thenReturn(settings);
+
+		IApplicationServer applicationServer = mock(IApplicationServer.class);
+		when(applicationServer.getLoginSolutionDefinitions(any())).thenReturn(new SolutionMetaData[0]);
+
+		IServiceRegistry serviceRegistry = mock(IServiceRegistry.class);
+		when(serviceRegistry.getService(IApplicationServer.class)).thenReturn(applicationServer);
+		ApplicationServerRegistry.setServiceRegistry(serviceRegistry);
 
 		IRepository repository = createMockRepository();
 
-		com.servoy.j2db.server.shared.IApplicationServer applicationServer = (com.servoy.j2db.server.shared.IApplicationServer)Proxy.newProxyInstance(
-			getClass().getClassLoader(),
-			new Class< ? >[] { com.servoy.j2db.server.shared.IApplicationServer.class },
-			(proxy, method, args) -> {
-				if ("getLoginSolutionDefinitions".equals(method.getName()))
-				{
-					return new SolutionMetaData[0];
-				}
-				return getDefaultReturnValue(method);
-			});
-
-		com.servoy.j2db.server.shared.IServiceRegistry serviceRegistry = createProxy(
-			com.servoy.j2db.server.shared.IServiceRegistry.class, (proxy, method, args) -> {
-				if ("getService".equals(method.getName()) && args != null && args.length == 1)
-				{
-					if (args[0] == com.servoy.j2db.server.shared.IApplicationServer.class) return applicationServer;
-				}
-				return getDefaultReturnValue(method);
-			});
-		ApplicationServerRegistry.setServiceRegistry(serviceRegistry);
-
-		return createProxy(IApplicationServerSingleton.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getServerAccess" :
-					return serverAccess;
-				case "getLocalRepository" :
-					return repository;
-				case "getService" :
-					if (args != null && args.length == 1 && args[0] == com.servoy.j2db.server.shared.IApplicationServer.class)
-						return applicationServer;
-					return null;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
-	}
-
-	private static Class< ? >[] getAllInterfaces(Class< ? > iface)
-	{
-		java.util.Set<Class< ? >> interfaces = new java.util.LinkedHashSet<>();
-		collectInterfaces(iface, interfaces);
-		return interfaces.toArray(new Class< ? >[0]);
-	}
-
-	private static void collectInterfaces(Class< ? > iface, java.util.Set<Class< ? >> interfaces)
-	{
-		interfaces.add(iface);
-		for (Class< ? > superIface : iface.getInterfaces())
-		{
-			collectInterfaces(superIface, interfaces);
-		}
-	}
-
-	private static Object getDefaultReturnValue(Method method)
-	{
-		Class< ? > returnType = method.getReturnType();
-		if (returnType == boolean.class) return Boolean.FALSE;
-		if (returnType == int.class) return Integer.valueOf(0);
-		if (returnType == long.class) return Long.valueOf(0L);
-		if (returnType == double.class) return Double.valueOf(0.0);
-		if (returnType == float.class) return Float.valueOf(0.0f);
-		if (returnType == char.class) return Character.valueOf('\0');
-		if (returnType == byte.class) return Byte.valueOf((byte)0);
-		if (returnType == short.class) return Short.valueOf((short)0);
-		return null;
+		IApplicationServerSingleton singleton = mock(IApplicationServerSingleton.class);
+		when(singleton.getServerAccess()).thenReturn(serverAccess);
+		when(singleton.getLocalRepository()).thenReturn(repository);
+		when(singleton.getService(IApplicationServer.class)).thenReturn(applicationServer);
+		return singleton;
 	}
 
 	private HttpServletResponse createMockResponse()
 	{
-		return (HttpServletResponse)Proxy.newProxyInstance(
-			HttpServletResponse.class.getClassLoader(),
-			new Class< ? >[] { HttpServletResponse.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getWriter" :
-						return new PrintWriter(new StringWriter());
-					case "setCharacterEncoding" :
-					case "setContentType" :
-					case "setContentLengthLong" :
-					case "addHeader" :
-					case "setHeader" :
-					case "setStatus" :
-						return null;
-					case "sendRedirect" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Response().build();
 	}
 
 	private HttpServletResponse createMockResponseWithWriter(StringWriter writer)
 	{
 		PrintWriter printWriter = new PrintWriter(writer);
-		return (HttpServletResponse)Proxy.newProxyInstance(
-			HttpServletResponse.class.getClassLoader(),
-			new Class< ? >[] { HttpServletResponse.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getWriter" :
-						return printWriter;
-					case "setCharacterEncoding" :
-					case "setContentType" :
-					case "setContentLengthLong" :
-					case "addHeader" :
-					case "setHeader" :
-					case "setStatus" :
-						return null;
-					case "sendRedirect" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Response().writer(printWriter).build();
 	}
 
 	private HttpServletResponse createMockResponseWithRedirect(List<String> redirects)
 	{
-		return (HttpServletResponse)Proxy.newProxyInstance(
-			HttpServletResponse.class.getClassLoader(),
-			new Class< ? >[] { HttpServletResponse.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getWriter" :
-						return new PrintWriter(new StringWriter());
-					case "setCharacterEncoding" :
-					case "setContentType" :
-					case "setContentLengthLong" :
-					case "addHeader" :
-					case "setHeader" :
-					case "setStatus" :
-						return null;
-					case "sendRedirect" :
-						redirects.add((String)args[0]);
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Response().redirects(redirects).build();
 	}
 
 	private HttpServletResponse createMockResponseWithWriterAndCookies(StringWriter writer, List<jakarta.servlet.http.Cookie> cookies)
 	{
 		PrintWriter printWriter = new PrintWriter(writer);
-		return (HttpServletResponse)Proxy.newProxyInstance(
-			HttpServletResponse.class.getClassLoader(),
-			new Class< ? >[] { HttpServletResponse.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getWriter" :
-						return printWriter;
-					case "addCookie" :
-						cookies.add((jakarta.servlet.http.Cookie)args[0]);
-						return null;
-					case "setCharacterEncoding" :
-					case "setContentType" :
-					case "setContentLengthLong" :
-					case "addHeader" :
-					case "setHeader" :
-					case "setStatus" :
-					case "sendRedirect" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Response().writer(printWriter).cookies(cookies).build();
 	}
 
 	private HttpServletResponse createMockResponseWithHeaders(Map<String, List<String>> headers)
 	{
-		return (HttpServletResponse)Proxy.newProxyInstance(
-			HttpServletResponse.class.getClassLoader(),
-			new Class< ? >[] { HttpServletResponse.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getWriter" :
-						return new PrintWriter(new StringWriter());
-					case "setCharacterEncoding" :
-					case "setContentType" :
-					case "setContentLengthLong" :
-					case "setStatus" :
-						return null;
-					case "addHeader" :
-					case "setHeader" :
-						String headerName = (String)args[0];
-						String headerValue = (String)args[1];
-						headers.computeIfAbsent(headerName, k -> new ArrayList<>()).add(headerValue);
-						return null;
-					case "sendRedirect" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Response().headers(headers).build();
 	}
 
 	private HttpServletRequest createMockRequestWithQueryString(String queryString)
@@ -4080,88 +2676,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new HashMap<String, Object>());
 
-		return (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return Collections.emptyMap();
-					case "getParameter" :
-						return null;
-					case "getCookies" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("Accept-Language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return queryString;
-					case "getMethod" :
-						return "GET";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Request(sessionAttributes, contextAttributes).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").header("Accept-Language", "en").header("user-agent", "Mozilla/5.0").method("GET").queryString(queryString).build();
 	}
 
 	private HttpServletRequest createMockRequestWithParams(Map<String, String[]> params)
@@ -4170,89 +2685,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new HashMap<String, Object>());
 
-		return (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("Accept-Language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "GET";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").header("Accept-Language", "en").header("user-agent", "Mozilla/5.0").method("GET").build();
 	}
 
 	private HttpServletRequest createMockRequestWithServletPath(String servletPath)
@@ -4261,88 +2694,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new HashMap<String, Object>());
 
-		return (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return Collections.emptyMap();
-					case "getParameter" :
-						return null;
-					case "getCookies" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return servletPath;
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080" + servletPath);
-					case "getServletPath" :
-						return servletPath;
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("Accept-Language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "GET";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Request(sessionAttributes, contextAttributes).path(servletPath).header("accept-language", "en").header("Accept-Language", "en").header("user-agent", "Mozilla/5.0").method("GET").build();
 	}
 
 	private HttpServletRequest createMockRequestWithServletPathAndParams(String servletPath, Map<String, String[]> params, String queryString)
@@ -4351,88 +2703,7 @@ public class CloudStatelessAccessManagerTest
 		Map<String, Object> contextAttributes = new HashMap<>();
 		contextAttributes.put("nonce", new HashMap<String, Object>());
 
-		return (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return null;
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return servletPath;
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080" + servletPath);
-					case "getServletPath" :
-						return servletPath;
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return queryString;
-					case "getMethod" :
-						return "POST";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).path(servletPath).header("accept-language", "en").header("user-agent", "Mozilla/5.0").method("POST").queryString(queryString).build();
 	}
 
 	private HttpServletRequest createFullFlowRequest(String username, String password)
@@ -4448,88 +2719,6 @@ public class CloudStatelessAccessManagerTest
 
 		jakarta.servlet.http.Cookie csrfCookie = new jakarta.servlet.http.Cookie("csrf_token", "123456");
 
-		return (HttpServletRequest)Proxy.newProxyInstance(
-			HttpServletRequest.class.getClassLoader(),
-			new Class< ? >[] { HttpServletRequest.class },
-			(proxy, method, args) -> {
-				switch (method.getName())
-				{
-					case "getParameterMap" :
-						return params;
-					case "getParameter" :
-						String[] vals = params.get(args[0]);
-						return vals != null && vals.length > 0 ? vals[0] : null;
-					case "getCookies" :
-						return new jakarta.servlet.http.Cookie[] { csrfCookie };
-					case "getCharacterEncoding" :
-						return "UTF-8";
-					case "setCharacterEncoding" :
-						return null;
-					case "getRequestURI" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getRequestURL" :
-						return new StringBuffer("https://localhost:8080/solution/" + SOLUTION_NAME + "/index.html");
-					case "getServletPath" :
-						return "/solution/" + SOLUTION_NAME + "/index.html";
-					case "getContextPath" :
-						return "";
-					case "getScheme" :
-						return "https";
-					case "getServerName" :
-						return "localhost";
-					case "getServerPort" :
-						return Integer.valueOf(8080);
-					case "getHeader" :
-						if ("accept-language".equals(args[0])) return "en";
-						if ("Accept-Language".equals(args[0])) return "en";
-						if ("user-agent".equals(args[0])) return "Mozilla/5.0";
-						return null;
-					case "getLocale" :
-						return Locale.ENGLISH;
-					case "getSession" :
-						return (jakarta.servlet.http.HttpSession)Proxy.newProxyInstance(
-							jakarta.servlet.http.HttpSession.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.http.HttpSession.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return sessionAttributes.get(a[0]);
-									case "setAttribute" :
-										sessionAttributes.put((String)a[0], a[1]);
-										return null;
-									case "removeAttribute" :
-										sessionAttributes.remove(a[0]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getRemoteAddr" :
-						return "127.0.0.1";
-					case "getServletContext" :
-						return (jakarta.servlet.ServletContext)Proxy.newProxyInstance(
-							jakarta.servlet.ServletContext.class.getClassLoader(),
-							new Class< ? >[] { jakarta.servlet.ServletContext.class },
-							(p, m, a) -> {
-								switch (m.getName())
-								{
-									case "getAttribute" :
-										return contextAttributes.get(a[0]);
-									case "setAttribute" :
-										contextAttributes.put((String)a[0], a[1]);
-										return null;
-									default :
-										return getDefaultReturnValue(m);
-								}
-							});
-					case "getQueryString" :
-						return null;
-					case "getMethod" :
-						return "POST";
-					default :
-						return getDefaultReturnValue(method);
-				}
-			});
+		return new ServletMocks.Request(sessionAttributes, contextAttributes).params(params).cookies(csrfCookie).path("/solution/" + SOLUTION_NAME + "/index.html").header("accept-language", "en").header("Accept-Language", "en").header("user-agent", "Mozilla/5.0").method("POST").build();
 	}
 }

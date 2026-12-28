@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.Map;
 
@@ -27,9 +26,9 @@ import jakarta.servlet.http.HttpServletRequest;
 /**
  * Tests for:
  * - OAuthHandler.isOAuthRequest
- * - OAuthHandler.getSolutionNameFromURI (via reflection)
- * - StatelessLoginHandler.checkPermissions CSRF gate (via reflection)
- * - StatelessLoginHandler.checkUser CSRF contract (via reflection)
+ * - OAuthHandler.getSolutionNameFromURI (package-private)
+ * - StatelessLoginHandler.checkPermissions CSRF gate (package-private)
+ * - StatelessLoginHandler.checkUser CSRF contract (package-private)
  */
 @SuppressWarnings("nls")
 public class OAuthHandlerUtilsTest extends Log4JToConsoleTest
@@ -83,7 +82,7 @@ public class OAuthHandlerUtilsTest extends Log4JToConsoleTest
 	}
 
 	// =========================================================================
-	// OAuthHandler.getSolutionNameFromURI (private static, via reflection)
+	// OAuthHandler.getSolutionNameFromURI (package-private static)
 	// =========================================================================
 
 	@Test
@@ -133,11 +132,11 @@ public class OAuthHandlerUtilsTest extends Log4JToConsoleTest
 	}
 
 	// =========================================================================
-	// StatelessLoginHandler.checkPermissions â CSRF gate via reflection
+	// StatelessLoginHandler.checkPermissions â CSRF gate
 	// =========================================================================
 
 	// =========================================================================
-	// StatelessLoginHandler.checkUser â CSRF contract via reflection
+	// StatelessLoginHandler.checkUser â CSRF contract
 	// needToLogin.left tracks whether auth failed
 	// =========================================================================
 

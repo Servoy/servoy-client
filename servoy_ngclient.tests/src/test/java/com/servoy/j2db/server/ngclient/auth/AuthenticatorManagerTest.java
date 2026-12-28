@@ -5,10 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -22,6 +23,8 @@ import org.junit.jupiter.api.Test;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import com.servoy.j2db.server.shared.IUserManager;
+import com.servoy.j2db.plugins.IServerAccess;
 import com.servoy.j2db.ClientLogin;
 import com.servoy.j2db.Credentials;
 import com.servoy.j2db.persistence.IRepository;
@@ -288,7 +291,7 @@ public class AuthenticatorManagerTest
 		params.put("csrf_token", new String[] { csrfToken });
 
 		HttpServletRequest request = createFullFlowMockRequest(params, csrfToken);
-		HttpServletResponse response = createProxy(HttpServletResponse.class, (proxy, method, args) -> getDefaultReturnValue(method));
+		HttpServletResponse response = new ServletMocks.Response().build();
 
 		LoginResult result = StatelessLoginHandler.mustAuthenticate(request, response, MAIN_SOLUTION_NAME);
 
@@ -315,7 +318,7 @@ public class AuthenticatorManagerTest
 		params.put("csrf_token", new String[] { csrfToken });
 
 		HttpServletRequest request = createFullFlowMockRequest(params, csrfToken);
-		HttpServletResponse response = createProxy(HttpServletResponse.class, (proxy, method, args) -> getDefaultReturnValue(method));
+		HttpServletResponse response = new ServletMocks.Response().build();
 
 		LoginResult result = StatelessLoginHandler.mustAuthenticate(request, response, MAIN_SOLUTION_NAME);
 
@@ -349,7 +352,7 @@ public class AuthenticatorManagerTest
 		params.put("csrf_token", new String[] { csrfToken });
 
 		HttpServletRequest request = createFullFlowMockRequest(params, csrfToken);
-		HttpServletResponse response = createProxy(HttpServletResponse.class, (proxy, method, args) -> getDefaultReturnValue(method));
+		HttpServletResponse response = new ServletMocks.Response().build();
 
 		LoginResult result = StatelessLoginHandler.mustAuthenticate(request, response, MAIN_SOLUTION_NAME);
 
@@ -381,7 +384,7 @@ public class AuthenticatorManagerTest
 		params.put("csrf_token", new String[] { csrfToken });
 
 		HttpServletRequest request = createFullFlowMockRequest(params, csrfToken);
-		HttpServletResponse response = createProxy(HttpServletResponse.class, (proxy, method, args) -> getDefaultReturnValue(method));
+		HttpServletResponse response = new ServletMocks.Response().build();
 
 		LoginResult result = StatelessLoginHandler.mustAuthenticate(request, response, MAIN_SOLUTION_NAME);
 
@@ -394,19 +397,7 @@ public class AuthenticatorManagerTest
 
 		java.io.StringWriter pageOutput = new java.io.StringWriter();
 		java.io.PrintWriter printWriter = new java.io.PrintWriter(pageOutput);
-		HttpServletResponse writeResponse = createProxy(HttpServletResponse.class, (proxy, method, args) -> {
-			if ("getWriter".equals(method.getName())) return printWriter;
-			if ("setCharacterEncoding".equals(method.getName())) return null;
-			if ("setContentType".equals(method.getName())) return null;
-			if ("setContentLengthLong".equals(method.getName())) return null;
-			if ("addHeader".equals(method.getName())) return null;
-			if ("setHeader".equals(method.getName())) return null;
-			if ("setStatus".equals(method.getName())) return null;
-			if ("sendRedirect".equals(method.getName())) return null;
-			if ("getCharacterEncoding".equals(method.getName())) return "UTF-8";
-			if ("addCookie".equals(method.getName())) return null;
-			return getDefaultReturnValue(method);
-		});
+		HttpServletResponse writeResponse = new ServletMocks.Response().writer(printWriter).build();
 		StatelessLoginHandler.writeLoginPage(request, writeResponse, MAIN_SOLUTION_NAME, result);
 		String page = pageOutput.toString();
 
@@ -444,218 +435,65 @@ public class AuthenticatorManagerTest
 		return sol;
 	}
 
-	private IRepository createMockRepository()
+	private IRepository createMockRepository() throws Exception
 	{
-		return (IRepository)Proxy.newProxyInstance(getClass().getClassLoader(),
-			new Class< ? >[] { IRepository.class },
-			(proxy, method, args) -> {
-				if ("getActiveRootObject".equals(method.getName()))
-				{
-					if (args.length == 2)
-					{
-						String name = (String)args[0];
-						if (AUTHENTICATOR_MODULE_NAME.equals(name))
-						{
-							return authenticatorModule;
-						}
-						if (MAIN_SOLUTION_NAME.equals(name))
-						{
-							return mainSolution;
-						}
-					}
-					if (args.length == 1 && args[0] instanceof UUID)
-					{
-						UUID uuid = (UUID)args[0];
-						if (mainSolution != null && uuid.equals(mainSolution.getSolutionMetaData().getRootObjectUuid()))
-						{
-							return mainSolution;
-						}
-						if (authenticatorModule != null && uuid.equals(authenticatorModule.getSolutionMetaData().getRootObjectUuid()))
-						{
-							return authenticatorModule;
-						}
-					}
-				}
-				if ("getRootObjectMetaData".equals(method.getName()) && args.length == 2)
-				{
-					String name = (String)args[0];
-					if (MAIN_SOLUTION_NAME.equals(name))
-					{
-						return mainSolution.getSolutionMetaData();
-					}
-				}
-				if ("getActiveSolutionModuleMetaDatas".equals(method.getName()) && args.length == 1)
-				{
-					SolutionMetaData metaData = mainSolution.getSolutionMetaData();
-					RootObjectReference ref = new RootObjectReference(metaData, -1);
-					return Collections.singletonList(ref);
-				}
-				return getDefaultReturnValue(method);
-			});
+		// mainSolution and authenticatorModule are created after the repository, so the answers read them when they are called
+		IRepository repository = mock(IRepository.class);
+		when(repository.getActiveRootObject(any(String.class), anyInt())).thenAnswer(invocation -> {
+			String name = invocation.getArgument(0);
+			if (AUTHENTICATOR_MODULE_NAME.equals(name)) return authenticatorModule;
+			if (MAIN_SOLUTION_NAME.equals(name)) return mainSolution;
+			return null;
+		});
+		when(repository.getActiveRootObject(any(UUID.class))).thenAnswer(invocation -> {
+			UUID uuid = invocation.getArgument(0);
+			if (mainSolution != null && uuid.equals(mainSolution.getSolutionMetaData().getRootObjectUuid())) return mainSolution;
+			if (authenticatorModule != null && uuid.equals(authenticatorModule.getSolutionMetaData().getRootObjectUuid())) return authenticatorModule;
+			return null;
+		});
+		when(repository.getRootObjectMetaData(any(String.class), anyInt()))
+			.thenAnswer(invocation -> MAIN_SOLUTION_NAME.equals(invocation.getArgument(0)) ? mainSolution.getSolutionMetaData() : null);
+		when(repository.getActiveSolutionModuleMetaDatas(any(UUID.class)))
+			.thenAnswer(invocation -> Collections.singletonList(new RootObjectReference(mainSolution.getSolutionMetaData(), -1)));
+		return repository;
 	}
-
-	private IApplicationServerSingleton createMockApplicationServer()
+	private IApplicationServerSingleton createMockApplicationServer() throws Exception
 	{
 		Properties settings = new Properties();
 		settings.setProperty(StatelessLoginUtils.JWT_Password, TEST_JWT_PASSWORD);
 
-		Object serverAccess = Proxy.newProxyInstance(getClass().getClassLoader(),
-			getAllInterfaces(com.servoy.j2db.plugins.IServerAccess.class),
-			(proxy, method, args) -> {
-				if ("getSettings".equals(method.getName()))
-				{
-					return settings;
-				}
-				return getDefaultReturnValue(method);
-			});
+		IServerAccess serverAccess = mock(IServerAccess.class);
+		when(serverAccess.getSettings()).thenReturn(settings);
 
 		IRepository repository = createMockRepository();
 
-		IApplicationServer applicationServer = (IApplicationServer)Proxy.newProxyInstance(getClass().getClassLoader(),
-			new Class< ? >[] { IApplicationServer.class },
-			(proxy, method, args) -> {
-				if ("login".equals(method.getName()))
-				{
-					lastCredentials = (Credentials)args[0];
-					return loginResponse;
-				}
-				if ("getLoginSolutionDefinitions".equals(method.getName()))
-				{
-					return new SolutionMetaData[0];
-				}
-				return getDefaultReturnValue(method);
-			});
-
-		IServiceRegistry serviceRegistry = createProxy(IServiceRegistry.class, (proxy, method, args) -> {
-			if ("getService".equals(method.getName()) && args != null && args.length == 1)
-			{
-				if (args[0] == IApplicationServer.class)
-				{
-					return applicationServer;
-				}
-			}
-			return getDefaultReturnValue(method);
+		IApplicationServer applicationServer = mock(IApplicationServer.class);
+		when(applicationServer.login(any())).thenAnswer(invocation -> {
+			lastCredentials = invocation.getArgument(0);
+			return loginResponse;
 		});
+		when(applicationServer.getLoginSolutionDefinitions(any())).thenReturn(new SolutionMetaData[0]);
+
+		IServiceRegistry serviceRegistry = mock(IServiceRegistry.class);
+		when(serviceRegistry.getService(IApplicationServer.class)).thenReturn(applicationServer);
 		ApplicationServerRegistry.setServiceRegistry(serviceRegistry);
 
-		return createProxy(IApplicationServerSingleton.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getLocalRepository" :
-					return repository;
-				case "getServerAccess" :
-					return serverAccess;
-				case "calculateProtectionPassword" :
-					return null;
-				case "getService" :
-					if (args != null && args.length == 1 && args[0] == IApplicationServer.class)
-					{
-						return applicationServer;
-					}
-					return null;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		IApplicationServerSingleton singleton = mock(IApplicationServerSingleton.class);
+		when(singleton.getLocalRepository()).thenReturn(repository);
+		when(singleton.getServerAccess()).thenReturn(serverAccess);
+		when(singleton.getService(IApplicationServer.class)).thenReturn(applicationServer);
+		return singleton;
 	}
 
-	@SuppressWarnings("unchecked")
 	private HttpServletRequest createMockRequest(Map<String, String[]> parameters)
 	{
-		return createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getParameterMap" :
-					return parameters;
-				case "getParameter" :
-					String[] values = parameters.get(args[0]);
-					return values != null && values.length > 0 ? values[0] : null;
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		return new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(parameters).build();
 	}
 
 	private HttpServletRequest createFullFlowMockRequest(Map<String, String[]> parameters, String csrfToken)
 	{
 		Cookie csrfCookie = new Cookie("csrf_token", csrfToken);
-		return createProxy(HttpServletRequest.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getParameterMap" :
-					return parameters;
-				case "getParameter" :
-					String[] values = parameters.get(args[0]);
-					return values != null && values.length > 0 ? values[0] : null;
-				case "getCharacterEncoding" :
-					return "UTF-8";
-				case "setCharacterEncoding" :
-					return null;
-				case "getRequestURI" :
-					return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-				case "getServletPath" :
-					return "/solution/" + MAIN_SOLUTION_NAME + "/index.html";
-				case "getContextPath" :
-					return "";
-				case "getScheme" :
-					return "https";
-				case "getServerName" :
-					return "localhost";
-				case "getServerPort" :
-					return Integer.valueOf(8080);
-				case "getCookies" :
-					return new Cookie[] { csrfCookie };
-				case "getSession" :
-					return null;
-				case "getLocale" :
-					return java.util.Locale.ENGLISH;
-				case "getHeader" :
-					if ("accept-language".equals(args[0])) return "en";
-					return null;
-				case "getRemoteAddr" :
-					return "127.0.0.1";
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
-	}
-
-	@SuppressWarnings("unchecked")
-	private <T> T createProxy(Class<T> iface, InvocationHandler handler)
-	{
-		return (T)Proxy.newProxyInstance(getClass().getClassLoader(), new Class< ? >[] { iface }, handler);
-	}
-
-	private static Class< ? >[] getAllInterfaces(Class< ? > iface)
-	{
-		java.util.Set<Class< ? >> interfaces = new java.util.LinkedHashSet<>();
-		collectInterfaces(iface, interfaces);
-		return interfaces.toArray(new Class< ? >[0]);
-	}
-
-	private static void collectInterfaces(Class< ? > iface, java.util.Set<Class< ? >> interfaces)
-	{
-		interfaces.add(iface);
-		for (Class< ? > superIface : iface.getInterfaces())
-		{
-			collectInterfaces(superIface, interfaces);
-		}
-	}
-
-	private static Object getDefaultReturnValue(Method method)
-	{
-		Class< ? > returnType = method.getReturnType();
-		if (returnType == boolean.class) return Boolean.FALSE;
-		if (returnType == int.class) return Integer.valueOf(0);
-		if (returnType == long.class) return Long.valueOf(0L);
-		if (returnType == double.class) return Double.valueOf(0.0);
-		if (returnType == float.class) return Float.valueOf(0.0f);
-		if (returnType == char.class) return Character.valueOf('\0');
-		if (returnType == byte.class) return Byte.valueOf((byte)0);
-		if (returnType == short.class) return Short.valueOf((short)0);
-		return null;
+		return new ServletMocks.Request(new HashMap<>(), new HashMap<>()).params(parameters).cookies(csrfCookie).path("/solution/" + MAIN_SOLUTION_NAME + "/index.html").withoutSession().build();
 	}
 
 	// ===== Tenant value propagation tests (SVY-21382) =====

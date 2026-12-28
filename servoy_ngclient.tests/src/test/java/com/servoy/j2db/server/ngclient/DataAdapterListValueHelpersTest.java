@@ -4,14 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,7 +57,7 @@ import com.servoy.j2db.util.UUID;
  * variable or a column of the record) and that tell whether a dataprovider is a count, sum or average aggregate.
  * <p>
  * The scopes are real (a solution in memory with a form variable and a global variable); the application, the record and the foundset are
- * {@link Proxy proxies}, because Mockito cannot mock these types on Java 25 in this test runtime.
+ * Mockito mocks stubbed per method.
  */
 @SuppressWarnings("nls")
 class DataAdapterListValueHelpersTest
@@ -76,23 +78,6 @@ class DataAdapterListValueHelpersTest
 	/** the setDataProviderValue calls on the foundset: "dataprovider=value" */
 	private final List<String> foundsetWrites = new ArrayList<>();
 	private IRecordInternal record;
-
-	@SuppressWarnings("unchecked")
-	private static <T> T proxy(Class<T> type, Function<String, Function<Object[], Object>> answers)
-	{
-		return (T)Proxy.newProxyInstance(DataAdapterListValueHelpersTest.class.getClassLoader(), new Class< ? >[] { type }, (p, method, args) -> {
-			Function<Object[], Object> answer = answers.apply(method.getName());
-			if (answer != null) return answer.apply(args);
-			if (method.getName().equals("toString")) return type.getSimpleName() + " proxy";
-			if (method.getName().equals("hashCode")) return Integer.valueOf(System.identityHashCode(p));
-			if (method.getName().equals("equals")) return Boolean.valueOf(p == args[0]);
-			Class< ? > r = method.getReturnType();
-			if (r == boolean.class) return Boolean.FALSE;
-			if (r == int.class) return Integer.valueOf(0);
-			if (r == long.class) return Long.valueOf(0);
-			return null;
-		});
-	}
 
 	@BeforeEach
 	void setUp() throws Exception
@@ -118,47 +103,32 @@ class DataAdapterListValueHelpersTest
 		};
 		Scriptable topLevel = cx.initStandardObjects();
 		SolutionScope solutionScope = new SolutionScope(topLevel);
-		IExecutingEnviroment[] engine = new IExecutingEnviroment[1];
-		IApplication application = proxy(IApplication.class, name -> switch (name)
-		{
-			case "getFlattenedSolution" -> args -> flattened;
-			case "getScriptEngine" -> args -> engine[0];
-			default -> null;
-		});
-		engine[0] = proxy(IExecutingEnviroment.class, name -> switch (name)
-		{
-			case "getSolutionScope" -> args -> solutionScope;
-			case "getScopesScope" -> args -> scopesScope;
-			default -> null;
-		});
-		scopesScope = new ScopesScope(topLevel, engine[0], application);
-		IFormController controller = proxy(IFormController.class, name -> switch (name)
-		{
-			case "getApplication" -> args -> application;
-			case "getName" -> args -> "orders";
-			case "getForm" -> args -> form;
-			default -> null;
-		});
+		IApplication application = mock(IApplication.class);
+		IExecutingEnviroment engine = mock(IExecutingEnviroment.class);
+		when(application.getFlattenedSolution()).thenReturn(flattened);
+		when(application.getScriptEngine()).thenReturn(engine);
+		when(engine.getSolutionScope()).thenReturn(solutionScope);
+		// the scopes scope needs the engine and the application, so it is created after both and the engine reads it when it is asked
+		scopesScope = new ScopesScope(topLevel, engine, application);
+		when(engine.getScopesScope()).thenAnswer(invocation -> scopesScope);
+		IFormController controller = mock(IFormController.class);
+		when(controller.getApplication()).thenReturn(application);
+		when(controller.getName()).thenReturn("orders");
+		when(controller.getForm()).thenReturn(form);
 		formScope = new FormScope(controller, new ISupportScriptProviders[] { form });
 		formScope.createVars();
 
-		IFoundSetInternal foundset = proxy(IFoundSetInternal.class, name -> switch (name)
-		{
-			case "setDataProviderValue" -> args -> {
-				foundsetWrites.add(args[0] + "=" + args[1]);
-				return "previous";
-			};
-			default -> null;
+		IFoundSetInternal foundset = mock(IFoundSetInternal.class);
+		when(foundset.setDataProviderValue(anyString(), any())).thenAnswer(invocation -> {
+			foundsetWrites.add(invocation.getArgument(0) + "=" + invocation.getArgument(1));
+			return "previous";
 		});
-		record = proxy(IRecordInternal.class, name -> switch (name)
-		{
-			case "getParentFoundSet" -> args -> foundset;
-			case "getValue" -> args -> recordValues.get(args[0]);
-			case "setValue" -> args -> {
-				recordWrites.add(args[0] + "=" + args[1]);
-				return recordValues.put((String)args[0], args[1]);
-			};
-			default -> null;
+		record = mock(IRecordInternal.class);
+		when(record.getParentFoundSet()).thenReturn(foundset);
+		when(record.getValue(anyString())).thenAnswer(invocation -> recordValues.get(invocation.<String> getArgument(0)));
+		when(record.setValue(anyString(), any())).thenAnswer(invocation -> {
+			recordWrites.add(invocation.getArgument(0) + "=" + invocation.getArgument(1));
+			return recordValues.put(invocation.getArgument(0), invocation.getArgument(1));
 		});
 	}
 
