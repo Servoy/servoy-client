@@ -44,6 +44,7 @@ import com.servoy.j2db.server.ngclient.component.RuntimeWebComponent;
 import com.servoy.j2db.server.ngclient.property.ComponentTypeConfig;
 import com.servoy.j2db.server.ngclient.property.FoundsetTypeSabloValue;
 import com.servoy.j2db.server.ngclient.property.types.FormComponentPropertyType;
+import com.servoy.j2db.server.ngclient.scripting.WebServiceScriptable;
 import com.servoy.j2db.ui.IMediaFieldConstants;
 import com.servoy.j2db.util.Debug;
 
@@ -150,21 +151,30 @@ public abstract class AbstractMediaResourceServlet extends HttpServlet
 					{
 						Scriptable plugins = (Scriptable)wsSession.getClient().getScriptEngine().getSolutionScope().get(
 							IExecutingEnviroment.TOPLEVEL_PLUGINS, null);
-						Scriptable plugin = (Scriptable)plugins.get(elementName, plugins);
-						if (plugin != null)
+						Object plugin = plugins.get(elementName, plugins);
+						if (!(plugin instanceof WebServiceScriptable service))
 						{
-							Object func = plugin.get(propertyName, plugin);
-							if (func instanceof Function)
+							Debug.warn("Upload to svy_services rejected: '" + stripLineBreaks(elementName) + "' is not an NG service.");
+							return;
+						}
+						WebObjectSpecification serviceSpec = service.getServiceSpecification();
+						if (serviceSpec == null || serviceSpec.getInternalApiFunction(propertyName) == null)
+						{
+							Debug.warn("Upload to svy_services rejected: '" + stripLineBreaks(propertyName) +
+								"' is not an internalApi function of service '" + stripLineBreaks(elementName) + "'.");
+							return;
+						}
+						Object func = service.get(propertyName, service);
+						if (func instanceof Function)
+						{
+							Context context = Context.enter();
+							try
 							{
-								Context context = Context.enter();
-								try
-								{
-									((Function)func).call(context, plugin, plugin, new Object[] { new JSUpload(item, fieldsMap) });
-								}
-								finally
-								{
-									Context.exit();
-								}
+								((Function)func).call(context, service, service, new Object[] { new JSUpload(item, fieldsMap) });
+							}
+							finally
+							{
+								Context.exit();
 							}
 						}
 					}
@@ -277,6 +287,11 @@ public abstract class AbstractMediaResourceServlet extends HttpServlet
 			return true;
 		}
 		return false;
+	}
+
+	private static String stripLineBreaks(String value)
+	{
+		return value.replace('\r', ' ').replace('\n', ' ');
 	}
 
 }

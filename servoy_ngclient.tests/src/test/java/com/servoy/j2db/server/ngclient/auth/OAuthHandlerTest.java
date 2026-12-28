@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -23,11 +27,17 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 import com.auth0.jwt.JWT;
+import com.github.scribejava.apis.openid.OpenIdOAuth2AccessToken;
+import com.github.scribejava.core.model.OAuth2AccessToken;
+import com.github.scribejava.core.oauth.OAuth20Service;
 import com.servoy.j2db.ClientLogin;
 import com.servoy.j2db.Credentials;
+import com.servoy.j2db.persistence.ChangeHandler;
 import com.servoy.j2db.persistence.IRepository;
+import com.servoy.j2db.persistence.IValidateName;
 import com.servoy.j2db.persistence.RootObjectMetaData;
 import com.servoy.j2db.persistence.RootObjectReference;
 import com.servoy.j2db.persistence.Solution;
@@ -39,8 +49,6 @@ import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.server.shared.IServiceRegistry;
 import com.servoy.j2db.util.UUID;
-import com.servoy.j2db.persistence.ChangeHandler;
-import com.servoy.j2db.persistence.IValidateName;
 
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.Cookie;
@@ -530,6 +538,7 @@ public class OAuthHandlerTest
 			String idToken = JWT.create()
 				.withIssuer("https://accounts.google.com")
 				.withSubject("google-user-12345")
+				.withAudience("test-client-id")
 				.withClaim("email", "oauthuser@gmail.com")
 				.withClaim("name", TEST_USERNAME)
 				.withClaim("nonce", nonce)
@@ -650,6 +659,7 @@ public class OAuthHandlerTest
 			String idToken = JWT.create()
 				.withIssuer("https://accounts.google.com")
 				.withSubject("unknown-user-999")
+				.withAudience("test-client-id")
 				.withClaim("email", "unknown@gmail.com")
 				.withClaim("name", "Unknown User")
 				.withClaim("nonce", nonce)
@@ -758,6 +768,7 @@ public class OAuthHandlerTest
 			String idToken = JWT.create()
 				.withIssuer("https://accounts.google.com")
 				.withSubject("unauthorized-user")
+				.withAudience("test-client-id")
 				.withClaim("email", "unauth@gmail.com")
 				.withClaim("name", "Unauthorized")
 				.withClaim("nonce", nonce)
@@ -1035,6 +1046,7 @@ public class OAuthHandlerTest
 			String idToken = JWT.create()
 				.withIssuer("https://fakeoauth.example.com")
 				.withSubject("oauth-authenticator-user")
+				.withAudience("authenticator-client-id")
 				.withClaim("email", "user@company.com")
 				.withClaim("name", TEST_USERNAME)
 				.withClaim("nonce", nonce)
@@ -1316,6 +1328,164 @@ public class OAuthHandlerTest
 			LoginResult result = OAuthHandler.handleOauth(callbackRequest, callbackResponse);
 			// The code exchange will fail (no real OAuth provider), but getNonce was exercised
 			assertFalse(result.isAuthenticated(), "Should not be authenticated (code exchange fails)");
+		}
+		finally
+		{
+			JWTValidator.resetJWTVerifier();
+		}
+	}
+
+	// ===== SVY-21995: audience check and refresh =====
+
+	/**
+	 * The OAuth config of the main solution for the refresh tests, stored as a JSONObject because refreshOAuthTokenIfPossible reads it
+	 * with getJSONObject.
+	 */
+	private JSONObject putRefreshConfig()
+	{
+		JSONObject oauthConfig = new JSONObject();
+		oauthConfig.put("jwks_uri", "https://fakeoauth.example.com/.well-known/jwks.json");
+		oauthConfig.put("authorizationBaseUrl", "https://fakeoauth.example.com/authorize");
+		oauthConfig.put("accessTokenEndpoint", "https://fakeoauth.example.com/token");
+		oauthConfig.put("clientId", "refresh-client-id");
+		oauthConfig.put("apiSecret", "refresh-secret");
+		oauthConfig.put("defaultScope", "openid email");
+		mainSolution.getCustomProperties().put(StatelessLoginHandler.OAUTH_CUSTOM_PROPERTIES, oauthConfig);
+		return oauthConfig;
+	}
+
+	/**
+	 * Runs refreshOAuthTokenIfPossible (through checkUser) with the provider's token endpoint replaced: the OAuth service that
+	 * OAuthUtils.createOauthService builds (a static call, so mockStatic on this thread) returns the given id_token on refresh.
+	 */
+	private boolean refreshWithProviderIdToken(String idToken, LoginResult result) throws Exception
+	{
+		OAuth20Service service = refreshingService("provider-refresh-token", idToken);
+		String oldToken = new SvyTokenBuilder(TEST_USERNAME, TEST_USER_UID, TEST_PERMISSIONS)
+			.withRefreshToken("provider-refresh-token").sign();
+		try (MockedStatic<OAuthUtils> oauthUtils = mockStatic(OAuthUtils.class, CALLS_REAL_METHODS))
+		{
+			oauthUtils.when(() -> OAuthUtils.createOauthService(any(HttpServletRequest.class), any(JSONObject.class), anyMap()))
+				.thenReturn(service);
+			return invokeRefreshOAuthTokenIfPossible(mainSolution, result, new SvyID(oldToken), createMockRequestForLoginPage(),
+				createMockResponse());
+		}
+	}
+
+	/**
+		 * An OAuth service whose refresh returns the given id_token instead of calling the provider. A subclass, because Mockito cannot
+		 * instrument the scribejava class hierarchy on every JVM the tests run on.
+		 */
+	static OAuth20Service refreshingService(String expectedRefreshToken, String idToken)
+	{
+		return new OAuth20Service(com.github.scribejava.apis.GoogleApi20.instance(), "client", "secret", null, null, "code", null, null, null,
+			null)
+		{
+			@Override
+			public OAuth2AccessToken refreshAccessToken(String refreshToken)
+			{
+				if (!expectedRefreshToken.equals(refreshToken)) throw new IllegalArgumentException("unexpected refresh token " + refreshToken);
+				return new OpenIdOAuth2AccessToken("new-access-token", idToken, "{}");
+			}
+		};
+	}
+
+	private static String refreshedIdToken(String audience)
+	{
+		return JWT.create()
+			.withIssuer("https://fakeoauth.example.com")
+			.withSubject("refreshed-user")
+			.withAudience(audience)
+			.withClaim("email", "refreshed@example.com")
+			.withIssuedAt(new java.util.Date())
+			.withExpiresAt(new java.util.Date(System.currentTimeMillis() + 3600000))
+			.sign(com.auth0.jwt.algorithms.Algorithm.HMAC256("fake-provider-key"));
+	}
+
+	@Test
+	public void testRefreshOAuth_refreshedIdTokenForThisClient_authenticatesThroughTheAuthenticator() throws Exception
+	{
+		putRefreshConfig();
+		java.util.concurrent.atomic.AtomicReference<String> verifiedJwksUri = new java.util.concurrent.atomic.AtomicReference<>();
+		JWTValidator.setJWTVerifier((jwt, jwksUri) -> {
+			verifiedJwksUri.set(jwksUri);
+			return true;
+		});
+		try
+		{
+			LoginResult result = LoginResult.needsLogin();
+			boolean checked = refreshWithProviderIdToken(refreshedIdToken("refresh-client-id"), result);
+
+			assertTrue(checked, "SVY-21995: the OAuth refresh used to fail with a NullPointerException, it must now succeed");
+			assertTrue(result.isAuthenticated());
+			assertEquals("https://fakeoauth.example.com/.well-known/jwks.json", verifiedJwksUri.get(),
+				"the refreshed id_token is verified with the jwks_uri of the solution's OAuth config");
+			assertNotNull(lastCredentials, "the authenticator is called with the refreshed id_token");
+			assertEquals("refreshed@example.com",
+				new JSONObject(lastCredentials.getJscredentials()).getJSONObject(SvyID.LAST_LOGIN).getString("email"));
+			com.auth0.jwt.interfaces.DecodedJWT svyToken = JWT.decode(result.getToken());
+			assertEquals(TEST_USER_UID, svyToken.getClaim(SvyID.UID).asString());
+			assertEquals("provider-refresh-token", svyToken.getClaim(StatelessLoginHandler.REFRESH_TOKEN).asString(),
+				"the new Servoy token keeps the refresh token, so it can be refreshed again");
+		}
+		finally
+		{
+			JWTValidator.resetJWTVerifier();
+		}
+	}
+
+	@Test
+	public void testRefreshOAuth_refreshedIdTokenForAnotherClient_isRejected() throws Exception
+	{
+		putRefreshConfig();
+		JWTValidator.setJWTVerifier((jwt, jwksUri) -> true);
+		try
+		{
+			LoginResult result = LoginResult.needsLogin();
+			boolean checked = refreshWithProviderIdToken(refreshedIdToken("another-client-id"), result);
+
+			assertFalse(checked);
+			assertFalse(result.isAuthenticated());
+			assertEquals(null, lastCredentials, "the authenticator must not be called for a token of another client");
+		}
+		finally
+		{
+			JWTValidator.resetJWTVerifier();
+		}
+	}
+
+	@Test
+	public void testImplicitFlow_idTokenForAnotherClient_isRejected() throws Exception
+	{
+		// the verifier hook accepts every signature: only the audience check can reject this token
+		JWTValidator.setJWTVerifier((jwt, jwksUri) -> true);
+		try
+		{
+			JSONObject oauthConfig = new JSONObject();
+			oauthConfig.put("jwks_uri", "https://accounts.google.com/.well-known/jwks.json");
+			oauthConfig.put("clientId", "test-client-id");
+			Map<String, Object> contextAttributes = new HashMap<>();
+			Map<String, JSONObject> nonceCache = new java.util.concurrent.ConcurrentHashMap<>();
+			nonceCache.put("attacker-obtained-nonce", oauthConfig);
+			contextAttributes.put("nonce", nonceCache);
+
+			String idToken = JWT.create()
+				.withIssuer("https://accounts.google.com")
+				.withSubject("victim-user")
+				.withAudience("attacker-app-client-id")
+				.withClaim("email", "victim@gmail.com")
+				.withClaim("nonce", "attacker-obtained-nonce")
+				.withIssuedAt(new java.util.Date())
+				.withExpiresAt(new java.util.Date(System.currentTimeMillis() + 3600000))
+				.sign(com.auth0.jwt.algorithms.Algorithm.HMAC256("fake-provider-key"));
+			Map<String, String[]> callbackParams = new HashMap<>();
+			callbackParams.put("id_token", new String[] { idToken });
+
+			LoginResult result = OAuthHandler.handleOauth(createFullFlowRequest(
+				"https://localhost:8080/solution/" + MAIN_SOLUTION_NAME + "/index.html", callbackParams, contextAttributes), createMockResponse());
+
+			assertFalse(result.isAuthenticated(), "an id_token issued for another client must not log in");
+			assertEquals(null, lastCredentials, "the authenticator must not be called");
 		}
 		finally
 		{

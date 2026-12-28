@@ -43,7 +43,6 @@ import com.github.scribejava.core.model.OAuth2AccessToken;
 import com.github.scribejava.core.oauth.AccessTokenRequestParams;
 import com.github.scribejava.core.oauth.AuthorizationUrlBuilder;
 import com.github.scribejava.core.oauth.OAuth20Service;
-import com.github.scribejava.core.pkce.PKCE;
 import com.github.scribejava.core.revoke.TokenTypeHint;
 import com.servoy.base.util.ITagResolver;
 import com.servoy.base.util.TagParser;
@@ -65,7 +64,6 @@ import com.servoy.j2db.util.Utils;
 
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -201,7 +199,7 @@ public class OAuthHandler extends AbstractAuthenticatorManager implements IToken
 				refreshToken = decodedJWT.getClaim(StatelessLoginHandler.REFRESH_TOKEN).asString();
 			}
 			if (JWTValidator.checkOauthIdToken(result, fs.getSolution(), fs.getSolution().getAuthenticator(), decodedJWT, req, resp, refreshToken,
-				true))
+				true, null))
 			{
 				return result;
 			}
@@ -378,7 +376,7 @@ public class OAuthHandler extends AbstractAuthenticatorManager implements IToken
 						String id_token = token.getOpenIdToken();
 						DecodedJWT decodedJWT = JWT.decode(id_token);
 						return JWTValidator.checkOauthIdToken(result, solution, solution.getAuthenticator(), decodedJWT, request, response, refresh_token,
-							false);
+							false, auth);
 					}
 					catch (Exception e)
 					{
@@ -498,7 +496,8 @@ public class OAuthHandler extends AbstractAuthenticatorManager implements IToken
 		String configured = auth.optString(OAuthParameters.code_challenge_method.name(), "S256");
 		if (!"S256".equalsIgnoreCase(configured))
 		{
-			log.atWarn().log(() -> "Ignoring unsupported code_challenge_method '" + configured + "'; S256 is required. PLAIN provides no security benefit and is not supported.");
+			log.atWarn().log(() -> "Ignoring unsupported code_challenge_method '" + configured +
+				"'; S256 is required. PLAIN provides no security benefit and is not supported.");
 		}
 		authorizationUrlBuilder = authorizationUrlBuilder.initPKCE();
 		auth.put(OAuthParameters.code_verifier.name(), authorizationUrlBuilder.getPkce().getCodeVerifier());

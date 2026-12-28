@@ -214,7 +214,10 @@ public final class McpIdentity
 
 	/**
 	 * A stable rendering of the tenants for use in the pool key. Two identities with the same tenants
-	 * in a different order must land on the same client, so the values are sorted.
+	 * in a different order must land on the same client, so the values are sorted. Each value is encoded
+	 * ({@code %} and {@code ,} are percent-encoded, a {@code null} value is rendered as {@code %00} and an empty
+	 * value as {@code %01}) so that different tenant arrays never render to the same key, and a tenant array is
+	 * never rendered like no tenants at all.
 	 */
 	String tenantKey()
 	{
@@ -223,7 +226,15 @@ public final class McpIdentity
 		String[] sorted = tenants.clone();
 		Arrays.sort(sorted, Comparator.nullsFirst(Comparator.naturalOrder()));
 
-		return String.join(",", sorted);
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < sorted.length; i++)
+		{
+			if (i > 0) sb.append(',');
+			if (sorted[i] == null) sb.append("%00"); //$NON-NLS-1$
+			else if (sorted[i].isEmpty()) sb.append("%01"); //$NON-NLS-1$
+			else sb.append(sorted[i].replace("%", "%25").replace(",", "%2C")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+		}
+		return sb.toString();
 	}
 
 	@Override

@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -29,10 +33,12 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import com.github.scribejava.core.oauth.OAuth20Service;
 import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.Solution.AUTHENTICATOR_TYPE;
@@ -3414,6 +3420,107 @@ public class CloudStatelessAccessManagerTest
 		// checkPermissions was called with valid CSRF, but cloud returned 401
 		// The !verified path should set result to not authenticated
 		assertFalse(result.isAuthenticated(), "Should not be authenticated when cloud rejects");
+	}
+
+	// ===== SVY-21995: audience check on the Servoy Cloud OAuth refresh =====
+
+	/**
+	 * A Servoy Cloud OAuth refresh: the cloud answers both the OAuth config request and the permission request with the same
+	 * response, the provider's token endpoint is replaced by a mocked OAuth service (OAuthUtils.createOauthService is static, so
+	 * mockStatic on this thread) that returns the given id_token, and the signature check by the JWTValidator test hook.
+	 */
+	private boolean cloudRefreshWithProviderIdToken(JSONObject oauthConfig, String idTokenAudience, LoginResult result,
+		java.util.concurrent.atomic.AtomicBoolean signatureChecked) throws Exception
+	{
+		JSONObject response = new JSONObject();
+		response.put("oauth", oauthConfig);
+		response.put("permissions", new JSONArray(TEST_PERMISSIONS));
+		response.put("username", TEST_USERNAME);
+		lastCloudResponse = response;
+		lastCloudStatusCode = 200;
+
+		String idToken = JWT.create()
+			.withIssuer("https://accounts.google.com")
+			.withSubject("cloud-oauth-user")
+			.withAudience(idTokenAudience)
+			.withExpiresAt(new java.util.Date(System.currentTimeMillis() + 3600000))
+			.sign(Algorithm.HMAC256("fake-provider-key"));
+		OAuth20Service service = OAuthHandlerTest.refreshingService("cloud-refresh-token", idToken);
+
+		Properties settings = ApplicationServerRegistry.get().getServerAccess().getSettings();
+		String oldToken = JWT.create()
+			.withClaim(SvyID.USERNAME, TEST_USERNAME)
+			.withClaim(SvyID.PERMISSIONS, java.util.Arrays.asList(TEST_PERMISSIONS))
+			.withClaim(CloudStatelessAccessManager.CLOUD_OAUTH_ENDPOINT, "google")
+			.withClaim(StatelessLoginHandler.REFRESH_TOKEN, "cloud-refresh-token")
+			.withExpiresAt(new java.util.Date(System.currentTimeMillis() + 3600000))
+			.sign(Algorithm.HMAC256(settings.getProperty(StatelessLoginUtils.JWT_Password)));
+
+		JWTValidator.setJWTVerifier((jwt, jwksUri) -> {
+			signatureChecked.set(true);
+			return true;
+		});
+		try (MockedStatic<OAuthUtils> oauthUtils = mockStatic(OAuthUtils.class, CALLS_REAL_METHODS))
+		{
+			oauthUtils.when(() -> OAuthUtils.createOauthService(any(HttpServletRequest.class), any(JSONObject.class), anyMap()))
+				.thenReturn(service);
+			return manager.checkPermissions(null, null, false, new SvyID(oldToken), result, createMockRequest());
+		}
+		finally
+		{
+			JWTValidator.resetJWTVerifier();
+		}
+	}
+
+	private static JSONObject cloudOAuthConfig(String clientId)
+	{
+		JSONObject oauthObj = new JSONObject();
+		if (clientId != null) oauthObj.put("clientId", clientId);
+		oauthObj.put("apiSecret", "cloud-secret");
+		oauthObj.put("jwks_uri", "https://www.googleapis.com/oauth2/v3/certs");
+		return oauthObj;
+	}
+
+	@Test
+	public void testCloudOAuthRefresh_idTokenForThisClient_continuesToTheCloud() throws Exception
+	{
+		LoginResult result = LoginResult.needsLogin();
+		java.util.concurrent.atomic.AtomicBoolean signatureChecked = new java.util.concurrent.atomic.AtomicBoolean();
+
+		boolean verified = cloudRefreshWithProviderIdToken(cloudOAuthConfig("cloud-oauth-client"), "cloud-oauth-client", result,
+			signatureChecked);
+
+		assertTrue(verified);
+		assertTrue(signatureChecked.get());
+		assertTrue(result.isAuthenticated());
+		assertEquals("google", JWT.decode(result.getToken()).getClaim(CloudStatelessAccessManager.CLOUD_OAUTH_ENDPOINT).asString());
+	}
+
+	@Test
+	public void testCloudOAuthRefresh_idTokenForAnotherClient_isRejected() throws Exception
+	{
+		LoginResult result = LoginResult.needsLogin();
+		java.util.concurrent.atomic.AtomicBoolean signatureChecked = new java.util.concurrent.atomic.AtomicBoolean();
+
+		boolean verified = cloudRefreshWithProviderIdToken(cloudOAuthConfig("cloud-oauth-client"), "another-client", result,
+			signatureChecked);
+
+		assertFalse(verified);
+		assertFalse(signatureChecked.get(), "the audience is checked before the signature");
+		assertFalse(result.isAuthenticated());
+	}
+
+	@Test
+	public void testCloudOAuthRefresh_cloudConfigWithoutClientId_isRejected() throws Exception
+	{
+		LoginResult result = LoginResult.needsLogin();
+		java.util.concurrent.atomic.AtomicBoolean signatureChecked = new java.util.concurrent.atomic.AtomicBoolean();
+
+		boolean verified = cloudRefreshWithProviderIdToken(cloudOAuthConfig(null), "cloud-oauth-client", result, signatureChecked);
+
+		assertFalse(verified, "without a client id there is no audience to check the token against");
+		assertFalse(signatureChecked.get(), "the audience is checked before the signature");
+		assertFalse(result.isAuthenticated());
 	}
 
 	@SuppressWarnings("unchecked")

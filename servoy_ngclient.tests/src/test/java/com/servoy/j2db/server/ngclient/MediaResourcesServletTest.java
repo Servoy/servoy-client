@@ -19,7 +19,9 @@ package com.servoy.j2db.server.ngclient;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -56,7 +58,11 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mozilla.javascript.Function;
+import org.mozilla.javascript.Scriptable;
 import org.sablo.eventthread.IEventDispatcher;
+import org.sablo.specification.WebObjectApiFunctionDefinition;
+import org.sablo.specification.WebObjectSpecification;
 
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.ChangeHandler;
@@ -66,8 +72,12 @@ import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.plugins.IMediaUploadCallback;
 import com.servoy.j2db.plugins.IUploadData;
+import com.servoy.j2db.scripting.IExecutingEnviroment;
+import com.servoy.j2db.scripting.JSUpload;
+import com.servoy.j2db.scripting.SolutionScope;
 import com.servoy.j2db.server.ngclient.MediaResourcesServlet.MediaInfo;
 import com.servoy.j2db.server.ngclient.property.TestRepository;
+import com.servoy.j2db.server.ngclient.scripting.WebServiceScriptable;
 import com.servoy.j2db.ui.IMediaFieldConstants;
 import com.servoy.j2db.util.UUID;
 
@@ -564,6 +574,138 @@ class MediaResourcesServletTest
 			verify(dispatcher).addEvent(event.capture(), anyInt());
 			event.getValue().run();
 			verify(controller).getFormUI();
+		}
+
+		/**
+		 * SVY-21995: an upload to resources/upload/<clientnr>/svy_services/<service>/<function> may only call an internalApi function
+		 * of an NG service, the same rule as the browser-to-server API channel (NGClient.callServerSideApi).
+		 */
+		@Nested
+		class ServiceUpload
+		{
+			private Scriptable plugins;
+
+			@BeforeEach
+			void setUpPlugins() throws Exception
+			{
+				when(client.getRuntimeProperties()).thenReturn(new HashMap<>());
+				IEventDispatcher dispatcher = mock(IEventDispatcher.class);
+				when(session.getEventDispatcher()).thenReturn(dispatcher);
+				IExecutingEnviroment scriptEngine = mock(IExecutingEnviroment.class);
+				when(client.getScriptEngine()).thenReturn(scriptEngine);
+				SolutionScope solutionScope = mock(SolutionScope.class);
+				when(scriptEngine.getSolutionScope()).thenReturn(solutionScope);
+				plugins = mock(Scriptable.class);
+				when(solutionScope.get(IExecutingEnviroment.TOPLEVEL_PLUGINS, null)).thenReturn(plugins);
+			}
+
+			/** posts the upload and runs the event that the servlet queued on the event dispatcher */
+			private void upload(String service, String function) throws Exception
+			{
+				prepareUpload("/upload/7/svy_services/" + service + "/" + function, multipart("data.csv", "a;b".getBytes(StandardCharsets.UTF_8),
+					"field1", "value1"));
+
+				servlet.doPost(request, response);
+
+				ArgumentCaptor<Runnable> event = ArgumentCaptor.forClass(Runnable.class);
+				verify(session.getEventDispatcher()).addEvent(event.capture(), eq(IEventDispatcher.EVENT_LEVEL_SYNC_API_CALL));
+				event.getValue().run();
+				verify(client, never()).invokeLater(any(Runnable.class));
+			}
+
+			private WebServiceScriptable service(String name, String internalApiFunction, String apiFunction, Function function)
+			{
+				WebObjectSpecification spec = mock(WebObjectSpecification.class);
+				if (internalApiFunction != null)
+				{
+					when(spec.getInternalApiFunction(internalApiFunction)).thenReturn(new WebObjectApiFunctionDefinition(internalApiFunction));
+				}
+				if (apiFunction != null)
+				{
+					when(spec.getApiFunction(apiFunction)).thenReturn(new WebObjectApiFunctionDefinition(apiFunction));
+				}
+				WebServiceScriptable service = mock(WebServiceScriptable.class);
+				when(service.getServiceSpecification()).thenReturn(spec);
+				when(service.get(any(String.class), any(Scriptable.class))).thenReturn(function);
+				when(plugins.get(name, plugins)).thenReturn(service);
+				return service;
+			}
+
+			@Test
+			void internalApiFunctionOfAnNGServiceIsCalledWithTheUpload() throws Exception
+			{
+				Function handler = mock(Function.class);
+				WebServiceScriptable service = service("myService", "uploadHandler", null, handler);
+
+				upload("myService", "uploadHandler");
+
+				ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
+				verify(handler).call(any(), eq(service), eq(service), args.capture());
+				JSUpload jsUpload = assertInstanceOf(JSUpload.class, args.getValue()[0], "the handler gets the upload unconverted");
+				assertAll(
+					() -> assertEquals(1, args.getValue().length),
+					() -> assertEquals("data.csv", jsUpload.getName()),
+					() -> assertArrayEquals("a;b".getBytes(StandardCharsets.UTF_8), jsUpload.getBytes()),
+					() -> assertEquals("value1", jsUpload.getFieldValue("field1")));
+			}
+
+			@Test
+			void publicApiFunctionIsNotCalled() throws Exception
+			{
+				Function handler = mock(Function.class);
+				service("myService", null, "doSomething", handler);
+
+				upload("myService", "doSomething");
+
+				verify(handler, never()).call(any(), any(), any(), any());
+			}
+
+			@Test
+			void unknownFunctionNameIsNotCalled() throws Exception
+			{
+				Function handler = mock(Function.class);
+				service("myService", "uploadHandler", null, handler);
+
+				upload("myService", "notAFunction");
+
+				verify(handler, never()).call(any(), any(), any(), any());
+			}
+
+			@Test
+			void serviceWithoutSpecificationIsNotCalled() throws Exception
+			{
+				Function handler = mock(Function.class);
+				WebServiceScriptable service = service("myService", "uploadHandler", null, handler);
+				when(service.getServiceSpecification()).thenReturn(null);
+
+				upload("myService", "uploadHandler");
+
+				verify(handler, never()).call(any(), any(), any(), any());
+			}
+
+			@Test
+			void javaPluginMethodIsNotCalled() throws Exception
+			{
+				// a Java client plugin scope: before SVY-21995 any of its methods could be called with a JSUpload
+				Function pluginMethod = mock(Function.class);
+				Scriptable javaPlugin = mock(Scriptable.class);
+				when(javaPlugin.get(eq("deleteAll"), any(Scriptable.class))).thenReturn(pluginMethod);
+				when(plugins.get("file", plugins)).thenReturn(javaPlugin);
+
+				upload("file", "deleteAll");
+
+				verify(pluginMethod, never()).call(any(), any(), any(), any());
+				verify(javaPlugin, never()).get(eq("deleteAll"), any(Scriptable.class));
+			}
+
+			@Test
+			void unknownServiceIsNotCalled() throws Exception
+			{
+				// a real Rhino scope answers NOT_FOUND, not null, for a name it does not have
+				when(plugins.get("noSuchService", plugins)).thenReturn(Scriptable.NOT_FOUND);
+
+				assertDoesNotThrow(() -> upload("noSuchService", "uploadHandler"));
+			}
 		}
 	}
 

@@ -16,8 +16,10 @@
  */
 package com.servoy.mcp;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -261,6 +263,66 @@ public class McpIdentityTest
 			assertTrue(log.contains("the authenticator"), "the failure should be logged: " + log.lines());
 			assertTrue(log.contains(AUTHENTICATOR), "and should name it: " + log.lines());
 		}
+	}
+
+	private static String poolKey(String... tenants)
+	{
+		return new McpIdentity("alice-uid", "alice", null, tenants).toClientKey(SOLUTION).toPoolKey();
+	}
+
+	@Test
+	@DisplayName("a comma inside one tenant is not two tenants")
+	void commaInATenantIsNotASecondTenant()
+	{
+		// both rendered as x,y before SVY-21995
+		assertNotEquals(poolKey("x,y"), poolKey("x", "y"));
+	}
+
+	@Test
+	@DisplayName("a missing tenant value is not the tenant named null")
+	void nullTenantIsNotTheStringNull()
+	{
+		assertNotEquals(poolKey((String)null), poolKey("null"));
+	}
+
+	@Test
+	@DisplayName("an empty tenant value is not the same as no tenants")
+	void emptyTenantIsNotNoTenants()
+	{
+		assertAll(
+			() -> assertNotEquals(poolKey(""), poolKey(), "[\"\"] filters on the empty tenant, no tenants filters on nothing"),
+			() -> assertNotEquals(poolKey(""), poolKey((String[])null)),
+			() -> assertNotEquals(poolKey(""), poolKey((String)null)),
+			() -> assertNotEquals(poolKey("", ""), poolKey("")));
+	}
+
+	@Test
+	@DisplayName("a tenant that looks like an encoded value is not that value")
+	void escapedLookalikesDoNotCollide()
+	{
+		assertAll(
+			() -> assertNotEquals(poolKey("x%2Cy"), poolKey("x,y")),
+			() -> assertNotEquals(poolKey("%00"), poolKey((String)null)),
+			() -> assertNotEquals(poolKey("%01"), poolKey("")));
+	}
+
+	@Test
+	@DisplayName("the same tenants in another order share a client")
+	void tenantOrderDoesNotMatter()
+	{
+		assertAll(
+			() -> assertEquals(poolKey("acme", "globex"), poolKey("globex", "acme")),
+			() -> assertEquals(poolKey(null, "a,b", ""), poolKey("", "a,b", null)));
+	}
+
+	@Test
+	@DisplayName("no tenants are no tenant key")
+	void noTenantsGiveNoTenantKey()
+	{
+		assertAll(
+			() -> assertNull(new McpIdentity("u", "n", null, null).tenantKey()),
+			() -> assertNull(new McpIdentity("u", "n", null, new String[0]).tenantKey()),
+			() -> assertEquals(poolKey(), poolKey((String[])null)));
 	}
 
 	/**

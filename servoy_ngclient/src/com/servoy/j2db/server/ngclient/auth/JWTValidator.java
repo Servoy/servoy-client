@@ -22,6 +22,7 @@ import java.net.URL;
 import java.security.PublicKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
+import java.util.List;
 import java.util.Map;
 
 import org.json.JSONObject;
@@ -68,8 +69,27 @@ public class JWTValidator
 		jwtVerifier = null;
 	}
 
-	public static boolean verifyJWT(DecodedJWT decodedJWT, String jwks_uri) throws MalformedURLException
+	/**
+	 * Verifies an id_token of the identity provider: the audience (and the issuer, when the config has one) against the OAuth config,
+	 * then the signature with the key set of the config's jwks_uri.
+	 *
+	 * @param decodedJWT the id_token of the identity provider
+	 * @param auth the OAuth config, with the jwks_uri and the clientId
+	 * @return true if the token is valid for this client
+	 * @throws MalformedURLException if the jwks_uri is not a valid url
+	 */
+	public static boolean verifyJWT(DecodedJWT decodedJWT, JSONObject auth) throws MalformedURLException
 	{
+		String jwks_uri = auth.optString(OAuthParameters.jwks_uri.name(), null);
+		if (jwks_uri == null || jwks_uri.isEmpty())
+		{
+			log.error("The jwks_uri is missing.");
+			return false;
+		}
+		if (!checkAudienceAndIssuer(decodedJWT, auth))
+		{
+			return false;
+		}
 		if (jwtVerifier != null)
 		{
 			return jwtVerifier.test(decodedJWT, jwks_uri);
@@ -99,6 +119,48 @@ public class JWTValidator
 		return true;
 	}
 
+	/**
+	 * Checks that the token was issued for the client of the OAuth config (aud) and, when the config has an issuer, by that issuer (iss).
+	 *
+	 * @param decodedJWT the id_token of the identity provider
+	 * @param auth the OAuth config
+	 * @return true if the claims match the config
+	 */
+	static boolean checkAudienceAndIssuer(DecodedJWT decodedJWT, JSONObject auth)
+	{
+		String clientId = OAuthUtils.resolveClientId(auth);
+		if (clientId.isEmpty() || OAuthPropertyResolver.PLACEHOLDER.matcher(clientId).find())
+		{
+			log.error("Cannot verify the id_token: the clientId of the OAuth config is missing or has an unresolved %%key%% placeholder.");
+			return false;
+		}
+		List<String> audience = decodedJWT.getAudience();
+		if (audience == null || !audience.contains(clientId))
+		{
+			log.error("The id_token was not issued for this client (aud mismatch).");
+			if (log.isDebugEnabled())
+			{
+				log.debug("The id_token audience is " + audience);
+			}
+			return false;
+		}
+		if (auth.has(OAuthParameters.issuer.name()) && !auth.optString(OAuthParameters.issuer.name(), "").isEmpty())
+		{
+			String issuer = OAuthUtils.resolveIssuer(auth);
+			if (OAuthPropertyResolver.PLACEHOLDER.matcher(issuer).find())
+			{
+				log.error("Cannot verify the id_token: the issuer of the OAuth config has an unresolved %%key%% placeholder.");
+				return false;
+			}
+			if (!issuer.equals(decodedJWT.getIssuer()))
+			{
+				log.error("The id_token was not issued by the configured issuer (iss mismatch).");
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private static Algorithm getAlgo(DecodedJWT decodedJWT, final JwkProvider jwkStore) throws JwkException, InvalidPublicKeyException
 	{
 		Jwk jwk = jwkStore.get(decodedJWT.getKeyId());
@@ -123,14 +185,14 @@ public class JWTValidator
 	}
 
 	static boolean checkOauthIdToken(LoginResult result, Solution solution, AUTHENTICATOR_TYPE authenticator,
-		DecodedJWT decodedJWT, HttpServletRequest request, HttpServletResponse response, String refreshToken, boolean checkNonce)
+		DecodedJWT decodedJWT, HttpServletRequest request, HttpServletResponse response, String refreshToken, boolean checkNonce,
+		JSONObject oauthConfig)
 	{
 		if (!"svy".equals(decodedJWT.getIssuer()))
 		{
-			JSONObject auth = null;
+			JSONObject auth;
 			if (checkNonce)
 			{
-				//if token was refreshed it does not have nonce // TODO check
 				String tokenNonce = decodedJWT.getClaim(OAuthParameters.nonce.name()).asString();
 				auth = JWTValidator.checkNonce(request.getServletContext(), tokenNonce);
 				if (auth == null)
@@ -139,11 +201,21 @@ public class JWTValidator
 					return false;
 				}
 			}
+			else
+			{
+				// a refreshed token has no nonce, the refresh token exchange itself (client secret) protects this path
+				auth = oauthConfig;
+				if (auth == null)
+				{
+					log.error("Cannot verify the refreshed id_token, the OAuth config is missing.");
+					return false;
+				}
+			}
 			if (auth.has(OAuthParameters.jwks_uri.name()))
 			{
 				try
 				{
-					if (verifyJWT(decodedJWT, auth.getString(OAuthParameters.jwks_uri.name())))
+					if (verifyJWT(decodedJWT, auth))
 					{
 						Boolean remember = Boolean.valueOf("offline".equals(auth.optString("access_type")));
 						String payload = new String(java.util.Base64.getUrlDecoder().decode(decodedJWT.getPayload()));

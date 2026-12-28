@@ -63,7 +63,16 @@ public final class McpClientKey
 	 */
 	public String toPoolKey()
 	{
-		return solutionName + SEPARATOR + userUid + SEPARATOR + tenant;
+		return solutionName + SEPARATOR + encode(userUid) + SEPARATOR + encode(tenant);
+	}
+
+	/**
+	 * Percent-encodes the separator in a key segment (and the escape character itself), so that two different
+	 * user/tenant pairs can never render to the same key.
+	 */
+	private static String encode(String value)
+	{
+		return value.replace("%", "%25").replace(SEPARATOR, "%7C"); //$NON-NLS-1$ //$NON-NLS-2$
 	}
 
 	/**

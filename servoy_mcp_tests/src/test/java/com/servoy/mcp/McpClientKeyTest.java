@@ -123,6 +123,44 @@ public class McpClientKeyTest
 	}
 
 	@Test
+	@DisplayName("keeps a separator in the user apart from the same separator between user and tenant")
+	void separatorInUserOrTenantDoesNotCollide()
+	{
+		// both rendered as sol|a|b| before SVY-21995
+		McpClientKey userWithSeparator = new McpClientKey("sol", "a|b", "");
+		McpClientKey tenantWithSeparator = new McpClientKey("sol", "a", "b|");
+
+		assertNotEquals(userWithSeparator, tenantWithSeparator, "one user would get the pooled client of the other");
+		assertNotEquals(userWithSeparator.toPoolKey(), tenantWithSeparator.toPoolKey());
+	}
+
+	@Test
+	@DisplayName("keeps a value apart from a value that looks like its encoded form")
+	void escapeCharacterDoesNotCollide()
+	{
+		assertNotEquals(new McpClientKey("sol", "a%7Cb", "t"), new McpClientKey("sol", "a|b", "t"));
+		assertNotEquals(new McpClientKey("sol", "u", "x%25"), new McpClientKey("sol", "u", "x%"));
+	}
+
+	@Test
+	@DisplayName("still recovers the solution when the user or tenant contains the separator")
+	void solutionIsRecoverableWithSeparatorsInTheIdentity()
+	{
+		assertEquals("mcp_sample",
+			McpClientKey.solutionNameFromPoolKey(new McpClientKey("mcp_sample", "a|b", "c|d").toPoolKey()));
+	}
+
+	@Test
+	@DisplayName("hands back the raw user and tenant, not their encoded form")
+	void gettersReturnRawValues()
+	{
+		McpClientKey key = new McpClientKey("sol", "a|b%", "t|");
+
+		assertEquals("a|b%", key.getUserUid());
+		assertEquals("t|", key.getTenant());
+	}
+
+	@Test
 	@DisplayName("is not equal to something that merely looks like it")
 	void notEqualToOtherTypes()
 	{
