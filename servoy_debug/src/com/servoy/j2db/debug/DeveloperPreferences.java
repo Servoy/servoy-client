@@ -29,7 +29,7 @@ import com.servoy.j2db.util.Utils;
 public class DeveloperPreferences
 {
 	public static final String DUMMY_AUTHENTICATION_SETTING = "developer.useDummyAuth";
-	public static final boolean DUMMY_AUTHENTICATION_DEFAULT = true; // note that the pref is hidden now
+	public static final boolean DUMMY_AUTHENTICATION_DEFAULT = true; // note that the pref is hidden now; default is true because it only applies to Servoy Developer (never a production server) and keeps local development login-free
 
 	public static final String SERIALIZING_PROXY_SETTING = "developer.useSerializingProxy";
 	public static final boolean SERIALIZING_PROXY_DEFAULT = true; // note that the pref is hidden now
