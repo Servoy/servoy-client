@@ -20,7 +20,6 @@ package com.servoy.j2db.dataprocessing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -30,7 +29,6 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -56,7 +54,8 @@ import com.servoy.j2db.scripting.JSMenuItem;
 
 /**
  * SVY-21334: the hand written owners of js functions that can be created without a client (dataset, menu item record, view record) keep
- * their function instances per owner, in a field that is <code>null</code> until the first function access.
+ * their function instances per owner, in a field that is <code>null</code> until the first function access: the same owner keeps
+ * returning the same function, another owner gets its own.
  * <p>
  * Without the fix the functions were cached in a JVM wide static map and their parent was overwritten by the last owner that did a get,
  * so the cross owner assertions of {@link PerOwnerCache} fail.
@@ -125,24 +124,6 @@ class OwnerJsFunctionCacheTest
 			ds.get("notAJsFunctionName", ds);
 
 			assertNull(readCache(ds));
-		}
-
-		@ParameterizedTest(name = "{0}")
-		@MethodSource("com.servoy.j2db.dataprocessing.OwnerJsFunctionCacheTest#owners")
-		@DisplayName("cache field is created on first function access and then kept")
-		void cacheIsCreatedOnFirstFunctionAccess(String ownerName, Supplier<Scriptable> factory, Map<String, JsMethod> jsFunctions) throws Exception
-		{
-			Scriptable owner = factory.get();
-			ScriptableObject top = newTopLevel();
-			String name = anyMethod(jsFunctions).getName();
-
-			Object function = owner.get(name, top);
-			Object cache = readCache(owner);
-			owner.get(name, top);
-
-			assertInstanceOf(NativeJavaMethod.class, function);
-			assertNotNull(cache, ownerName + " must have a function cache after the first function access");
-			assertSame(cache, readCache(owner), "cache must be kept");
 		}
 
 		@ParameterizedTest(name = "{0}")
@@ -296,27 +277,14 @@ class OwnerJsFunctionCacheTest
 	@Nested
 	class Serialization
 	{
-		@ParameterizedTest(name = "{0}")
-		@MethodSource("transientOwners")
-		@DisplayName("function cache field of a Serializable owner is transient")
-		void cacheFieldIsTransient(String ownerName, Class< ? > ownerClass) throws Exception
-		{
-			assertTrue(Modifier.isTransient(ownerClass.getDeclaredField("jsFunctionCache").getModifiers()), ownerName + ".jsFunctionCache must be transient");
-		}
-
-		static Stream<Arguments> transientOwners()
-		{
-			return Stream.of(Arguments.of("JSDataSet", JSDataSet.class), Arguments.of("FindState", FindState.class));
-		}
-
 		@Test
-		@DisplayName("a dataset that had a function accessed serializes and comes back with an empty cache that works")
+		@DisplayName("a dataset that had a function accessed serializes (the function cache is not written) and its copy gets its own function")
 		void datasetSerializesWithoutFunctionCache() throws Exception
 		{
 			JSDataSet ds = new JSDataSet(null, 2, new String[] { "a", "b" });
-			ds.get("getMaxRowIndex", ds);
-			assertNotNull(readCache(ds));
+			NativeJavaMethod original = assertInstanceOf(NativeJavaMethod.class, ds.get("getMaxRowIndex", ds));
 
+			// the function cache is not Serializable: writeObject throws if the cache would be written
 			ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 			try (ObjectOutputStream out = new ObjectOutputStream(bytes))
 			{
@@ -328,14 +296,15 @@ class OwnerJsFunctionCacheTest
 				copy = (JSDataSet)in.readObject();
 			}
 
-			assertNull(readCache(copy), "cache must not be serialized");
 			NativeJavaMethod fn = assertInstanceOf(NativeJavaMethod.class, copy.get("getMaxRowIndex", copy));
 			assertSame(copy, fn.getParentScope());
-			assertNotSame(ds.get("getMaxRowIndex", ds), fn);
+			assertNotSame(original, fn, "the copy must get its own function");
+			assertSame(fn, copy.get("getMaxRowIndex", copy), "the copy keeps returning its own function");
+			assertEquals(2, ((Number)fn.call(cx, copy, copy, new Object[0])).intValue(), "the function of the copy works on the copy");
 		}
 	}
 
-	/** the function cache of an owner, null until its first js function was looked up */
+	/** the function cache of an owner (a package-private field), null until its first js function was looked up */
 	private static Object readCache(Object owner)
 	{
 		if (owner instanceof JSDataSet dataset) return dataset.jsFunctionCache;

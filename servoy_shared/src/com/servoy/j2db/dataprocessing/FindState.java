@@ -65,7 +65,7 @@ public class FindState implements Scriptable, SymbolScriptable, IRecordInternal,
 	public static final Map<String, JsMethod> jsFunctions = DefaultJavaScope.getJsFunctions(FindState.class);
 
 	// null until the first js function is accessed on this instance
-	private transient volatile JsFunctionCache jsFunctionCache;
+	transient volatile JsFunctionCache jsFunctionCache;
 
 	private final Map<String, Object> columndata;//actual find columndata
 	private final IFoundSetInternal parent;

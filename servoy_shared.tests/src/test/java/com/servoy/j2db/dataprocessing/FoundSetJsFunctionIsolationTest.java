@@ -28,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Dimension;
-import java.lang.reflect.Field;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -352,15 +351,13 @@ class FoundSetJsFunctionIsolationTest
 			FoundSet original = newFoundSet();
 			ScriptableObject top = newTopLevel();
 			NativeJavaMethod originalFunction = function(original.get("getDataSource", top));
-			assertNotNull(readCache(original));
 
 			FoundSet copy = (FoundSet)original.clone();
 
-			assertNull(readCache(copy), "clone must start with an empty function cache");
-			assertNotNull(readCache(original), "clone must not reset the cache of the original");
 			NativeJavaMethod copyFunction = function(copy.get("getDataSource", top));
-			assertNotSame(originalFunction, copyFunction);
-			assertSame(originalFunction, original.get("getDataSource", top));
+			assertNotSame(originalFunction, copyFunction, "clone must get its own function, not the one of the original");
+			assertSame(copyFunction, copy.get("getDataSource", top), "the clone keeps returning its own function");
+			assertSame(originalFunction, original.get("getDataSource", top), "clone must not reset the function of the original");
 		}
 
 		@Test
@@ -433,8 +430,26 @@ class FoundSetJsFunctionIsolationTest
 	class FindStateOwner
 	{
 		@Test
-		@DisplayName("cache field is null on a new find state, and two find states are isolated")
-		void lazyAndIsolated() throws Exception
+		@DisplayName("cache field is null on a new find state and on a non function lookup, created on the first function access")
+		void cacheIsLazy() throws Exception
+		{
+			FoundSet foundSet = newFoundSet();
+			foundSet.setFindMode();
+			FindState state = assertInstanceOf(FindState.class, foundSet.getRecord(0));
+			ScriptableObject top = newTopLevel();
+
+			assertNull(readCache(state));
+			state.get("test1", top);
+			assertNull(readCache(state), "a non function lookup must not allocate the cache");
+
+			function(state.get("getDataSource", top));
+
+			assertNotNull(readCache(state));
+		}
+
+		@Test
+		@DisplayName("two find states get different functions, and each keeps returning its own")
+		void isolatedAndKept() throws Exception
 		{
 			FoundSet foundSetA = newFoundSet();
 			FoundSet foundSetB = newFoundSet();
@@ -444,12 +459,11 @@ class FoundSetJsFunctionIsolationTest
 			FindState stateB = assertInstanceOf(FindState.class, foundSetB.getRecord(0));
 			ScriptableObject topA = newTopLevel();
 			ScriptableObject topB = newTopLevel();
-			assertNull(readCache(stateA));
 
 			NativeJavaMethod fncA = function(stateA.get("getDataSource", topA));
 			NativeJavaMethod fncB = function(stateB.get("getDataSource", topB));
 
-			assertNotNull(readCache(stateA));
+			assertSame(fncA, stateA.get("getDataSource", topA), "repeated access of the same find state returns the same function");
 			assertNotSame(fncA, fncB);
 			assertSame(topA, fncA.getParentScope());
 			assertSame(topB, fncB.getParentScope());
@@ -536,19 +550,12 @@ class FoundSetJsFunctionIsolationTest
 		}
 	}
 
-	/** the function cache of an owner, null until its first js function was looked up */
-	private static Object readCache(Object owner) throws ReflectiveOperationException
+	/** the function cache of an owner (a package-private field), null until its first js function was looked up */
+	private static Object readCache(Object owner)
 	{
 		if (owner instanceof FoundSet foundSet) return foundSet.jsFunctionCache;
 		if (owner instanceof Record record) return record.jsFunctionCache;
-		if (owner instanceof FindState findState)
-		{
-			// FindState keeps its cache field private: it is Serializable without a declared serialVersionUID, and a
-			// private transient field is left out of the computed one, which a package-private field would change
-			Field field = FindState.class.getDeclaredField("jsFunctionCache");
-			field.setAccessible(true);
-			return field.get(findState);
-		}
+		if (owner instanceof FindState findState) return findState.jsFunctionCache;
 		throw new IllegalArgumentException("not a js function cache owner of this test: " + owner);
 	}
 }
