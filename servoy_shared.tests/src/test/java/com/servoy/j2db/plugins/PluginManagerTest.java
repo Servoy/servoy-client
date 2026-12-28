@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.beans.PropertyChangeEvent;
 import java.io.File;
@@ -32,7 +33,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import org.mockito.Answers;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -67,9 +67,22 @@ import com.servoy.j2db.util.JarManager.ExtensionResource;
 class PluginManagerTest {
 	static final List<String> EVENTS = Collections.synchronizedList(new ArrayList<>());
 
-	private static <T> T named(Class<T> type, String name) {
-		return mock(type, invocation -> "getName".equals(invocation.getMethod().getName()) ? name
-			: Answers.RETURNS_DEFAULTS.answer(invocation));
+	private static IColumnConverter columnConverter(String name) {
+		IColumnConverter converter = mock(IColumnConverter.class);
+		when(converter.getName()).thenReturn(name);
+		return converter;
+	}
+
+	private static IUIConverter uiConverter(String name) {
+		IUIConverter converter = mock(IUIConverter.class);
+		when(converter.getName()).thenReturn(name);
+		return converter;
+	}
+
+	private static IColumnValidator validator(String name) {
+		IColumnValidator validator = mock(IColumnValidator.class);
+		when(validator.getName()).thenReturn(name);
+		return validator;
 	}
 
 	/** the base of the test client plugins: it records what happens to it */
@@ -114,15 +127,15 @@ class PluginManagerTest {
 		}
 
 		public IColumnConverter[] getColumnConverters() {
-			return new IColumnConverter[] { named(IColumnConverter.class, "columnConverter"), null };
+			return new IColumnConverter[] { columnConverter("columnConverter"), null };
 		}
 
 		public IUIConverter[] getUIConverters() {
-			return new IUIConverter[] { named(IUIConverter.class, "uiConverter") };
+			return new IUIConverter[] { uiConverter("uiConverter") };
 		}
 
 		public IColumnValidator[] getColumnValidators() {
-			return new IColumnValidator[] { named(IColumnValidator.class, "validator") };
+			return new IColumnValidator[] { validator("validator") };
 		}
 	}
 

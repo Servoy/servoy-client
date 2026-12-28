@@ -17,7 +17,9 @@
 
 package com.servoy.j2db;
 
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.List;
 
@@ -44,8 +46,6 @@ public class HeadlessTestFormController extends BasicFormController {
 	private final IBasicFormUI formUI = mock(IBasicFormUI.class, invocation -> {
 		if (invocation.getMethod().getReturnType() == boolean.class)
 			return Boolean.TRUE;
-		if ("getController".equals(invocation.getMethod().getName()))
-			return this;
 		return Answers.RETURNS_DEFAULTS.answer(invocation);
 	});
 
@@ -58,15 +58,18 @@ public class HeadlessTestFormController extends BasicFormController {
 	 * a form manager that shows no form and knows no form names, while every form
 	 * is enabled; shared by all test controllers
 	 */
-	public static final IBasicFormManager FORM_MANAGER = mock(IBasicFormManager.class,
-		invocation -> switch (invocation.getMethod().getName()) {
-			case "isFormEnabled" -> Boolean.TRUE;
-			case "getPossibleFormNames" -> java.util.Collections.emptyIterator();
-			default -> Answers.RETURNS_DEFAULTS.answer(invocation);
-		});
+	public static final IBasicFormManager FORM_MANAGER = formManager();
+
+	private static IBasicFormManager formManager() {
+		IBasicFormManager manager = mock(IBasicFormManager.class);
+		when(manager.isFormEnabled(anyString())).thenReturn(Boolean.TRUE);
+		when(manager.getPossibleFormNames()).thenAnswer(invocation -> java.util.Collections.emptyIterator());
+		return manager;
+	}
 
 	public HeadlessTestFormController(IApplication application, Form form, String namedInstance) {
 		super(application, form, namedInstance);
+		when(formUI.getController()).thenReturn(this);
 	}
 
 	@Override

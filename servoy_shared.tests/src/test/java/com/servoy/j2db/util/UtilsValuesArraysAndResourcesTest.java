@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -210,59 +211,46 @@ class UtilsValuesArraysAndResourcesTest {
 
 	@Nested
 	class Resources {
-		/**
-		 * a jdbc object that records the methods called on it. A method named in failing
-		 * throws an SQLException, isClosed answers closed.
-		 */
-		private <T> T jdbc(Class<T> type, List<String> calls, boolean closed, String failing) {
-			return org.mockito.Mockito.mock(type, invocation -> {
-				String name = invocation.getMethod().getName();
-				calls.add(name);
-				if (name.equals(failing))
-					throw new SQLException("failed: " + failing);
-				if (name.equals("isClosed"))
-					return Boolean.valueOf(closed);
-				return org.mockito.Answers.RETURNS_DEFAULTS.answer(invocation);
-			});
-		}
-
 		@Test
-		void jdbcObjectsAreClosedAndAFailureIsLogged() {
-			List<String> connection = new java.util.ArrayList<>();
-			List<String> closedConnection = new java.util.ArrayList<>();
-			List<String> statement = new java.util.ArrayList<>();
-			List<String> resultSet = new java.util.ArrayList<>();
+		void jdbcObjectsAreClosedAndAFailureIsLogged() throws Exception {
+			Connection connection = mock(Connection.class);
+			Connection closedConnection = mock(Connection.class);
+			when(closedConnection.isClosed()).thenReturn(true);
+			Statement statement = mock(Statement.class);
+			ResultSet resultSet = mock(ResultSet.class);
+			doThrow(new SQLException("failed: close")).when(resultSet).close();
 
-			assertNull(Utils.closeConnection(jdbc(Connection.class, connection, false, null)));
-			assertNull(Utils.closeConnection(jdbc(Connection.class, closedConnection, true, null)));
-			assertNull(Utils.closeStatement(jdbc(Statement.class, statement, false, null)));
-			assertNull(Utils.closeResultSet(jdbc(ResultSet.class, resultSet, false, "close")),
-					"a failing close is logged, not thrown");
+			assertNull(Utils.closeConnection(connection));
+			assertNull(Utils.closeConnection(closedConnection));
+			assertNull(Utils.closeStatement(statement));
+			assertNull(Utils.closeResultSet(resultSet), "a failing close is logged, not thrown");
 			assertNull(Utils.closeConnection((Connection) null));
 			assertNull(Utils.closeStatement((Statement) null));
 			assertNull(Utils.closeResultSet((ResultSet) null));
 
-			assertEquals(List.of("isClosed", "close"), connection);
-			assertEquals(List.of("isClosed"), closedConnection, "a closed connection is not closed again");
-			assertEquals(List.of("close"), statement);
-			assertEquals(List.of("close"), resultSet);
+			verify(connection).close();
+			verify(closedConnection, never()).close();
+			verify(statement).close();
+			verify(resultSet).close();
 		}
 
 		@Test
-		void aConnectionIsRolledBackAndATransactionConnectionReleased() {
-			List<String> connection = new java.util.ArrayList<>();
-			List<String> failing = new java.util.ArrayList<>();
-			List<String> transaction = new java.util.ArrayList<>();
+		void aConnectionIsRolledBackAndATransactionConnectionReleased() throws Exception {
+			Connection connection = mock(Connection.class);
+			Connection failing = mock(Connection.class);
+			doThrow(new SQLException("failed: rollback")).when(failing).rollback();
+			ITransactionConnection transaction = mock(ITransactionConnection.class);
 
-			Utils.rollback(jdbc(Connection.class, connection, false, null));
-			Utils.rollback(jdbc(Connection.class, failing, false, "rollback"));
+			Utils.rollback(connection);
+			Utils.rollback(failing);
 			Utils.rollback(null);
-			Utils.releaseConnection(jdbc(ITransactionConnection.class, transaction, false, null));
-			Utils.releaseConnection(jdbc(Connection.class, connection, false, null));
+			Utils.releaseConnection(transaction);
+			Utils.releaseConnection(connection);
 
-			assertEquals(List.of("rollback"), connection, "a plain connection is not released");
-			assertEquals(List.of("rollback"), failing, "a failing rollback is logged, not thrown");
-			assertEquals(List.of("release"), transaction);
+			verify(connection).rollback();
+			verify(connection, never()).close();
+			verify(failing).rollback();
+			verify(transaction).release();
 		}
 
 		@Test

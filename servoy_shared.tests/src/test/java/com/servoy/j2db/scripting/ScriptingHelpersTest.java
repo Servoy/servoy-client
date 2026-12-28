@@ -31,7 +31,6 @@ import static org.mockito.Mockito.withSettings;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import org.mockito.Answers;
 import org.mockito.MockSettings;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -198,30 +197,32 @@ class ScriptingHelpersTest {
 	 * an uploaded file item that keeps its bytes in memory and can also be a servoy
 	 * file
 	 */
-	private static FileItem<?> fileItem(String name, byte[] bytes, File file) {
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private static FileItem<?> fileItem(String name, byte[] bytes, File file) throws Exception {
 		boolean[] deleted = new boolean[1];
-		MockSettings settings = withSettings().defaultAnswer(invocation -> switch (invocation.getMethod().getName()) {
-			case "getName" -> name;
-			case "getSize" -> Long.valueOf(bytes.length);
-			case "isInMemory" -> Boolean.valueOf(!deleted[0]);
-			case "get" -> bytes;
-			case "getString" -> new String(bytes, StandardCharsets.UTF_8);
-			case "getContentType" -> "text/plain";
-			case "getInputStream" -> new ByteArrayInputStream(bytes);
-			case "write" -> {
-				Files.write(invocation.<Path> getArgument(0), bytes);
-				yield invocation.getMock();
-			}
-			case "delete" -> {
-				deleted[0] = true;
-				yield invocation.getMock();
-			}
-			case "getFile" -> file;
-			default -> Answers.RETURNS_DEFAULTS.answer(invocation);
-		});
+		MockSettings settings = withSettings();
 		if (file != null)
 			settings.extraInterfaces(IFile.class);
-		return mock(FileItem.class, settings);
+		FileItem item = mock(FileItem.class, settings);
+		when(item.getName()).thenReturn(name);
+		when(item.getSize()).thenReturn(Long.valueOf(bytes.length));
+		when(item.isInMemory()).thenAnswer(invocation -> Boolean.valueOf(!deleted[0]));
+		when(item.get()).thenReturn(bytes);
+		when(item.getString()).thenReturn(new String(bytes, StandardCharsets.UTF_8));
+		when(item.getString(any(java.nio.charset.Charset.class))).thenReturn(new String(bytes, StandardCharsets.UTF_8));
+		when(item.getContentType()).thenReturn("text/plain");
+		when(item.getInputStream()).thenAnswer(invocation -> new ByteArrayInputStream(bytes));
+		when(item.write(any(Path.class))).thenAnswer(invocation -> {
+			Files.write(invocation.<Path> getArgument(0), bytes);
+			return item;
+		});
+		when(item.delete()).thenAnswer(invocation -> {
+			deleted[0] = true;
+			return item;
+		});
+		if (file != null)
+			when(((IFile) item).getFile()).thenReturn(file);
+		return item;
 	}
 
 	@Test

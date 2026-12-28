@@ -23,14 +23,19 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.Answers;
 
 import com.servoy.j2db.scripting.IScriptObject;
 
@@ -44,50 +49,53 @@ import com.servoy.j2db.scripting.IScriptObject;
  */
 @SuppressWarnings("nls")
 class XMLScriptObjectAdapterTest {
-	/**
-	 * a mock that answers by method name, other calls get the Mockito defaults
-	 */
-	private static <T> T documentation(Class<T> type, Map<String, Object> answers) {
-		return mock(type, invocation -> answers.containsKey(invocation.getMethod().getName())
-			? answers.get(invocation.getMethod().getName()) : Answers.RETURNS_DEFAULTS.answer(invocation));
-	}
-
 	private static IParameterDocumentation parameter(String name, boolean optional) {
-		return documentation(IParameterDocumentation.class, Map.of("getName", name, "isOptional", Boolean.valueOf(optional),
-				"getDescription", "the " + name, "getType", String.class));
+		IParameterDocumentation parameter = mock(IParameterDocumentation.class);
+		when(parameter.getName()).thenReturn(name);
+		when(parameter.isOptional()).thenReturn(optional);
+		when(parameter.getDescription()).thenReturn("the " + name);
+		doReturn(String.class).when(parameter).getType();
+		return parameter;
 	}
 
 	private static IFunctionDocumentation function(boolean documented) {
 		LinkedHashMap<String, IParameterDocumentation> arguments = new LinkedHashMap<>();
 		arguments.put("text", parameter("text", false));
 		arguments.put("count", parameter("count", true));
-		Map<String, Object> answers = new java.util.HashMap<>();
-		answers.put("getArguments", arguments);
-		answers.put("isDocumented", Boolean.valueOf(documented));
-		answers.put("getSample", "repeat('a', 2)");
-		answers.put("getDescription", "Repeats the text.");
-		answers.put("getFullSignature", "repeat(String, Number)");
-		answers.put("getFullJSTranslatedSignature", "repeat(text:String, count:Number)");
-		answers.put("getReturnedType", String[].class);
-		answers.put("getReturnDescription", "the repeated texts");
-		answers.put("getSince", "2020.3");
-		answers.put("getUntil", "2030.3");
-		answers.put("isDeprecated", Boolean.TRUE);
-		answers.put("getDeprecatedText", "use other");
-		answers.put("isVarargs", Boolean.TRUE);
-		answers.put("isSpecial", Boolean.TRUE);
-		answers.put("getType", IFunctionDocumentation.TYPE_FUNCTION);
-		return documentation(IFunctionDocumentation.class, answers);
+		IFunctionDocumentation function = mock(IFunctionDocumentation.class);
+		when(function.getArguments()).thenReturn(arguments);
+		when(function.isDocumented()).thenReturn(documented);
+		when(function.getSample(any())).thenReturn("repeat('a', 2)");
+		when(function.getDescription(any())).thenReturn("Repeats the text.");
+		when(function.getFullSignature()).thenReturn("repeat(String, Number)");
+		when(function.getFullSignature(anyBoolean(), anyBoolean())).thenReturn("repeat(String, Number)");
+		when(function.getFullJSTranslatedSignature(anyBoolean(), anyBoolean()))
+				.thenReturn("repeat(text:String, count:Number)");
+		when(function.getFullJSTranslatedSignature(anyBoolean(), anyBoolean(), any()))
+				.thenReturn("repeat(text:String, count:Number)");
+		doReturn(String[].class).when(function).getReturnedType();
+		when(function.getReturnDescription()).thenReturn("the repeated texts");
+		when(function.getSince()).thenReturn("2020.3");
+		when(function.getUntil()).thenReturn("2030.3");
+		when(function.isDeprecated()).thenReturn(true);
+		when(function.getDeprecatedText()).thenReturn("use other");
+		when(function.isVarargs()).thenReturn(true);
+		when(function.isSpecial()).thenReturn(true);
+		when(function.getType()).thenReturn(IFunctionDocumentation.TYPE_FUNCTION);
+		return function;
 	}
 
 	private static IObjectDocumentation object(IFunctionDocumentation repeat) {
-		// every getFunction overload answers by the function name, its first argument
-		return mock(IObjectDocumentation.class, invocation -> switch (invocation.getMethod().getName()) {
-			case "getFunction" -> "repeat".equals(invocation.getArgument(0)) ? repeat : null;
-			case "getReturnedTypes" -> new TreeSet<>(java.util.List.of(String.class.getName(), "no.such.Type"));
-			case "getQualifiedName" -> "test.Object";
-			default -> Answers.RETURNS_DEFAULTS.answer(invocation);
-		});
+		IObjectDocumentation object = mock(IObjectDocumentation.class);
+		// every getFunction overload gives the function for its name, the first argument
+		when(object.getFunction("repeat")).thenReturn(repeat);
+		when(object.getFunction(eq("repeat"), nullable(Class[].class))).thenReturn(repeat);
+		when(object.getFunction(eq("repeat"), nullable(String[].class))).thenReturn(repeat);
+		when(object.getFunction(eq("repeat"), anyInt())).thenReturn(repeat);
+		when(object.getReturnedTypes())
+				.thenReturn(new TreeSet<>(java.util.List.of(String.class.getName(), "no.such.Type")));
+		when(object.getQualifiedName()).thenReturn("test.Object");
+		return object;
 	}
 
 	private static final IScriptObject ORIGINAL = new IScriptObject() {

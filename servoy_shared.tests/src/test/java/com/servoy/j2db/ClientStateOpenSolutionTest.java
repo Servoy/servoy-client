@@ -23,12 +23,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
-import org.mockito.Answers;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -70,7 +70,7 @@ class ClientStateOpenSolutionTest {
 	private Solution solution;
 	private Form orders;
 	private TestApplicationClientState client;
-	private final List<String> serverCalls = new ArrayList<>();
+	private IClientHost host;
 
 	@BeforeEach
 	void setUp() throws Exception {
@@ -80,13 +80,10 @@ class ClientStateOpenSolutionTest {
 				.setDefaultValue("''");
 		orders = form("orders");
 		client = new TestApplicationClientState();
-		IClientHost host = server(IClientHost.class);
+		host = mock(IClientHost.class);
 		IRepository clientRepository = mock(IRepository.class);
-		IApplicationServerAccess access = mock(IApplicationServerAccess.class, invocation -> {
-			serverCalls.add(invocation.getMethod().getName());
-			return "getRepository".equals(invocation.getMethod().getName()) ? clientRepository
-				: Answers.RETURNS_DEFAULTS.answer(invocation);
-		});
+		IApplicationServerAccess access = mock(IApplicationServerAccess.class);
+		when(access.getRepository()).thenReturn(clientRepository);
 		IApplicationServer applicationServer = mock(IApplicationServer.class);
 		when(applicationServer.getClientHost()).thenReturn(host);
 		when(applicationServer.getApplicationServerAccess(any())).thenReturn(access);
@@ -108,13 +105,6 @@ class ClientStateOpenSolutionTest {
 	void tearDown() {
 		J2DBGlobals.removeAllPropertyChangeListeners(client);
 		Context.exit();
-	}
-
-	private <T> T server(Class<T> type) {
-		return mock(type, invocation -> {
-			serverCalls.add(invocation.getMethod().getName());
-			return Answers.RETURNS_DEFAULTS.answer(invocation);
-		});
 	}
 
 	private Form form(String name) throws Exception {
@@ -212,12 +202,12 @@ class ClientStateOpenSolutionTest {
 	}
 
 	@Test
-	void shuttingDownClosesTheSolution() {
+	void shuttingDownClosesTheSolution() throws Exception {
 		open();
 		client.shutDown(false);
 		assertNull(client.getSolution());
 		assertTrue(client.isShutDown());
-		assertTrue(serverCalls.contains("unregister"), serverCalls.toString());
+		verify(host).unregister("c-1");
 		assertFalse(client.calls.isEmpty());
 	}
 }

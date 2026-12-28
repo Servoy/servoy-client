@@ -17,15 +17,16 @@
 
 package com.servoy.j2db;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.awt.print.PrinterJob;
 import java.util.ArrayList;
 import java.util.List;
-
-import org.mockito.Answers;
 
 import com.servoy.j2db.dataprocessing.IFoundSetInternal;
 import com.servoy.j2db.persistence.Form;
@@ -53,26 +54,29 @@ public class TestFormManager extends FormManager {
 		IFormController[] controller = new IFormController[1];
 		boolean[] visible = new boolean[1];
 		IBasicFormManager.History[] history = new IBasicFormManager.History[1];
-		return mock(IMainContainer.class, invocation -> switch (invocation.getMethod().getName()) {
-			case "getController" -> controller[0];
-			case "setController" -> {
-				controller[0] = invocation.getArgument(0);
-				yield null;
-			}
-			case "getContainerName" -> name;
-			case "getHistory" -> {
-				if (history[0] == null)
-					history[0] = new IBasicFormManager.History(app, (IBasicMainContainer) invocation.getMock());
-				yield history[0];
-			}
-			case "setComponentVisible" -> {
-				visible[0] = invocation.<Boolean> getArgument(0).booleanValue();
-				yield null;
-			}
-			case "isVisible" -> Boolean.valueOf(visible[0]);
-			case "toString" -> "container " + name;
-			default -> Answers.RETURNS_DEFAULTS.answer(invocation);
+		IMainContainer container = mock(IMainContainer.class);
+		when(container.getController()).thenAnswer(invocation -> controller[0]);
+		doAnswer(invocation -> {
+			controller[0] = invocation.getArgument(0);
+			return null;
+		}).when(container).setController(any());
+		doAnswer(invocation -> {
+			controller[0] = invocation.getArgument(0);
+			return null;
+		}).when(container).setController(any(), any());
+		when(container.getContainerName()).thenReturn(name);
+		when(container.getHistory()).thenAnswer(invocation -> {
+			if (history[0] == null)
+				history[0] = new IBasicFormManager.History(app, container);
+			return history[0];
 		});
+		doAnswer(invocation -> {
+			visible[0] = invocation.<Boolean> getArgument(0).booleanValue();
+			return null;
+		}).when(container).setComponentVisible(anyBoolean());
+		when(container.isVisible()).thenAnswer(invocation -> Boolean.valueOf(visible[0]));
+		when(container.toString()).thenReturn("container " + name);
+		return container;
 	}
 
 	@Override
@@ -132,23 +136,23 @@ public class TestFormManager extends FormManager {
 	}
 
 	@Override
+	@SuppressWarnings({ "rawtypes", "unchecked" })
 	public IFormUIInternal getFormUI(FormController formController) {
 		IView view = mock(IView.class);
 		when(Boolean.valueOf(view.stopUIEditing(anyBoolean()))).thenReturn(Boolean.TRUE);
 		boolean[] readOnly = new boolean[1];
-		return mock(IFormUIInternal.class, invocation -> switch (invocation.getMethod().getName()) {
-			case "initView" -> view;
-			case "makeElementsScriptObject" -> new ElementScope(invocation.getArgument(0));
-			case "getController" -> formController;
-			case "setReadOnly" -> {
-				readOnly[0] = invocation.<Boolean> getArgument(0).booleanValue();
-				yield null;
-			}
-			case "isReadOnly" -> Boolean.valueOf(readOnly[0]);
-			case "showYesNoQuestionDialog", "executePreHideSteps" -> Boolean.TRUE;
-			case "getContainerName" -> null;
-			case "toString" -> "ui of " + formController.getName();
-			default -> Answers.RETURNS_DEFAULTS.answer(invocation);
-		});
+		IFormUIInternal ui = mock(IFormUIInternal.class);
+		when(ui.initView(any(), any(), anyInt())).thenReturn(view);
+		when(ui.makeElementsScriptObject(any())).thenAnswer(invocation -> new ElementScope(invocation.getArgument(0)));
+		when(ui.getController()).thenReturn(formController);
+		doAnswer(invocation -> {
+			readOnly[0] = invocation.<Boolean> getArgument(0).booleanValue();
+			return null;
+		}).when(ui).setReadOnly(anyBoolean());
+		when(ui.isReadOnly()).thenAnswer(invocation -> Boolean.valueOf(readOnly[0]));
+		when(ui.showYesNoQuestionDialog(any(), any(), any())).thenReturn(Boolean.TRUE);
+		when(ui.executePreHideSteps()).thenReturn(Boolean.TRUE);
+		when(ui.toString()).thenReturn("ui of " + formController.getName());
+		return ui;
 	}
 }

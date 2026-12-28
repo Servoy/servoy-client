@@ -24,12 +24,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
-import org.mockito.Answers;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -70,7 +70,7 @@ class FormManagerSolutionSettingsTest {
 	private Form orders;
 	private Form customers;
 	private TestApplicationClientState client;
-	private final List<String> serverCalls = new ArrayList<>();
+	private IClientHost host;
 
 	@BeforeEach
 	void setUp() throws Exception {
@@ -81,13 +81,10 @@ class FormManagerSolutionSettingsTest {
 		orders = form("orders");
 		customers = form("customers");
 		client = new TestApplicationClientState();
-		IClientHost host = server(IClientHost.class);
+		host = mock(IClientHost.class);
 		IRepository clientRepository = mock(IRepository.class);
-		IApplicationServerAccess access = mock(IApplicationServerAccess.class, invocation -> {
-			serverCalls.add(invocation.getMethod().getName());
-			return "getRepository".equals(invocation.getMethod().getName()) ? clientRepository
-				: Answers.RETURNS_DEFAULTS.answer(invocation);
-		});
+		IApplicationServerAccess access = mock(IApplicationServerAccess.class);
+		when(access.getRepository()).thenReturn(clientRepository);
 		IApplicationServer applicationServer = mock(IApplicationServer.class);
 		when(applicationServer.getClientHost()).thenReturn(host);
 		when(applicationServer.getApplicationServerAccess(any())).thenReturn(access);
@@ -109,13 +106,6 @@ class FormManagerSolutionSettingsTest {
 	void tearDown() {
 		J2DBGlobals.removeAllPropertyChangeListeners(client);
 		Context.exit();
-	}
-
-	private <T> T server(Class<T> type) {
-		return mock(type, invocation -> {
-			serverCalls.add(invocation.getMethod().getName());
-			return Answers.RETURNS_DEFAULTS.answer(invocation);
-		});
 	}
 
 	private Form form(String name) throws Exception {
@@ -208,6 +198,6 @@ class FormManagerSolutionSettingsTest {
 		assertNull(client.getSolution());
 		assertFalse(shownOrders.isFormVisible(), "the forms are hidden");
 		assertTrue(client.getFormManager().getCachedFormControllers().isEmpty(), "and forgotten");
-		assertTrue(serverCalls.contains("pushClientInfo"), "the server is told the solution is closed");
+		verify(host, atLeastOnce()).pushClientInfo(any(), any());
 	}
 }

@@ -25,13 +25,20 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.rmi.RemoteException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,35 +73,20 @@ import com.servoy.j2db.util.UUID;
  */
 @SuppressWarnings("nls")
 class ClientStateTest {
-	/**
-	 * a mock of a server interface that keeps its calls and answers by method name
-	 */
-	private static <T> T server(Class<T> type, List<String> calls, Map<String, Function<Object[], Object>> answers) {
-		return org.mockito.Mockito.mock(type, invocation -> {
-			Object[] args = invocation.getArguments();
-			String name = invocation.getMethod().getName();
-			calls.add(name + (args.length == 0 ? "" : " " + java.util.Arrays.toString(args)));
-			Function<Object[], Object> answer = answers.get(name);
-			if (answer != null)
-				return answer.apply(args);
-			return org.mockito.Answers.RETURNS_DEFAULTS.answer(invocation);
-		});
-	}
-
 	private TestClientState client;
-	private final List<String> serverCalls = new ArrayList<>();
-	private final Map<String, Function<Object[], Object>> serverAnswers = new HashMap<>();
-	private final Map<String, Function<Object[], Object>> hostAnswers = new HashMap<>();
-	private final Map<String, Function<Object[], Object>> accessAnswers = new HashMap<>();
+	private IApplicationServer applicationServer;
+	private IClientHost host;
+	private IApplicationServerAccess access;
 
 	@BeforeEach
-	void setUp() {
+	void setUp() throws Exception {
 		client = new TestClientState();
-		IClientHost host = server(IClientHost.class, serverCalls, hostAnswers);
-		IApplicationServerAccess access = server(IApplicationServerAccess.class, serverCalls, accessAnswers);
-		serverAnswers.put("getClientHost", args -> host);
-		serverAnswers.put("getApplicationServerAccess", args -> access);
-		client.applicationServer = server(IApplicationServer.class, serverCalls, serverAnswers);
+		host = mock(IClientHost.class);
+		access = mock(IApplicationServerAccess.class);
+		applicationServer = mock(IApplicationServer.class);
+		doReturn(host).when(applicationServer).getClientHost();
+		doReturn(access).when(applicationServer).getApplicationServerAccess(any());
+		client.applicationServer = applicationServer;
 	}
 
 	private static SolutionMetaData solution(String name) {
@@ -142,8 +134,8 @@ class ClientStateTest {
 
 	@Test
 	void aLoginKeepsTheUserOfTheClient() throws Exception {
-		serverAnswers.put("login",
-				args -> new ClientLogin("c-1", "u-1", "anna", new String[] { "sales" }, "{\"ok\":true}"));
+		when(applicationServer.login(any()))
+				.thenReturn(new ClientLogin("c-1", "u-1", "anna", new String[] { "sales" }, "{\"ok\":true}"));
 		String jsReturn = client.authenticate(new com.servoy.j2db.Credentials("c-0", "auth", "login", "{}"));
 		assertEquals("{\"ok\":true}", jsReturn);
 		assertEquals("c-1", client.getClientID());
@@ -151,18 +143,16 @@ class ClientStateTest {
 		assertEquals("anna", client.getUserName());
 		assertEquals("auth", client.getClientInfo().getAuthenticatorType());
 
-		serverAnswers.put("login", args -> new ClientLogin("c-1", null, null, null, "{}"));
+		when(applicationServer.login(any())).thenReturn(new ClientLogin("c-1", null, null, null, "{}"));
 		client.authenticate(new com.servoy.j2db.Credentials("c-1", "auth", "login", "{}"));
 		assertNull(client.getUserUID(), "a login without user");
 		assertNull(client.getClientInfo().getAuthenticatorType());
 
-		serverAnswers.put("login", args -> null);
+		when(applicationServer.login(any())).thenReturn(null);
 		assertNull(client.authenticate(new com.servoy.j2db.Credentials("c-1", "auth", "login", "{}")));
 		assertNull(client.getUserUID());
 
-		serverAnswers.put("login", args -> {
-			throw new IllegalStateException(new RemoteException("down"));
-		});
+		when(applicationServer.login(any())).thenThrow(new IllegalStateException(new RemoteException("down")));
 		assertThrows(IllegalStateException.class,
 				() -> client.authenticate(new com.servoy.j2db.Credentials("c-1", "a", "m", "{}")));
 	}
@@ -171,36 +161,36 @@ class ClientStateTest {
 	void theSolutionToLoadIsThePreferredOneTheOnlyOneOrTheSelectedOne() throws Exception {
 		SolutionMetaData crm = solution("crm");
 		SolutionMetaData shop = solution("shop");
-		serverAnswers.put("getSolutionDefinition", args -> "crm".equals(args[0]) ? crm : null);
-		serverAnswers.put("getSolutionDefinitions", args -> new SolutionMetaData[] { shop });
+		when(applicationServer.getSolutionDefinition(eq("crm"), anyInt())).thenReturn(crm);
+		when(applicationServer.getSolutionDefinitions(anyInt())).thenReturn(new SolutionMetaData[] { shop });
 		client.handleArguments(new String[] { "crm" });
 		assertSame(crm, client.selectSolutionToLoad());
 
 		client.handleArguments(new String[] { "unknown" });
 		assertSame(shop, client.selectSolutionToLoad(), "an unknown preferred solution: the only one");
 
-		serverAnswers.put("getSolutionDefinitions", args -> new SolutionMetaData[] { crm, shop });
+		when(applicationServer.getSolutionDefinitions(anyInt())).thenReturn(new SolutionMetaData[] { crm, shop });
 		client.selection = shop;
 		assertSame(shop, client.selectSolutionToLoad());
 		assertTrue(client.calls.contains("select from 2"));
 
-		serverAnswers.put("getSolutionDefinitions", args -> new SolutionMetaData[0]);
+		when(applicationServer.getSolutionDefinitions(anyInt())).thenReturn(new SolutionMetaData[0]);
 		assertThrows(RuntimeException.class, client::selectSolutionToLoad, "no solutions");
 		assertThrows(RuntimeException.class, client::selectAndOpenSolution, "not caught when opening either");
 
-		serverAnswers.put("getSolutionDefinitions", args -> new SolutionMetaData[] { shop });
+		when(applicationServer.getSolutionDefinitions(anyInt())).thenReturn(new SolutionMetaData[] { shop });
 		client.selectAndOpenSolution();
 		assertEquals("load shop", client.calls.get(client.calls.size() - 1));
 	}
 
 	@Test
 	void theServicesOfTheServerNeedAClientId() throws Exception {
-		IRepository repository = server(IRepository.class, serverCalls, Map.of());
-		IDataServer dataServer = server(IDataServer.class, serverCalls, Map.of());
-		IUserManager userManager = server(IUserManager.class, serverCalls, Map.of());
-		accessAnswers.put("getRepository", args -> repository);
-		accessAnswers.put("getDataServer", args -> dataServer);
-		accessAnswers.put("getUserManager", args -> userManager);
+		IRepository repository = mock(IRepository.class);
+		IDataServer dataServer = mock(IDataServer.class);
+		IUserManager userManager = mock(IUserManager.class);
+		doReturn(repository).when(access).getRepository();
+		doReturn(dataServer).when(access).getDataServer();
+		doReturn(userManager).when(access).getUserManager(any());
 
 		assertNull(client.getApplicationServerAccess(), "no client id yet");
 		assertNull(client.getRepository());
@@ -218,31 +208,31 @@ class ClientStateTest {
 		assertSame(proxy, client.getDataServer(), "the proxy replaces the data server");
 		assertSame(proxy, client.getDataServerProxy());
 
-		java.rmi.Remote service = server(java.rmi.Remote.class, serverCalls, Map.of());
-		serverAnswers.put("getRemoteService", args -> args[1].equals("pdf") ? service : null);
+		java.rmi.Remote service = mock(java.rmi.Remote.class);
+		doReturn(service).when(applicationServer).getRemoteService(any(), eq("pdf"));
 		assertSame(service, client.getServerService("pdf"));
 		assertNull(client.getServerService("other"));
 	}
 
 	@Test
 	void aClientIsRegisteredAtTheClientHost() throws Exception {
-		hostAnswers.put("register", args -> new Object[] { "c-9", Integer.valueOf(IClientManager.REGISTER_OK) });
-		IClient user = server(IClient.class, serverCalls, Map.of());
+		doReturn(new Object[] { "c-9", Integer.valueOf(IClientManager.REGISTER_OK) }).when(host).register(any(), any());
+		IClient user = mock(IClient.class);
 		assertTrue(client.registerClient(user));
 		assertEquals("c-9", client.getClientID());
 		assertTrue(client.getClientInfo().getLoginTimestamp() > 0);
 
 		TestClientState maintenance = new TestClientState();
 		maintenance.applicationServer = client.applicationServer;
-		hostAnswers.put("register",
-				args -> new Object[] { null, Integer.valueOf(IClientManager.REGISTER_FAILED_MAINTENANCE_MODE) });
+		doReturn(new Object[] { null, Integer.valueOf(IClientManager.REGISTER_FAILED_MAINTENANCE_MODE) }).when(host)
+				.register(any(), any());
 		ServoyException e = assertThrows(ServoyException.class, () -> maintenance.registerClient(user));
 		assertEquals(ServoyException.MAINTENANCE_MODE, e.getErrorCode());
 
 		TestClientState noLicense = new TestClientState();
 		noLicense.applicationServer = client.applicationServer;
-		hostAnswers.put("register",
-				args -> new Object[] { null, Integer.valueOf(IClientManager.REGISTER_FAILED_NO_MORE_LICENCES) });
+		doReturn(new Object[] { null, Integer.valueOf(IClientManager.REGISTER_FAILED_NO_MORE_LICENCES) }).when(host)
+				.register(any(), any());
 		e = assertThrows(ServoyException.class, () -> noLicense.registerClient(user));
 		assertEquals(ServoyException.NO_LICENSE, e.getErrorCode());
 
@@ -252,24 +242,24 @@ class ClientStateTest {
 	}
 
 	@Test
-	void theClientInfosArePushedToTheClientHost() {
+	void theClientInfosArePushedToTheClientHost() throws Exception {
 		client.getClientInfo().setClientId("c-1");
 		client.addClientInfo("first");
 		client.addClientInfo("second");
 		assertTrue(client.removeClientInfo("first"));
 		assertFalse(client.removeClientInfo("missing"));
 		client.removeAllClientInfo();
-		assertEquals(5, serverCalls.stream().filter(call -> call.startsWith("pushClientInfo")).count());
+		verify(host, times(5)).pushClientInfo(any(), any());
 		assertTrue(client.getClientInfo().getInfos().isEmpty());
 	}
 
 	@Test
 	void aLogoutClearsTheUserAndLoadsASolutionAgain() throws Exception {
-		serverAnswers.put("login", args -> new ClientLogin("c-1", "u-1", "anna", new String[0], "{}"));
-		serverAnswers.put("getSolutionDefinitions", args -> new SolutionMetaData[] { solution("login") });
+		when(applicationServer.login(any())).thenReturn(new ClientLogin("c-1", "u-1", "anna", new String[0], "{}"));
+		when(applicationServer.getSolutionDefinitions(anyInt())).thenReturn(new SolutionMetaData[] { solution("login") });
 		client.authenticate(new com.servoy.j2db.Credentials(null, null, null, "{}"));
 		client.logout(null);
-		assertTrue(serverCalls.contains("logout [c-1]"));
+		verify(access).logout("c-1");
 		assertNull(client.getUserUID());
 		assertNull(client.getUserName());
 		assertEquals("load login", client.calls.get(client.calls.size() - 1),
@@ -281,14 +271,14 @@ class ClientStateTest {
 	}
 
 	@Test
-	void aShutdownSavesTheSettingsAndUnregistersTheClient() {
+	void aShutdownSavesTheSettingsAndUnregistersTheClient() throws Exception {
 		client.getClientInfo().setClientId("c-1");
 		assertFalse(client.isShutDown());
 		client.shutDown(false);
 		assertTrue(client.isShutDown());
 		assertTrue(client.calls.contains("save settings"));
 		assertTrue(client.calls.contains("unbind"));
-		assertTrue(serverCalls.contains("unregister [c-1]"));
+		verify(host).unregister("c-1");
 		assertNull(client.getClientInfo());
 		assertNull(client.getClientID());
 		assertNull(client.getUserUID());
@@ -417,8 +407,7 @@ class ClientStateTest {
 		assertEquals("crm", loading.getSolutionName());
 		assertTrue(loading.getFlattenedSolution().hasModule("common"));
 		assertEquals(main.getSolutionMetaData().getRootObjectUuid(), loading.getClientInfo().getOpenSolutionUUID());
-		assertTrue(serverCalls.stream().anyMatch(call -> call.startsWith("pushClientInfo")),
-				"the open solution is pushed");
+		verify(host, atLeastOnce()).pushClientInfo(any(), any());
 		assertFalse(
 				loading.loadSolutionsAndModules(
 						com.servoy.j2db.testutils.InMemRepository.newSolution("other").getSolutionMetaData()),

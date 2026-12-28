@@ -19,10 +19,15 @@ package com.servoy.j2db;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.AdditionalMatchers.aryEq;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import java.awt.Dimension;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +35,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import com.servoy.j2db.ISolutionSecurityManager.SecurityAccessInfo;
 import com.servoy.j2db.ISolutionSecurityManager.TableAndFormSecurityAccessInfo;
@@ -56,22 +62,12 @@ import com.servoy.j2db.util.UUID;
 @SuppressWarnings("nls")
 class ClientStateSecurityTest {
 	private TestClientState client;
-	private final List<String> calls = new ArrayList<>();
-	private final Map<String, java.util.function.Function<Object[], Object>> userManagerAnswers = new HashMap<>();
+	private IUserManager userManager;
+	private IClientHost host;
 	private Solution main;
 	private Solution module;
 	private Form orders;
 	private FlattenedSolution root;
-
-	private <T> T server(Class<T> type, Map<String, java.util.function.Function<Object[], Object>> answers) {
-		return org.mockito.Mockito.mock(type, invocation -> {
-			calls.add(invocation.getMethod().getName());
-			java.util.function.Function<Object[], Object> answer = answers.get(invocation.getMethod().getName());
-			if (answer != null)
-				return answer.apply(invocation.getArguments());
-			return org.mockito.Answers.RETURNS_DEFAULTS.answer(invocation);
-		});
-	}
 
 	@BeforeEach
 	void setUp() throws Exception {
@@ -85,63 +81,60 @@ class ClientStateSecurityTest {
 			}
 		};
 
-		IUserManager userManager = server(IUserManager.class, userManagerAnswers);
-		IRepository repository = server(IRepository.class, Map.of());
-		IApplicationServerAccess access = server(IApplicationServerAccess.class,
-				Map.of("getUserManager", args -> userManager, "getRepository", args -> repository));
-		IClientHost host = server(IClientHost.class, Map.of());
+		userManager = mock(IUserManager.class);
+		IRepository repository = mock(IRepository.class);
+		IApplicationServerAccess access = mock(IApplicationServerAccess.class);
+		doReturn(userManager).when(access).getUserManager(any());
+		doReturn(repository).when(access).getRepository();
+		host = mock(IClientHost.class);
+		IApplicationServer applicationServer = mock(IApplicationServer.class);
+		doReturn(access).when(applicationServer).getApplicationServerAccess(any());
+		doReturn(host).when(applicationServer).getClientHost();
 		client = new TestClientState();
-		client.applicationServer = server(IApplicationServer.class,
-				Map.of("getApplicationServerAccess", args -> access, "getClientHost", args -> host));
+		client.applicationServer = applicationServer;
 		client.getClientInfo().setClientId("c-1");
 	}
 
-	private void answerAccess(List<Object[]> asked) {
-		userManagerAnswers.put("getSecurityAccessForTablesAndForms", args -> {
-			asked.add(args);
-			Map<String, Integer> forms = new HashMap<>();
-			forms.put(PersistIdentifier.fromPersist(orders).toJSONString(), Integer.valueOf(IRepository.VIEWABLE));
-			return new TableAndFormSecurityAccessInfo(new SecurityAccessInfo(new HashMap<>(), Set.of()),
-					new SecurityAccessInfo(forms, Set.of()));
-		});
+	private void answerAccess() throws Exception {
+		Map<String, Integer> forms = new HashMap<>();
+		forms.put(PersistIdentifier.fromPersist(orders).toJSONString(), Integer.valueOf(IRepository.VIEWABLE));
+		doReturn(new TableAndFormSecurityAccessInfo(new SecurityAccessInfo(new HashMap<>(), Set.of()),
+				new SecurityAccessInfo(forms, Set.of()))).when(userManager)
+						.getSecurityAccessForTablesAndForms(any(), any(), any(), any());
 	}
 
 	@Test
 	void theAccessOfTheSolutionAndItsModulesIsAskedForTheGroupsOfTheUser() throws Exception {
 		client.getClientInfo().setUserUid("u-1");
 		client.getClientInfo().setUserGroups(new String[] { "sales" });
-		List<Object[]> asked = new ArrayList<>();
-		answerAccess(asked);
+		answerAccess();
 		client.loadSecuritySettings(root);
 
-		assertEquals(1, asked.size());
-		Object[] args = asked.get(0);
-		assertEquals("c-1", args[0]);
+		ArgumentCaptor<UUID[]> solutions = ArgumentCaptor.forClass(UUID[].class);
+		verify(userManager).getSecurityAccessForTablesAndForms(eq("c-1"), solutions.capture(), any(),
+				aryEq(new String[] { "sales" }));
 		assertArrayEquals(
 				new UUID[] { main.getSolutionMetaData().getRootObjectUuid(),
 						module.getSolutionMetaData().getRootObjectUuid() },
-				(UUID[]) args[1], "the solution and its module");
-		assertArrayEquals(new String[] { "sales" }, (String[]) args[3]);
+				solutions.getValue(), "the solution and its module");
 		assertEquals(IRepository.VIEWABLE, root.getFormSecurityAccess(orders, 0), "kept by the flattened solution");
 	}
 
 	@Test
 	void withoutGroupsInTheClientInfoTheUserManagerGivesThem() throws Exception {
 		client.getClientInfo().setUserUid("u-1");
-		userManagerAnswers.put("getUserGroups", args -> new String[] { "admins" });
-		List<Object[]> asked = new ArrayList<>();
-		answerAccess(asked);
+		doReturn(new String[] { "admins" }).when(userManager).getUserGroups("c-1", "u-1");
+		answerAccess();
 		client.loadSecuritySettings(root);
-		assertTrue(calls.contains("getUserGroups"));
-		assertArrayEquals(new String[] { "admins" }, (String[]) asked.get(0)[3]);
+		verify(userManager).getSecurityAccessForTablesAndForms(any(), any(), any(),
+				aryEq(new String[] { "admins" }));
 	}
 
 	@Test
 	void aClientWithoutAUserGetsNoSecurity() throws Exception {
-		List<Object[]> asked = new ArrayList<>();
-		answerAccess(asked);
+		answerAccess();
 		client.loadSecuritySettings(root);
-		assertTrue(asked.isEmpty());
+		verify(userManager, never()).getSecurityAccessForTablesAndForms(any(), any(), any(), any());
 		assertEquals(-1, root.getFormSecurityAccess(orders, 0), "no security loaded");
 	}
 
@@ -149,10 +142,9 @@ class ClientStateSecurityTest {
 	void clearingTheLoginFormWithoutALoadedSolutionPushesTheClientInfoAndReportsTheFailure() throws Exception {
 		client.getClientInfo().setUserUid("u-1");
 		client.getClientInfo().setUserGroups(new String[] { "sales" });
-		List<Object[]> asked = new ArrayList<>();
-		answerAccess(asked);
+		answerAccess();
 		client.clearLoginForm();
-		assertTrue(calls.contains("pushClientInfo"));
+		verify(host).pushClientInfo(any(), any());
 		assertEquals(List.of("Cannot load solution <unknown>"), client.errors, "no solution to load the security of");
 	}
 }
