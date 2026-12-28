@@ -168,7 +168,7 @@ public class OAuthHandler
 				refreshToken = decodedJWT.getClaim(StatelessLoginHandler.REFRESH_TOKEN).asString();
 			}
 			if (JWTValidator.checkOauthIdToken(result, fs.getSolution(), fs.getSolution().getAuthenticator(), decodedJWT, req, resp, refreshToken,
-				true))
+				true, null))
 			{
 				return result;
 			}
@@ -345,7 +345,7 @@ public class OAuthHandler
 						String id_token = token.getOpenIdToken();
 						DecodedJWT decodedJWT = JWT.decode(id_token);
 						return JWTValidator.checkOauthIdToken(result, solution, solution.getAuthenticator(), decodedJWT, request, response, refresh_token,
-							false);
+							false, auth);
 					}
 					catch (Exception e)
 					{

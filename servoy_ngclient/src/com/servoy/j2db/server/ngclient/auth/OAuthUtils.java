@@ -126,7 +126,8 @@ public class OAuthUtils
 		state,
 		login_failed_url,
 		code_challenge_method,
-		code_verifier;
+		code_verifier,
+		issuer;
 	}
 
 	private static String getResponseType(Provider provider, JSONObject auth, Map<String, String> additionalParameters)
