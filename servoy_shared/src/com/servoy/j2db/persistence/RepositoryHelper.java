@@ -113,6 +113,9 @@ public class RepositoryHelper
 				{
 					try
 					{
+						// reflection by nature: persist properties are read and written through bean introspection;
+						// setAccessible skips the access check, also when the declaring class is not public. A failure
+						// is ignored, the method is then invoked with the normal access check.
 						m.setAccessible(true);
 					}
 					catch (Exception e)
@@ -152,6 +155,9 @@ public class RepositoryHelper
 				{
 					try
 					{
+						// reflection by nature: persist properties are read and written through bean introspection;
+						// setAccessible skips the access check, also when the declaring class is not public. A failure
+						// is ignored, the method is then invoked with the normal access check.
 						m.setAccessible(true);
 					}
 					catch (Exception e)
