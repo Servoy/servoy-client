@@ -17,10 +17,15 @@
 
 package com.servoy.j2db;
 
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.awt.print.PrinterJob;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+
+import org.mockito.Answers;
 
 import com.servoy.j2db.dataprocessing.IFoundSetInternal;
 import com.servoy.j2db.persistence.Form;
@@ -48,29 +53,26 @@ public class TestFormManager extends FormManager {
 		IFormController[] controller = new IFormController[1];
 		boolean[] visible = new boolean[1];
 		IBasicFormManager.History[] history = new IBasicFormManager.History[1];
-		return (IMainContainer) Proxy.newProxyInstance(TestFormManager.class.getClassLoader(),
-				new Class<?>[] { IMainContainer.class }, (proxy, method, args) -> switch (method.getName()) {
-				case "getController" -> controller[0];
-				case "setController" -> {
-					controller[0] = (IFormController) args[0];
-					yield null;
-				}
-				case "getContainerName" -> name;
-				case "getHistory" -> {
-					if (history[0] == null)
-						history[0] = new IBasicFormManager.History(app, (IBasicMainContainer) proxy);
-					yield history[0];
-				}
-				case "setComponentVisible" -> {
-					visible[0] = ((Boolean) args[0]).booleanValue();
-					yield null;
-				}
-				case "isVisible" -> Boolean.valueOf(visible[0]);
-				case "hashCode" -> Integer.valueOf(System.identityHashCode(proxy));
-				case "equals" -> Boolean.valueOf(proxy == args[0]);
-				case "toString" -> "container " + name;
-				default -> method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-				});
+		return mock(IMainContainer.class, invocation -> switch (invocation.getMethod().getName()) {
+			case "getController" -> controller[0];
+			case "setController" -> {
+				controller[0] = invocation.getArgument(0);
+				yield null;
+			}
+			case "getContainerName" -> name;
+			case "getHistory" -> {
+				if (history[0] == null)
+					history[0] = new IBasicFormManager.History(app, (IBasicMainContainer) invocation.getMock());
+				yield history[0];
+			}
+			case "setComponentVisible" -> {
+				visible[0] = invocation.<Boolean> getArgument(0).booleanValue();
+				yield null;
+			}
+			case "isVisible" -> Boolean.valueOf(visible[0]);
+			case "toString" -> "container " + name;
+			default -> Answers.RETURNS_DEFAULTS.answer(invocation);
+		});
 	}
 
 	@Override
@@ -131,34 +133,22 @@ public class TestFormManager extends FormManager {
 
 	@Override
 	public IFormUIInternal getFormUI(FormController formController) {
-		IView view = (IView) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { IView.class },
-				(proxy, method, args) -> method.getReturnType() == boolean.class
-						? Boolean.valueOf("stopUIEditing".equals(method.getName()))
-						: null);
+		IView view = mock(IView.class);
+		when(Boolean.valueOf(view.stopUIEditing(anyBoolean()))).thenReturn(Boolean.TRUE);
 		boolean[] readOnly = new boolean[1];
-		return (IFormUIInternal) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IFormUIInternal.class }, (proxy, method, args) -> switch (method.getName()) {
-				case "initView" -> view;
-				case "makeElementsScriptObject" -> new ElementScope((org.mozilla.javascript.Scriptable) args[0]);
-				case "getController" -> formController;
-				case "setReadOnly" -> {
-					readOnly[0] = ((Boolean) args[0]).booleanValue();
-					yield null;
-				}
-				case "isReadOnly" -> Boolean.valueOf(readOnly[0]);
-				case "showYesNoQuestionDialog", "executePreHideSteps" -> Boolean.TRUE;
-				case "getContainerName" -> null;
-				case "hashCode" -> Integer.valueOf(System.identityHashCode(proxy));
-				case "equals" -> Boolean.valueOf(proxy == args[0]);
-				case "toString" -> "ui of " + formController.getName();
-				default -> {
-					Class<?> type = method.getReturnType();
-					if (type == boolean.class)
-						yield Boolean.FALSE;
-					if (type == int.class)
-						yield Integer.valueOf(0);
-					yield null;
-				}
-				});
+		return mock(IFormUIInternal.class, invocation -> switch (invocation.getMethod().getName()) {
+			case "initView" -> view;
+			case "makeElementsScriptObject" -> new ElementScope(invocation.getArgument(0));
+			case "getController" -> formController;
+			case "setReadOnly" -> {
+				readOnly[0] = invocation.<Boolean> getArgument(0).booleanValue();
+				yield null;
+			}
+			case "isReadOnly" -> Boolean.valueOf(readOnly[0]);
+			case "showYesNoQuestionDialog", "executePreHideSteps" -> Boolean.TRUE;
+			case "getContainerName" -> null;
+			case "toString" -> "ui of " + formController.getName();
+			default -> Answers.RETURNS_DEFAULTS.answer(invocation);
+		});
 	}
 }

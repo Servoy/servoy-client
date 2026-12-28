@@ -23,13 +23,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
-import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
 
 import com.servoy.j2db.scripting.IScriptObject;
 
@@ -43,21 +44,16 @@ import com.servoy.j2db.scripting.IScriptObject;
  */
 @SuppressWarnings("nls")
 class XMLScriptObjectAdapterTest {
-	private static <T> T proxy(Class<T> type, Map<String, Object> answers) {
-		return type.cast(Proxy.newProxyInstance(XMLScriptObjectAdapterTest.class.getClassLoader(),
-				new Class<?>[] { type }, (p, method, args) -> {
-					if (answers.containsKey(method.getName()))
-						return answers.get(method.getName());
-					if (method.getReturnType() == boolean.class)
-						return Boolean.FALSE;
-					if (method.getReturnType() == int.class)
-						return Integer.valueOf(0);
-					return null;
-				}));
+	/**
+	 * a mock that answers by method name, other calls get the Mockito defaults
+	 */
+	private static <T> T documentation(Class<T> type, Map<String, Object> answers) {
+		return mock(type, invocation -> answers.containsKey(invocation.getMethod().getName())
+			? answers.get(invocation.getMethod().getName()) : Answers.RETURNS_DEFAULTS.answer(invocation));
 	}
 
 	private static IParameterDocumentation parameter(String name, boolean optional) {
-		return proxy(IParameterDocumentation.class, Map.of("getName", name, "isOptional", Boolean.valueOf(optional),
+		return documentation(IParameterDocumentation.class, Map.of("getName", name, "isOptional", Boolean.valueOf(optional),
 				"getDescription", "the " + name, "getType", String.class));
 	}
 
@@ -81,23 +77,17 @@ class XMLScriptObjectAdapterTest {
 		answers.put("isVarargs", Boolean.TRUE);
 		answers.put("isSpecial", Boolean.TRUE);
 		answers.put("getType", IFunctionDocumentation.TYPE_FUNCTION);
-		return proxy(IFunctionDocumentation.class, answers);
+		return documentation(IFunctionDocumentation.class, answers);
 	}
 
 	private static IObjectDocumentation object(IFunctionDocumentation repeat) {
-		return (IObjectDocumentation) Proxy.newProxyInstance(XMLScriptObjectAdapterTest.class.getClassLoader(),
-				new Class<?>[] { IObjectDocumentation.class }, (p, method, args) -> {
-					switch (method.getName()) {
-					case "getFunction":
-						return "repeat".equals(args[0]) ? repeat : null;
-					case "getReturnedTypes":
-						return new TreeSet<>(java.util.List.of(String.class.getName(), "no.such.Type"));
-					case "getQualifiedName":
-						return "test.Object";
-					default:
-						return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-					}
-				});
+		// every getFunction overload answers by the function name, its first argument
+		return mock(IObjectDocumentation.class, invocation -> switch (invocation.getMethod().getName()) {
+			case "getFunction" -> "repeat".equals(invocation.getArgument(0)) ? repeat : null;
+			case "getReturnedTypes" -> new TreeSet<>(java.util.List.of(String.class.getName(), "no.such.Type"));
+			case "getQualifiedName" -> "test.Object";
+			default -> Answers.RETURNS_DEFAULTS.answer(invocation);
+		});
 	}
 
 	private static final IScriptObject ORIGINAL = new IScriptObject() {

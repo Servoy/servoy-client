@@ -31,7 +31,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
-import java.lang.reflect.Proxy;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
@@ -113,12 +112,11 @@ class ClientPluginAccessProviderTest {
 			((Runnable) invocation.getArgument(0)).run();
 			return null;
 		}).when((IApplication) fsm.getApplication()).invokeAndWait(org.mockito.ArgumentMatchers.any(Runnable.class));
-		ScheduledExecutorService direct = (ScheduledExecutorService) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { ScheduledExecutorService.class }, (proxy, method, args) -> {
-					if ("execute".equals(method.getName()))
-						((Runnable) args[0]).run();
-					return null;
-				});
+		ScheduledExecutorService direct = org.mockito.Mockito.mock(ScheduledExecutorService.class);
+		org.mockito.Mockito.doAnswer(invocation -> {
+			invocation.<Runnable> getArgument(0).run();
+			return null;
+		}).when(direct).execute(any(Runnable.class));
 		when(((IApplication) fsm.getApplication()).getScheduledExecutor()).thenReturn(direct);
 		application = (IApplication) fsm.getApplication();
 		formManager = new TestFormManager(application);

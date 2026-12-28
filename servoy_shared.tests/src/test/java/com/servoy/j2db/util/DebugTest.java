@@ -235,16 +235,12 @@ class DebugTest {
 		ClientInfo clientInfo = new ClientInfo();
 		clientInfo.setApplicationType(com.servoy.j2db.IApplication.HEADLESS_CLIENT);
 		clientInfo.setHostName("host1");
-		IServiceProvider provider = (IServiceProvider) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { IServiceProvider.class },
-				(proxy, method, args) -> switch (method.getName()) {
-				case "getSolution" -> solution;
-				case "getClientID" -> "client-1";
-				case "getUserName" -> "anna";
-				case "getUserUID" -> "uid-7";
-				case "getClientInfo" -> clientInfo;
-				default -> method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-				});
+		IServiceProvider provider = org.mockito.Mockito.mock(IServiceProvider.class);
+		org.mockito.Mockito.when(provider.getSolution()).thenReturn(solution);
+		org.mockito.Mockito.when(provider.getClientID()).thenReturn("client-1");
+		org.mockito.Mockito.when(provider.getUserName()).thenReturn("anna");
+		org.mockito.Mockito.when(provider.getUserUID()).thenReturn("uid-7");
+		org.mockito.Mockito.when(provider.getClientInfo()).thenReturn(clientInfo);
 		J2DBGlobals.setServiceProvider(provider);
 		Debug.warn("with client");
 		var data = appender.last().getContextData();

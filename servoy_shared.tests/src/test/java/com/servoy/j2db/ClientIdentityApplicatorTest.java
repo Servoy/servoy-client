@@ -3,10 +3,10 @@ package com.servoy.j2db;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,7 +17,7 @@ import com.servoy.j2db.persistence.Solution;
 
 /**
  * Unit tests for {@link ClientIdentityApplicator#applyIdentity} (SVY-21382).
- * Uses dynamic proxies to mock IApplication and related interfaces.
+ * Uses Mockito mocks for IApplication and related interfaces.
  *
  * @author ai-generated
  */
@@ -43,27 +43,17 @@ public class ClientIdentityApplicatorTest
 
 	private IApplication createMockClient()
 	{
-		IFoundSetManagerInternal mockFsm = createProxy(IFoundSetManagerInternal.class, (proxy, method, args) -> {
-			if ("setRawTenantValue".equals(method.getName()))
-			{
-				setRawTenantValueCalled = true;
-				lastRawTenantValueSet = args[0];
-				return null;
-			}
-			return getDefaultReturnValue(method);
-		});
+		IFoundSetManagerInternal mockFsm = mock(IFoundSetManagerInternal.class);
+		doAnswer(invocation -> {
+			setRawTenantValueCalled = true;
+			lastRawTenantValueSet = invocation.getArgument(0);
+			return null;
+		}).when(mockFsm).setRawTenantValue(any());
 
-		return createProxy(IApplication.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getClientInfo" :
-					return clientInfo;
-				case "getFoundSetManager" :
-					return mockFsm;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		IApplication client = mock(IApplication.class);
+		when(client.getClientInfo()).thenReturn(clientInfo);
+		when(client.getFoundSetManager()).thenReturn(mockFsm);
+		return client;
 	}
 
 	// ===== Basic identity application tests =====
@@ -117,27 +107,5 @@ public class ClientIdentityApplicatorTest
 
 		assertEquals(true, setRawTenantValueCalled, "setRawTenantValue should have been called");
 		assertNull(lastRawTenantValueSet, "Raw tenant value should be null");
-	}
-
-	// ===== Helper methods =====
-
-	@SuppressWarnings("unchecked")
-	private <T> T createProxy(Class<T> iface, InvocationHandler handler)
-	{
-		return (T)Proxy.newProxyInstance(getClass().getClassLoader(), new Class< ? >[] { iface }, handler);
-	}
-
-	private static Object getDefaultReturnValue(Method method)
-	{
-		Class< ? > returnType = method.getReturnType();
-		if (returnType == boolean.class) return Boolean.FALSE;
-		if (returnType == int.class) return Integer.valueOf(0);
-		if (returnType == long.class) return Long.valueOf(0L);
-		if (returnType == double.class) return Double.valueOf(0.0);
-		if (returnType == float.class) return Float.valueOf(0.0f);
-		if (returnType == char.class) return Character.valueOf('\0');
-		if (returnType == byte.class) return Byte.valueOf((byte)0);
-		if (returnType == short.class) return Short.valueOf((short)0);
-		return null;
 	}
 }

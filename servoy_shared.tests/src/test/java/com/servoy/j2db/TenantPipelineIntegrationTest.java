@@ -2,11 +2,12 @@ package com.servoy.j2db;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.beans.PropertyChangeEvent;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -398,42 +399,28 @@ public class TenantPipelineIntegrationTest
 
 	private IApplication createMockApplication()
 	{
-		IFoundSetManagerInternal mockFsm = createProxy(IFoundSetManagerInternal.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "setRawTenantValue" :
-					rawTenantValue = args[0];
-					return null;
-				case "getRawTenantValue" :
-					return rawTenantValue;
-				case "setTenantValue" :
-					setTenantValueCalls.add(new Object[] { args[0], args[1] });
-					return null;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		IFoundSetManagerInternal mockFsm = mock(IFoundSetManagerInternal.class);
+		doAnswer(invocation -> {
+			rawTenantValue = invocation.getArgument(0);
+			return null;
+		}).when(mockFsm).setRawTenantValue(any());
+		when(mockFsm.getRawTenantValue()).thenAnswer(invocation -> rawTenantValue);
+		doAnswer(invocation -> {
+			setTenantValueCalls.add(new Object[] { invocation.getArgument(0), invocation.getArgument(1) });
+			return null;
+		}).when(mockFsm).setTenantValue(any(), any());
 
-		return createProxy(IApplication.class, (proxy, method, args) -> {
-			switch (method.getName())
-			{
-				case "getClientInfo" :
-					return lastClientInfo;
-				case "getFoundSetManager" :
-					return mockFsm;
-				case "getUserUID" :
-					return "test-uid";
-				case "getRuntimeProperties" :
-					return runtimeProperties;
-				default :
-					return getDefaultReturnValue(method);
-			}
-		});
+		IApplication app = mock(IApplication.class);
+		when(app.getClientInfo()).thenReturn(lastClientInfo);
+		when(app.getFoundSetManager()).thenReturn(mockFsm);
+		when(app.getUserUID()).thenReturn("test-uid");
+		when(app.getRuntimeProperties()).thenReturn(runtimeProperties);
+		return app;
 	}
 
 	private IBasicMainContainer createMockMainContainer()
 	{
-		return createProxy(IBasicMainContainer.class, (proxy, method, args) -> getDefaultReturnValue(method));
+		return mock(IBasicMainContainer.class);
 	}
 
 	private Solution createSolution(String name) throws Exception
@@ -446,27 +433,7 @@ public class TenantPipelineIntegrationTest
 		SolutionMetaData metaData = new SolutionMetaData(UUID.randomUUID(), name, IRepository.SOLUTIONS, 1, 1);
 		metaData.setSolutionType(solutionType);
 		Solution solution = (Solution)new InMemRepository().createRootObject(metaData);
-		solution.setRepository(createProxy(IRepository.class, (proxy, method, args) -> getDefaultReturnValue(method)));
+		solution.setRepository(mock(IRepository.class));
 		return solution;
-	}
-
-	@SuppressWarnings("unchecked")
-	private <T> T createProxy(Class<T> iface, InvocationHandler handler)
-	{
-		return (T)Proxy.newProxyInstance(getClass().getClassLoader(), new Class< ? >[] { iface }, handler);
-	}
-
-	private static Object getDefaultReturnValue(Method method)
-	{
-		Class< ? > returnType = method.getReturnType();
-		if (returnType == boolean.class) return Boolean.FALSE;
-		if (returnType == int.class) return Integer.valueOf(0);
-		if (returnType == long.class) return Long.valueOf(0L);
-		if (returnType == double.class) return Double.valueOf(0.0);
-		if (returnType == float.class) return Float.valueOf(0.0f);
-		if (returnType == char.class) return Character.valueOf('\0');
-		if (returnType == byte.class) return Byte.valueOf((byte)0);
-		if (returnType == short.class) return Short.valueOf((short)0);
-		return null;
 	}
 }

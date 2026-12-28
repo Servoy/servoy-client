@@ -131,12 +131,7 @@ class PersistenceLeftoversTest {
 
 	@Test
 	void theTableListenersOfAServerAreToldAboutItsTables() {
-		IServerInternal server = (IServerInternal) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IServerInternal.class }, (proxy, method, args) -> switch (method.getName()) {
-				case "hashCode" -> Integer.valueOf(System.identityHashCode(proxy));
-				case "equals" -> Boolean.valueOf(proxy == args[0]);
-				default -> null;
-				});
+		IServerInternal server = org.mockito.Mockito.mock(IServerInternal.class);
 		List<String> events = new ArrayList<>();
 		ITableListener listener = new ITableListener.TableListener() {
 			@Override

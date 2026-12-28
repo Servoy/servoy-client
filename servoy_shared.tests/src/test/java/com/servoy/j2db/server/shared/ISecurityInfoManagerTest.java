@@ -22,10 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
 import java.awt.Point;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -102,13 +103,10 @@ class ISecurityInfoManagerTest {
 		amount = orders.createNewField(new Point(0, 0));
 		customers = solution.createNewForm(DummyValidator.INSTANCE, null, "customers", null, false,
 				new Dimension(100, 100));
-		IRepository repository = (IRepository) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IRepository.class },
-				(proxy, method, args) -> "getActiveRootObject".equals(method.getName())
-						&& solution.getUUID().equals(args[0]) ? solution : null);
-		IApplicationServerSingleton server = (IApplicationServerSingleton) Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { IApplicationServerSingleton.class },
-				(proxy, method, args) -> "getLocalRepository".equals(method.getName()) ? repository : null);
+		IRepository repository = mock(IRepository.class);
+		when(repository.getActiveRootObject(solution.getUUID())).thenReturn(solution);
+		IApplicationServerSingleton server = mock(IApplicationServerSingleton.class);
+		when(server.getLocalRepository()).thenReturn(repository);
 		assertTrue(ApplicationServerRegistry.setApplicationServerSingleton(server));
 	}
 

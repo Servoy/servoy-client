@@ -130,27 +130,11 @@ class ServerProxyTest {
 		verify(server, times(0)).getTable("lines");
 	}
 
-	/** a server that can be serialized with the proxy, it knows the orders table */
-	private static final class SerializableServer implements java.lang.reflect.InvocationHandler, java.io.Serializable {
-		private final Table table;
-
-		SerializableServer(Table table) {
-			this.table = table;
-		}
-
-		public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) {
-			if (method.getName().equals("getTable"))
-				return table;
-			if (method.getName().equals("getInitializedTables"))
-				return Map.of();
-			return null;
-		}
-	}
-
 	@Test
 	void theCachedTablesSurviveSerialization() throws Exception {
-		IServer serializable = (IServer) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IServer.class }, new SerializableServer(orders));
+		IServer serializable = mock(IServer.class, org.mockito.Mockito.withSettings().serializable());
+		when(serializable.getTable(org.mockito.ArgumentMatchers.any())).thenReturn(orders);
+		when(serializable.getInitializedTables()).thenReturn(Map.of());
 		ServerProxy original = new ServerProxy(serializable);
 		original.getTable("orders");
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();

@@ -27,10 +27,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.lang.reflect.Proxy;
+import org.mockito.Answers;
+import org.mockito.MockSettings;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -123,12 +125,10 @@ class ScriptingHelpersTest {
 	}
 
 	private static IPerformanceRegistry registry(int maxEntries) {
-		return (IPerformanceRegistry) Proxy.newProxyInstance(ScriptingHelpersTest.class.getClassLoader(),
-				new Class<?>[] { IPerformanceRegistry.class }, (proxy, method, args) -> switch (method.getName()) {
-				case "getMaxNumberOfEntriesPerContext" -> Integer.valueOf(maxEntries);
-				case "getId" -> "test";
-				default -> null;
-				});
+		IPerformanceRegistry registry = mock(IPerformanceRegistry.class);
+		when(Integer.valueOf(registry.getMaxNumberOfEntriesPerContext())).thenReturn(Integer.valueOf(maxEntries));
+		when(registry.getId()).thenReturn("test");
+		return registry;
 	}
 
 	@Test
@@ -199,32 +199,29 @@ class ScriptingHelpersTest {
 	 * file
 	 */
 	private static FileItem<?> fileItem(String name, byte[] bytes, File file) {
-		List<Class<?>> interfaces = new ArrayList<>(List.of(FileItem.class));
-		if (file != null)
-			interfaces.add(IFile.class);
 		boolean[] deleted = new boolean[1];
-		return (FileItem<?>) Proxy.newProxyInstance(ScriptingHelpersTest.class.getClassLoader(),
-				interfaces.toArray(new Class<?>[0]), (proxy, method, args) -> switch (method.getName()) {
-				case "getName" -> name;
-				case "getSize" -> Long.valueOf(bytes.length);
-				case "isInMemory" -> Boolean.valueOf(!deleted[0]);
-				case "get" -> bytes;
-				case "getString" -> new String(bytes, StandardCharsets.UTF_8);
-				case "getContentType" -> "text/plain";
-				case "getInputStream" -> new ByteArrayInputStream(bytes);
-				case "write" -> {
-					Files.write((Path) args[0], bytes);
-					yield proxy;
-				}
-				case "delete" -> {
-					deleted[0] = true;
-					yield proxy;
-				}
-				case "getFile" -> file;
-				case "hashCode" -> Integer.valueOf(System.identityHashCode(proxy));
-				case "equals" -> Boolean.valueOf(proxy == args[0]);
-				default -> null;
-				});
+		MockSettings settings = withSettings().defaultAnswer(invocation -> switch (invocation.getMethod().getName()) {
+			case "getName" -> name;
+			case "getSize" -> Long.valueOf(bytes.length);
+			case "isInMemory" -> Boolean.valueOf(!deleted[0]);
+			case "get" -> bytes;
+			case "getString" -> new String(bytes, StandardCharsets.UTF_8);
+			case "getContentType" -> "text/plain";
+			case "getInputStream" -> new ByteArrayInputStream(bytes);
+			case "write" -> {
+				Files.write(invocation.<Path> getArgument(0), bytes);
+				yield invocation.getMock();
+			}
+			case "delete" -> {
+				deleted[0] = true;
+				yield invocation.getMock();
+			}
+			case "getFile" -> file;
+			default -> Answers.RETURNS_DEFAULTS.answer(invocation);
+		});
+		if (file != null)
+			settings.extraInterfaces(IFile.class);
+		return mock(FileItem.class, settings);
 	}
 
 	@Test
@@ -264,9 +261,8 @@ class ScriptingHelpersTest {
 		File byPath = dir.resolve("bypath.bin").toFile();
 		assertTrue(upload.write(byPath.getPath()));
 		assertArrayEquals(bytes, Files.readAllBytes(byPath.toPath()));
-		IFile servoyFile = (IFile) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { IFile.class },
-				(proxy, method, args) -> "getFile".equals(method.getName()) ? dir.resolve("viaifile.bin").toFile()
-						: null);
+		IFile servoyFile = mock(IFile.class);
+		when(servoyFile.getFile()).thenReturn(dir.resolve("viaifile.bin").toFile());
 		assertTrue(upload.write(servoyFile));
 		assertArrayEquals(bytes, Files.readAllBytes(dir.resolve("viaifile.bin")));
 		assertFalse(upload.write(Integer.valueOf(1)), "not a file");
@@ -294,11 +290,9 @@ class ScriptingHelpersTest {
 			assertTrue(objects.hasInstance(new RecordingScriptable(plain)), "a recording scriptable is unwrapped");
 			assertTrue(objects.hasInstance(new RecordingScriptable(child)), "and its prototype chain is followed");
 
-			IInstanceOf named = (IInstanceOf) Proxy.newProxyInstance(getClass().getClassLoader(),
-					new Class<?>[] { IInstanceOf.class, Scriptable.class },
-					(proxy, method, args) -> "isInstance".equals(method.getName())
-							? Boolean.valueOf("NativeObject".equals(args[0]))
-							: null);
+			IInstanceOf named = mock(IInstanceOf.class, withSettings().extraInterfaces(Scriptable.class));
+			when(Boolean.valueOf(named.isInstance(any())))
+					.thenAnswer(invocation -> Boolean.valueOf("NativeObject".equals(invocation.getArgument(0))));
 			assertTrue(objects.hasInstance((Scriptable) named));
 			assertFalse(dates.hasInstance((Scriptable) named));
 

@@ -23,14 +23,16 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 import java.beans.PropertyChangeEvent;
 import java.io.File;
-import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+
+import org.mockito.Answers;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -66,16 +68,8 @@ class PluginManagerTest {
 	static final List<String> EVENTS = Collections.synchronizedList(new ArrayList<>());
 
 	private static <T> T named(Class<T> type, String name) {
-		return type.cast(Proxy.newProxyInstance(PluginManagerTest.class.getClassLoader(), new Class<?>[] { type },
-				(proxy, method, args) -> {
-					if ("getName".equals(method.getName()))
-						return name;
-					if (method.getReturnType() == boolean.class)
-						return Boolean.FALSE;
-					if (method.getReturnType() == int.class)
-						return Integer.valueOf(0);
-					return null;
-				}));
+		return mock(type, invocation -> "getName".equals(invocation.getMethod().getName()) ? name
+			: Answers.RETURNS_DEFAULTS.answer(invocation));
 	}
 
 	/** the base of the test client plugins: it records what happens to it */
@@ -204,8 +198,7 @@ class PluginManagerTest {
 	}
 
 	private static IClientPluginAccess access() {
-		return (IClientPluginAccess) Proxy.newProxyInstance(PluginManagerTest.class.getClassLoader(),
-				new Class<?>[] { IClientPluginAccess.class }, (proxy, method, args) -> null);
+		return mock(IClientPluginAccess.class);
 	}
 
 	@Test
@@ -250,8 +243,7 @@ class PluginManagerTest {
 
 	@Test
 	void theServerPluginsAreToldOfTheInitializationAndShutdownOfTheServer() {
-		IServerAccess serverAccess = (IServerAccess) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IServerAccess.class }, (proxy, method, args) -> null);
+		IServerAccess serverAccess = mock(IServerAccess.class);
 		manager.initServerPlugins(serverAccess);
 		assertEquals(1, manager.getServerPlugins().size());
 		assertEquals(manager.getServerPlugins(), manager.getPlugins(IServerPlugin.class));
@@ -263,8 +255,7 @@ class PluginManagerTest {
 	@Test
 	void aFlushUnloadsAllPlugins() {
 		manager.initClientPlugins(null, access());
-		manager.initServerPlugins((IServerAccess) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IServerAccess.class }, (proxy, method, args) -> null));
+		manager.initServerPlugins(mock(IServerAccess.class));
 		EVENTS.clear();
 		manager.flushCachedItems();
 		assertTrue(EVENTS.containsAll(List.of("unload good", "unload server")), EVENTS.toString());

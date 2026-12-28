@@ -25,6 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
@@ -152,25 +155,17 @@ class JSDataSourcesTest {
 
 	@Test
 	void aDbServerListsItsTablesAndDefinesAClientConnection() throws Exception {
-		IServer server = (IServer) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IServer.class }, (proxy, method, args) -> switch (method.getName()) {
-				case "getName" -> "crm";
-				case "getTableAndViewNames" -> List.of("orders", "lines");
-				case "getTableNamesWithoutPartitions" -> List.of("orders", "lines");
-				case "isTablePartitioned" -> Boolean.valueOf("orders".equals(args[0]));
-				case "getPartitionNames" -> List.of("orders_2025", "orders_2026");
-				case "createClientDatasource" -> Boolean.TRUE;
-				case "getProcedures" -> List.of();
-				case "hashCode" -> Integer.valueOf(System.identityHashCode(proxy));
-				case "equals" -> Boolean.valueOf(proxy == args[0]);
-				default -> method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-				});
-		IRepository repository = (IRepository) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IRepository.class }, (proxy, method, args) -> switch (method.getName()) {
-				case "getServerNames" -> new String[] { "crm" };
-				case "getServer" -> "crm".equals(args[0]) ? server : null;
-				default -> method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-				});
+		IServer server = mock(IServer.class);
+		when(server.getName()).thenReturn("crm");
+		when(server.getTableAndViewNames(anyBoolean())).thenReturn(List.of("orders", "lines"));
+		when(server.getTableNamesWithoutPartitions(anyBoolean())).thenReturn(List.of("orders", "lines"));
+		when(Boolean.valueOf(server.isTablePartitioned("orders"))).thenReturn(Boolean.TRUE);
+		when(server.getPartitionNames(any())).thenReturn(List.of("orders_2025", "orders_2026"));
+		when(Boolean.valueOf(server.createClientDatasource(any()))).thenReturn(Boolean.TRUE);
+		when(server.getProcedures()).thenReturn(List.of());
+		IRepository repository = mock(IRepository.class);
+		when(repository.getServerNames(anyBoolean())).thenReturn(new String[] { "crm" });
+		when(repository.getServer("crm")).thenReturn(server);
 		when(application.getRepository()).thenReturn(repository);
 
 		DBDataSource db = datasources.db();

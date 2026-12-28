@@ -19,7 +19,6 @@ package com.servoy.j2db;
 
 import java.awt.Dimension;
 import java.awt.print.PageFormat;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -64,9 +63,7 @@ public class TestApplicationClientState extends TestClientState implements IAppl
 	private final Map<Object, Object> clientProperties = new HashMap<>();
 	private final List<String> outputs = new ArrayList<>();
 	private RuntimeWindowManager windowManager;
-	private final ICmdManager cmdManager = (ICmdManager) Proxy.newProxyInstance(getClass().getClassLoader(),
-			new Class<?>[] { ICmdManager.class },
-			(proxy, method, args) -> method.getReturnType() == boolean.class ? Boolean.FALSE : null);
+	private final ICmdManager cmdManager = org.mockito.Mockito.mock(ICmdManager.class);
 
 	public TestApplicationClientState() {
 		settings = new Properties();
@@ -102,8 +99,7 @@ public class TestApplicationClientState extends TestClientState implements IAppl
 
 	@Override
 	protected IDataServer createDataServer() {
-		return (IDataServer) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { IDataServer.class },
-				(proxy, method, args) -> method.getReturnType() == boolean.class ? Boolean.FALSE : null);
+		return org.mockito.Mockito.mock(IDataServer.class);
 	}
 
 	@Override

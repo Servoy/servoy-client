@@ -17,9 +17,11 @@
 
 package com.servoy.j2db;
 
-import java.lang.reflect.Proxy;
+import static org.mockito.Mockito.mock;
+
 import java.util.List;
 
+import org.mockito.Answers;
 import org.mozilla.javascript.Function;
 
 import com.servoy.j2db.persistence.Form;
@@ -39,41 +41,29 @@ public class HeadlessTestFormController extends BasicFormController {
 	 * a form ui that is not drawn: every yes/no question is yes (it may hide),
 	 * sizes are 0
 	 */
-	private final IBasicFormUI formUI = (IBasicFormUI) Proxy.newProxyInstance(getClass().getClassLoader(),
-			new Class<?>[] { IBasicFormUI.class }, (proxy, method, args) -> {
-				if (method.getReturnType() == boolean.class)
-					return Boolean.TRUE;
-				if (method.getReturnType() == int.class)
-					return Integer.valueOf(0);
-				if ("getController".equals(method.getName()))
-					return this;
-				return null;
-			});
+	private final IBasicFormUI formUI = mock(IBasicFormUI.class, invocation -> {
+		if (invocation.getMethod().getReturnType() == boolean.class)
+			return Boolean.TRUE;
+		if ("getController".equals(invocation.getMethod().getName()))
+			return this;
+		return Answers.RETURNS_DEFAULTS.answer(invocation);
+	});
 
 	/**
 	 * a view without ui: the form counts as constructed, nothing is shown or edited
 	 */
-	private final IView view = (IView) Proxy.newProxyInstance(getClass().getClassLoader(),
-			new Class<?>[] { IView.class },
-			(proxy, method, args) -> method.getReturnType() == boolean.class ? Boolean.FALSE : null);
+	private final IView view = mock(IView.class);
 
 	/**
 	 * a form manager that shows no form and knows no form names, while every form
-	 * is enabled; shared by all test controllers, Mockito cannot mock this
-	 * interface on Java 25
+	 * is enabled; shared by all test controllers
 	 */
-	public static final IBasicFormManager FORM_MANAGER = (IBasicFormManager) Proxy.newProxyInstance(
-			HeadlessTestFormController.class.getClassLoader(), new Class<?>[] { IBasicFormManager.class },
-			(proxy, method, args) -> {
-				switch (method.getName()) {
-				case "isFormEnabled":
-					return Boolean.TRUE;
-				case "getPossibleFormNames":
-					return java.util.Collections.emptyIterator();
-				default:
-					return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-				}
-			});
+	public static final IBasicFormManager FORM_MANAGER = mock(IBasicFormManager.class,
+		invocation -> switch (invocation.getMethod().getName()) {
+			case "isFormEnabled" -> Boolean.TRUE;
+			case "getPossibleFormNames" -> java.util.Collections.emptyIterator();
+			default -> Answers.RETURNS_DEFAULTS.answer(invocation);
+		});
 
 	public HeadlessTestFormController(IApplication application, Form form, String namedInstance) {
 		super(application, form, namedInstance);

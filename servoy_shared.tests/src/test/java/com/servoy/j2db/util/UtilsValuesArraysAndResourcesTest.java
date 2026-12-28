@@ -211,20 +211,19 @@ class UtilsValuesArraysAndResourcesTest {
 	@Nested
 	class Resources {
 		/**
-		 * a jdbc object that records the methods called on it; the jdk's java.sql types
-		 * cannot be mocked, so it is a proxy. A method named in failing throws an
-		 * SQLException, isClosed answers closed.
+		 * a jdbc object that records the methods called on it. A method named in failing
+		 * throws an SQLException, isClosed answers closed.
 		 */
 		private <T> T jdbc(Class<T> type, List<String> calls, boolean closed, String failing) {
-			return type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type },
-					(proxy, method, args) -> {
-						calls.add(method.getName());
-						if (method.getName().equals(failing))
-							throw new SQLException("failed: " + failing);
-						if (method.getName().equals("isClosed"))
-							return Boolean.valueOf(closed);
-						return null;
-					}));
+			return org.mockito.Mockito.mock(type, invocation -> {
+				String name = invocation.getMethod().getName();
+				calls.add(name);
+				if (name.equals(failing))
+					throw new SQLException("failed: " + failing);
+				if (name.equals("isClosed"))
+					return Boolean.valueOf(closed);
+				return org.mockito.Answers.RETURNS_DEFAULTS.answer(invocation);
+			});
 		}
 
 		@Test
