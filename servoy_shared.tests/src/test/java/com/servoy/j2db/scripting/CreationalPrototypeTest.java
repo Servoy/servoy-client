@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -54,22 +55,15 @@ class CreationalPrototypeTest {
 	void setUp() {
 		cx = Context.enter();
 		application = mock(IApplication.class);
-		// Mockito cannot mock the form manager on Java 25: a proxy that knows two forms
-		// and gives no form panel
-		IBasicFormManager formManager = (IBasicFormManager) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { IBasicFormManager.class }, (proxy, method, args) -> {
-					switch (method.getName()) {
-					case "getPossibleFormNames":
-						return List.of("orders", "customers").iterator();
-					case "isPossibleForm":
-						return Boolean.valueOf(List.of("orders", "customers").contains(args[0]));
-					case "leaseFormPanel":
-						leased.add((String) args[0]);
-						return null;
-					default:
-						return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-					}
-				});
+		// a form manager that knows two forms and gives no form panel
+		IBasicFormManager formManager = mock(IBasicFormManager.class);
+		when(formManager.getPossibleFormNames()).thenAnswer(invocation -> List.of("orders", "customers").iterator());
+		when(Boolean.valueOf(formManager.isPossibleForm(anyString())))
+				.thenAnswer(invocation -> Boolean.valueOf(List.of("orders", "customers").contains(invocation.getArgument(0))));
+		when(formManager.leaseFormPanel(anyString())).thenAnswer(invocation -> {
+			leased.add(invocation.getArgument(0));
+			return null;
+		});
 		when(application.getFormManager()).thenReturn(formManager);
 		forms = new CreationalPrototype(cx.initStandardObjects(), application);
 	}

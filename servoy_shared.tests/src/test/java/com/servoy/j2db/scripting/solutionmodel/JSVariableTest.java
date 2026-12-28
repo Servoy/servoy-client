@@ -28,7 +28,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
-import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,12 +73,7 @@ class JSVariableTest {
 				setSolutionAndModules("crm", new Solution[] { solution });
 			}
 		};
-		IFormManagerInternal formManager = (IFormManagerInternal) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { IFormManagerInternal.class }, (proxy, method, args) -> {
-					if (method.getReturnType() == List.class)
-						return List.of();
-					return method.getReturnType() == boolean.class ? Boolean.TRUE : null;
-				});
+		IFormManagerInternal formManager = FormManagerMocks.allowingAll();
 		application = mock(IApplication.class);
 		IExecutingEnviroment engine = mock(IExecutingEnviroment.class);
 		when(application.getFlattenedSolution()).thenReturn(flattened);

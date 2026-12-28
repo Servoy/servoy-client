@@ -125,12 +125,7 @@ class JSFormHandlersAndPartsTest {
 		responsive.setResponsiveLayout(true);
 		ScriptEngine engine = fixture.useRealScriptEngine();
 		IApplication application = (IApplication) fixture.getFoundSetManager().getApplication();
-		IFormManagerInternal formManager = (IFormManagerInternal) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { IFormManagerInternal.class }, (proxy, method, args) -> {
-					if (method.getReturnType() == List.class)
-						return List.of();
-					return method.getReturnType() == boolean.class ? Boolean.TRUE : null;
-				});
+		IFormManagerInternal formManager = FormManagerMocks.allowingAll();
 		when(application.getFormManager()).thenReturn(formManager);
 		when(application.getApplicationType()).thenReturn(Integer.valueOf(IApplication.HEADLESS_CLIENT));
 		solutionModel = engine.getSolutionModifier();

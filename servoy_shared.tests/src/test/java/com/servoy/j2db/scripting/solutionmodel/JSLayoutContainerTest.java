@@ -28,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
-import java.util.List;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -71,12 +70,7 @@ class JSLayoutContainerTest {
 		solution.createNewForm(DummyValidator.INSTANCE, null, "absolute", null, false, new Dimension(400, 300));
 		ScriptEngine engine = fixture.useRealScriptEngine();
 		application = (IApplication) fixture.getFoundSetManager().getApplication();
-		IFormManagerInternal formManager = (IFormManagerInternal) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { IFormManagerInternal.class }, (proxy, method, args) -> {
-					if (method.getReturnType() == List.class)
-						return List.of();
-					return method.getReturnType() == boolean.class ? Boolean.TRUE : null;
-				});
+		IFormManagerInternal formManager = FormManagerMocks.allowingAll();
 		when(application.getFormManager()).thenReturn(formManager);
 		when(application.getApplicationType()).thenReturn(Integer.valueOf(IApplication.HEADLESS_CLIENT));
 		responsive = engine.getSolutionModifier().getForm("page");

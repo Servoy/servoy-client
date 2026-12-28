@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Dimension;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -64,15 +63,14 @@ class ClientStateSecurityTest {
 	private Form orders;
 	private FlattenedSolution root;
 
-	private <T> T proxy(Class<T> type, Map<String, java.util.function.Function<Object[], Object>> answers) {
-		return type.cast(
-				Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { type }, (p, method, args) -> {
-					calls.add(method.getName());
-					java.util.function.Function<Object[], Object> answer = answers.get(method.getName());
-					if (answer != null)
-						return answer.apply(args);
-					return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-				}));
+	private <T> T server(Class<T> type, Map<String, java.util.function.Function<Object[], Object>> answers) {
+		return org.mockito.Mockito.mock(type, invocation -> {
+			calls.add(invocation.getMethod().getName());
+			java.util.function.Function<Object[], Object> answer = answers.get(invocation.getMethod().getName());
+			if (answer != null)
+				return answer.apply(invocation.getArguments());
+			return org.mockito.Answers.RETURNS_DEFAULTS.answer(invocation);
+		});
 	}
 
 	@BeforeEach
@@ -87,13 +85,13 @@ class ClientStateSecurityTest {
 			}
 		};
 
-		IUserManager userManager = proxy(IUserManager.class, userManagerAnswers);
-		IRepository repository = proxy(IRepository.class, Map.of());
-		IApplicationServerAccess access = proxy(IApplicationServerAccess.class,
+		IUserManager userManager = server(IUserManager.class, userManagerAnswers);
+		IRepository repository = server(IRepository.class, Map.of());
+		IApplicationServerAccess access = server(IApplicationServerAccess.class,
 				Map.of("getUserManager", args -> userManager, "getRepository", args -> repository));
-		IClientHost host = proxy(IClientHost.class, Map.of());
+		IClientHost host = server(IClientHost.class, Map.of());
 		client = new TestClientState();
-		client.applicationServer = proxy(IApplicationServer.class,
+		client.applicationServer = server(IApplicationServer.class,
 				Map.of("getApplicationServerAccess", args -> access, "getClientHost", args -> host));
 		client.getClientInfo().setClientId("c-1");
 	}

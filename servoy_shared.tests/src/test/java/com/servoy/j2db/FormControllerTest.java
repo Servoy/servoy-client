@@ -88,9 +88,7 @@ class FormControllerTest {
 		when(application.getFormManager()).thenReturn(formManager);
 		modeManager = new ModeManager(application);
 		when(application.getModeManager()).thenReturn(modeManager);
-		com.servoy.j2db.cmd.ICmdManager commands = (com.servoy.j2db.cmd.ICmdManager) java.lang.reflect.Proxy
-				.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { com.servoy.j2db.cmd.ICmdManager.class },
-						(proxy, method, args) -> null);
+		com.servoy.j2db.cmd.ICmdManager commands = org.mockito.Mockito.mock(com.servoy.j2db.cmd.ICmdManager.class);
 		when(application.getCmdManager()).thenReturn(commands);
 		RuntimeWindowManager windows = new RuntimeWindowManager(application) {
 			@Override

@@ -28,7 +28,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
-import java.lang.reflect.Proxy;
+import org.mockito.Answers;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -83,19 +83,15 @@ class FormManagerSolutionSettingsTest {
 		client = new TestApplicationClientState();
 		IClientHost host = server(IClientHost.class);
 		IRepository clientRepository = mock(IRepository.class);
-		IApplicationServerAccess access = (IApplicationServerAccess) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IApplicationServerAccess.class }, (proxy, method, args) -> {
-					serverCalls.add(method.getName());
-					if ("getRepository".equals(method.getName()))
-						return clientRepository;
-					return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-				});
-		client.applicationServer = (IApplicationServer) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IApplicationServer.class }, (proxy, method, args) -> switch (method.getName()) {
-				case "getClientHost" -> host;
-				case "getApplicationServerAccess" -> access;
-				default -> method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-				});
+		IApplicationServerAccess access = mock(IApplicationServerAccess.class, invocation -> {
+			serverCalls.add(invocation.getMethod().getName());
+			return "getRepository".equals(invocation.getMethod().getName()) ? clientRepository
+				: Answers.RETURNS_DEFAULTS.answer(invocation);
+		});
+		IApplicationServer applicationServer = mock(IApplicationServer.class);
+		when(applicationServer.getClientHost()).thenReturn(host);
+		when(applicationServer.getApplicationServerAccess(any())).thenReturn(access);
+		client.applicationServer = applicationServer;
 		client.getClientInfo().setClientId("c-1");
 		client.setUseLoginSolution(false);
 		IRepository repository = mock(IRepository.class);
@@ -116,11 +112,10 @@ class FormManagerSolutionSettingsTest {
 	}
 
 	private <T> T server(Class<T> type) {
-		return type.cast(
-				Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { type }, (proxy, method, args) -> {
-					serverCalls.add(method.getName());
-					return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-				}));
+		return mock(type, invocation -> {
+			serverCalls.add(invocation.getMethod().getName());
+			return Answers.RETURNS_DEFAULTS.answer(invocation);
+		});
 	}
 
 	private Form form(String name) throws Exception {

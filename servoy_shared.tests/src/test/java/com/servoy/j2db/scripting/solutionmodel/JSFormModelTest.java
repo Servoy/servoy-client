@@ -67,15 +67,7 @@ class JSFormModelTest {
 		};
 		form = solution.createNewForm(DummyValidator.INSTANCE, null, "orders", "db:/crm/orders", false,
 				new Dimension(400, 300));
-		// a proxy: Mockito cannot mock this interface, it extends JDK interfaces
-		IFormManagerInternal formManager = (IFormManagerInternal) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { IFormManagerInternal.class }, (proxy, method, args) -> {
-					if ("addForm".equals(method.getName()))
-						addedForms.add(((Form) args[0]).getName());
-					if (method.getReturnType() == List.class)
-						return List.of();
-					return method.getReturnType() == boolean.class ? Boolean.TRUE : null;
-				});
+		IFormManagerInternal formManager = FormManagerMocks.allowingAll(addedForms);
 		IApplication application = mock(IApplication.class);
 		when(application.getFlattenedSolution()).thenReturn(flattened);
 		when(application.getFormManager()).thenReturn(formManager);

@@ -77,20 +77,16 @@ class PluginScopeTest {
 	}
 
 	/**
-	 * Mockito cannot mock IClientPlugin on Java 25, it extends JDK interfaces: a
-	 * proxy
+	 * a plugin with a name and a script object; it counts how often its script object is asked for
 	 */
 	private IClientPlugin plugin(String name, IScriptable scriptObject) {
-		return (IClientPlugin) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IClientPlugin.class }, (proxy, method, args) -> {
-					if ("getName".equals(method.getName()))
-						return name;
-					if ("getScriptObject".equals(method.getName())) {
-						scriptObjectCalls++;
-						return scriptObject;
-					}
-					return null;
-				});
+		IClientPlugin plugin = org.mockito.Mockito.mock(IClientPlugin.class);
+		org.mockito.Mockito.when(plugin.getName()).thenReturn(name);
+		org.mockito.Mockito.when(plugin.getScriptObject()).thenAnswer(invocation -> {
+			scriptObjectCalls++;
+			return scriptObject;
+		});
+		return plugin;
 	}
 
 	@Test

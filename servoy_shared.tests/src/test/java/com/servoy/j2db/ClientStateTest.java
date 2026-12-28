@@ -67,21 +67,18 @@ import com.servoy.j2db.util.UUID;
 @SuppressWarnings("nls")
 class ClientStateTest {
 	/**
-	 * a proxy of a server interface that keeps its calls and answers by method name
+	 * a mock of a server interface that keeps its calls and answers by method name
 	 */
 	private static <T> T server(Class<T> type, List<String> calls, Map<String, Function<Object[], Object>> answers) {
-		return type.cast(java.lang.reflect.Proxy.newProxyInstance(ClientStateTest.class.getClassLoader(),
-				new Class<?>[] { type }, (proxy, method, args) -> {
-					calls.add(method.getName() + (args == null ? "" : " " + java.util.Arrays.toString(args)));
-					Function<Object[], Object> answer = answers.get(method.getName());
-					if (answer != null)
-						return answer.apply(args);
-					if (method.getReturnType() == boolean.class)
-						return Boolean.FALSE;
-					if (method.getReturnType() == int.class)
-						return Integer.valueOf(0);
-					return null;
-				}));
+		return org.mockito.Mockito.mock(type, invocation -> {
+			Object[] args = invocation.getArguments();
+			String name = invocation.getMethod().getName();
+			calls.add(name + (args.length == 0 ? "" : " " + java.util.Arrays.toString(args)));
+			Function<Object[], Object> answer = answers.get(name);
+			if (answer != null)
+				return answer.apply(args);
+			return org.mockito.Answers.RETURNS_DEFAULTS.answer(invocation);
+		});
 	}
 
 	private TestClientState client;
@@ -384,9 +381,8 @@ class ClientStateTest {
 		}
 		com.servoy.j2db.scripting.IExecutingEnviroment[] engine = new com.servoy.j2db.scripting.IExecutingEnviroment[1];
 		com.servoy.j2db.scripting.ScopesScope[] scopes = new com.servoy.j2db.scripting.ScopesScope[1];
-		engine[0] = (com.servoy.j2db.scripting.IExecutingEnviroment) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { com.servoy.j2db.scripting.IExecutingEnviroment.class },
-				(proxy, method, args) -> "getScopesScope".equals(method.getName()) ? scopes[0] : null);
+		engine[0] = org.mockito.Mockito.mock(com.servoy.j2db.scripting.IExecutingEnviroment.class);
+		org.mockito.Mockito.when(engine[0].getScopesScope()).thenAnswer(invocation -> scopes[0]);
 		scopes[0] = new com.servoy.j2db.scripting.ScopesScope(topLevel, engine[0], null);
 		TestClientState loading = new TestClientState() {
 			@Override

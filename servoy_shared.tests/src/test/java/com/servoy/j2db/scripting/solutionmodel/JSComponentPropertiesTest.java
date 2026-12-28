@@ -26,7 +26,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
-import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,13 +60,7 @@ class JSComponentPropertiesTest {
 		};
 		solution.createNewForm(DummyValidator.INSTANCE, null, "orders", "db:/crm/orders", false,
 				new Dimension(400, 300));
-		// a proxy: Mockito cannot mock this interface, it extends JDK interfaces
-		IFormManagerInternal formManager = (IFormManagerInternal) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { IFormManagerInternal.class }, (proxy, method, args) -> {
-					if (method.getReturnType() == List.class)
-						return List.of();
-					return method.getReturnType() == boolean.class ? Boolean.TRUE : null;
-				});
+		IFormManagerInternal formManager = FormManagerMocks.allowingAll();
 		application = mock(IApplication.class);
 		when(application.getFlattenedSolution()).thenReturn(flattened);
 		when(application.getFormManager()).thenReturn(formManager);

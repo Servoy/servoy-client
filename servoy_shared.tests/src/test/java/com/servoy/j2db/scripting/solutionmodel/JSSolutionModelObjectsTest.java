@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -68,15 +69,11 @@ class JSSolutionModelObjectsTest {
 				setSolutionAndModules("crm", new Solution[] { solution });
 			}
 		};
-		// a proxy: Mockito cannot mock this interface, it extends JDK interfaces
-		formManager = (IFormManagerInternal) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IFormManagerInternal.class }, (proxy, method, args) -> {
-					if ("removeForm".equals(method.getName())) {
-						removedForms.add(((Form) args[0]).getName());
-						return Boolean.valueOf(formManagerRemoves);
-					}
-					return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-				});
+		formManager = mock(IFormManagerInternal.class);
+		when(formManager.removeForm(any())).thenAnswer(invocation -> {
+			removedForms.add(invocation.<Form> getArgument(0).getName());
+			return Boolean.valueOf(formManagerRemoves);
+		});
 		IApplication application = mock(IApplication.class);
 		when(application.getFlattenedSolution()).thenReturn(flattened);
 		when(application.getFormManager()).thenReturn(formManager);

@@ -91,9 +91,7 @@ class FormManagerAndControllerTest {
 		when(application.getModeManager()).thenReturn(new ModeManager(application));
 		// no commands are registered: the history buttons of the main window are not
 		// there
-		com.servoy.j2db.cmd.ICmdManager commands = (com.servoy.j2db.cmd.ICmdManager) java.lang.reflect.Proxy
-				.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { com.servoy.j2db.cmd.ICmdManager.class },
-						(proxy, method, args) -> null);
+		com.servoy.j2db.cmd.ICmdManager commands = org.mockito.Mockito.mock(com.servoy.j2db.cmd.ICmdManager.class);
 		when(application.getCmdManager()).thenReturn(commands);
 		RuntimeWindowManager windows = new RuntimeWindowManager(application) {
 			@Override

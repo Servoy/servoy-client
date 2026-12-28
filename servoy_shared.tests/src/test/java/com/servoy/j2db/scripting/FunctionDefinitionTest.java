@@ -29,7 +29,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Proxy;
 import java.util.Properties;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -171,9 +170,8 @@ class FunctionDefinitionTest {
 
 	@Test
 	void aFormThatIsNotThereIsReported() throws Exception {
-		// Mockito cannot mock the form manager on Java 25: a proxy that knows no forms
-		IBasicFormManager formManager = (IBasicFormManager) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IBasicFormManager.class }, (proxy, method, args) -> null);
+		// a form manager that knows no forms
+		IBasicFormManager formManager = mock(IBasicFormManager.class);
 		when(application.getSolution()).thenReturn(InMemRepository.newSolution("crm"));
 		when(application.getFormManager()).thenReturn(formManager);
 		assertEquals(Exist.FORM_NOT_FOUND, new FunctionDefinition("customers.onShow").exists(access));

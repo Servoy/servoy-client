@@ -24,6 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -159,16 +161,14 @@ class ScriptManagersTest {
 	}
 
 	@Test
-	void thePermissionManagerGivesTheGroupsOfTheClient() {
+	void thePermissionManagerGivesTheGroupsOfTheClient() throws Exception {
 		BufferedDataSet groups = new BufferedDataSet(new String[] { "id", "name" }, new int[] { 4, 12 });
 		groups.addRow(new Object[] { Integer.valueOf(1), "sales" });
 		groups.addRow(new Object[] { Integer.valueOf(2), "support" });
-		IUserManager userManager = (IUserManager) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { IUserManager.class }, (proxy, method, args) -> switch (method.getName()) {
-				case "getGroups" -> "client-1".equals(args[0]) ? groups : null;
-				case "getGroupId" -> Integer.valueOf("sales".equals(args[1]) ? 1 : -1);
-				default -> null;
-				});
+		IUserManager userManager = mock(IUserManager.class);
+		when(userManager.getGroups("client-1")).thenReturn(groups);
+		when(Integer.valueOf(userManager.getGroupId(any(), any()))).thenReturn(Integer.valueOf(-1));
+		when(Integer.valueOf(userManager.getGroupId(any(), eq("sales")))).thenReturn(Integer.valueOf(1));
 		when(application.getUserManager()).thenReturn(userManager);
 		PermissionManager permissions = new PermissionManager(application, scope);
 		assertSame(JSPermission.Administrators, permissions.get(IRepository.ADMIN_GROUP, permissions));

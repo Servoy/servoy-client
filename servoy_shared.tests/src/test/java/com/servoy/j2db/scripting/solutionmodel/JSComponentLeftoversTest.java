@@ -27,7 +27,6 @@ import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,12 +71,7 @@ class JSComponentLeftoversTest {
 				.createNewPart(Part.BODY, 100);
 		engine = fixture.useRealScriptEngine();
 		IApplication application = (IApplication) fixture.getFoundSetManager().getApplication();
-		IFormManagerInternal formManager = (IFormManagerInternal) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { IFormManagerInternal.class }, (proxy, method, args) -> {
-					if (method.getReturnType() == List.class)
-						return List.of();
-					return method.getReturnType() == boolean.class ? Boolean.TRUE : null;
-				});
+		IFormManagerInternal formManager = FormManagerMocks.allowingAll();
 		when(application.getFormManager()).thenReturn(formManager);
 		when(application.getApplicationType()).thenReturn(Integer.valueOf(IApplication.HEADLESS_CLIENT));
 		solutionModel = engine.getSolutionModifier();

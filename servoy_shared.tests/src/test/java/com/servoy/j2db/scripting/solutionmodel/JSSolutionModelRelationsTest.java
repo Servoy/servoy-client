@@ -97,14 +97,7 @@ class JSSolutionModelRelationsTest {
 
 		ScriptEngine engine = fixture.useRealScriptEngine();
 		IApplication application = (IApplication) fsm.getApplication();
-		IFormManagerInternal formManager = (IFormManagerInternal) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { IFormManagerInternal.class }, (proxy, method, args) -> {
-					if ("addForm".equals(method.getName()))
-						addedForms.add(((Form) args[0]).getName());
-					if (method.getReturnType() == List.class)
-						return List.of();
-					return method.getReturnType() == boolean.class ? Boolean.TRUE : null;
-				});
+		IFormManagerInternal formManager = FormManagerMocks.allowingAll(addedForms);
 		when(application.getFormManager()).thenReturn(formManager);
 		when(application.getApplicationType()).thenReturn(Integer.valueOf(IApplication.HEADLESS_CLIENT));
 		solutionModel = engine.getSolutionModifier();

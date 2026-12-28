@@ -251,14 +251,12 @@ class FormScopeAndEventsTest {
 	@Test
 	void applicationShowsAFormByItsControllerScopeOrName() {
 		List<String> shown = new ArrayList<>();
-		IBasicFormManager formManager = (IBasicFormManager) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { IBasicFormManager.class }, (proxy, method, args) -> {
-					if ("showFormInCurrentContainer".equals(method.getName()))
-						shown.add((String) args[0]);
-					if ("leaseFormPanel".equals(method.getName()))
-						return "items".equals(args[0]) ? controller : null;
-					return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-				});
+		IBasicFormManager formManager = org.mockito.Mockito.mock(IBasicFormManager.class);
+		org.mockito.Mockito.when(formManager.showFormInCurrentContainer(anyString())).thenAnswer(invocation -> {
+			shown.add(invocation.getArgument(0));
+			return null;
+		});
+		org.mockito.Mockito.when(formManager.leaseFormPanel("items")).thenReturn(controller);
 		org.mockito.Mockito.when(application.getFormManager()).thenReturn(formManager);
 		com.servoy.j2db.scripting.JSApplication jsApplication = engine.getJSApplication();
 		jsApplication.js_showForm(controller);
