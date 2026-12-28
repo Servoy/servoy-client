@@ -16,6 +16,7 @@
 	<packaging>eclipse-plugin</packaging>
 	<properties>
 	        <test.script>test</test.script>
+	        <maven.test.skip>false</maven.test.skip>
     </properties>
 	<build>
 		<plugins>
@@ -94,7 +95,7 @@
 							<goal>npm</goal>
 						</goals>
 						<configuration>
-							<skipTests>${maven.test.skip}</skipTests>
+							<skip>${maven.test.skip}</skip>
 							<testFailureIgnore>false</testFailureIgnore>
 							<arguments>run ${test.script}</arguments>
 						</configuration>
