@@ -157,7 +157,9 @@ class JSSolutionModelObjectsTest {
 		assertEquals("EmptyBorder,1,2,3,4", solutionModel.createEmptyBorder(1, 2, 3, 4));
 		assertTrue(solutionModel.createLineBorder(2, "#ff0000").startsWith("LineBorder,2,"),
 				solutionModel.createLineBorder(2, "#ff0000"));
-		assertTrue(solutionModel.createFont("Arial", 1, 12).startsWith("Arial,1,12"),
+		// name,style,size[,family]: the name is the installed font's (ArialMT on macOS), the family is only
+		// added when it differs from the name (Linux build machines have no Arial, the family is then Dialog)
+		assertTrue(solutionModel.createFont("Arial", 1, 12).matches("Arial[A-Za-z]*,1,12(,[^,]+)?"),
 				solutionModel.createFont("Arial", 1, 12));
 	}
 
