@@ -371,6 +371,48 @@ public class OAuthUtils
 		return null;
 	}
 
+	/**
+	 * Returns the value of one key of the OAuth config with its %%key%% placeholders filled in from the server settings.
+	 * The config object itself is not changed. If the settings cannot be read, the raw value is returned.
+	 *
+	 * @param auth the OAuth config
+	 * @param key the key to read
+	 * @return the resolved value, or an empty string when the key is missing
+	 */
+	static String resolveOptString(JSONObject auth, String key)
+	{
+		String value = auth.optString(key, "");
+		if (value.isEmpty()) return value;
+		try
+		{
+			Properties settings = ApplicationServerRegistry.get().getServerAccess().getSettings();
+			return OAuthPropertyResolver.resolvePlaceholders(value, settings);
+		}
+		catch (Exception e)
+		{
+			log.error("Could not resolve %%key%% property placeholders of '" + key + "' in the OAuth config.", e);
+		}
+		return value;
+	}
+
+	/**
+	 * @param auth the OAuth config
+	 * @return the client id of the config with its placeholders resolved, or an empty string when it is missing
+	 */
+	static String resolveClientId(JSONObject auth)
+	{
+		return resolveOptString(auth, OAuthParameters.clientId.name());
+	}
+
+	/**
+	 * @param auth the OAuth config
+	 * @return the issuer of the config with its placeholders resolved, or an empty string when it is missing
+	 */
+	static String resolveIssuer(JSONObject auth)
+	{
+		return resolveOptString(auth, OAuthParameters.issuer.name());
+	}
+
 	public static String generateNonce(ServletContext context, JSONObject oauth)
 	{
 		Map<String, JSONObject> cache = (Map<String, JSONObject>)context.getAttribute(OAuthParameters.nonce.name());

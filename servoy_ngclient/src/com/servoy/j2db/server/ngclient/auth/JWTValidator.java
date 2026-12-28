@@ -128,10 +128,10 @@ public class JWTValidator
 	 */
 	static boolean checkAudienceAndIssuer(DecodedJWT decodedJWT, JSONObject auth)
 	{
-		String clientId = auth.optString(OAuthParameters.clientId.name(), "");
-		if (clientId.isEmpty())
+		String clientId = OAuthUtils.resolveClientId(auth);
+		if (clientId.isEmpty() || OAuthPropertyResolver.PLACEHOLDER.matcher(clientId).find())
 		{
-			log.error("Cannot verify the id_token: the clientId of the OAuth config is missing.");
+			log.error("Cannot verify the id_token: the clientId of the OAuth config is missing or has an unresolved %%key%% placeholder.");
 			return false;
 		}
 		List<String> audience = decodedJWT.getAudience();
@@ -144,11 +144,19 @@ public class JWTValidator
 			}
 			return false;
 		}
-		String issuer = auth.optString(OAuthParameters.issuer.name(), "");
-		if (!issuer.isEmpty() && !issuer.equals(decodedJWT.getIssuer()))
+		if (auth.has(OAuthParameters.issuer.name()) && !auth.optString(OAuthParameters.issuer.name(), "").isEmpty())
 		{
-			log.error("The id_token was not issued by the configured issuer (iss mismatch).");
-			return false;
+			String issuer = OAuthUtils.resolveIssuer(auth);
+			if (OAuthPropertyResolver.PLACEHOLDER.matcher(issuer).find())
+			{
+				log.error("Cannot verify the id_token: the issuer of the OAuth config has an unresolved %%key%% placeholder.");
+				return false;
+			}
+			if (!issuer.equals(decodedJWT.getIssuer()))
+			{
+				log.error("The id_token was not issued by the configured issuer (iss mismatch).");
+				return false;
+			}
 		}
 		return true;
 	}
