@@ -54,6 +54,7 @@ import com.servoy.j2db.scripting.IExecutingEnviroment;
 import com.servoy.j2db.scripting.ScriptEngine;
 import com.servoy.j2db.scripting.StartupArguments;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.server.shared.WebCredentials;
 import com.servoy.j2db.util.Debug;
@@ -246,11 +247,20 @@ public abstract class AbstractApplication extends ClientState implements IApplic
 	}
 
 	/**
-	 * The application server singleton this client runs in.
+	 * The application server singleton this client runs in. Protected because the clients of other bundles (NGClient and its debug subclass) extend this class
+	 * and tests of them replace the lookup.
 	 */
-	IApplicationServerSingleton getApplicationServerSingleton()
+	protected IApplicationServerSingleton getApplicationServerSingleton()
 	{
 		return ApplicationServerRegistry.get();
+	}
+
+	/**
+	 * The application server service this client connects to.
+	 */
+	protected IApplicationServer lookupApplicationServer()
+	{
+		return ApplicationServerRegistry.getService(IApplicationServer.class);
 	}
 
 	@Override

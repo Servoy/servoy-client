@@ -56,6 +56,7 @@ import com.servoy.j2db.scripting.SolutionScope;
 import com.servoy.j2db.server.headlessclient.SessionClient;
 import com.servoy.j2db.server.ngclient.INGClientWebsocketSession;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.IDeveloperURLStreamHandler;
 import com.servoy.j2db.util.Utils;
@@ -185,11 +186,11 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 
 	public IApplication getDebugReadyClient()
 	{
-		if (getDebugHeadlessClient() != null && getDebugHeadlessClient().getSolution() != null && RemoteDebugScriptEngine.isConnected(0))
+		if (getDebugHeadlessClient() != null && getDebugHeadlessClient().getSolution() != null && isDebuggerConnected())
 		{
 			return getDebugHeadlessClient();
 		}
-		else if (getDebugNGClient() != null && getDebugNGClient().getSolution() != null && RemoteDebugScriptEngine.isConnected(0))
+		else if (getDebugNGClient() != null && getDebugNGClient().getSolution() != null && isDebuggerConnected())
 		{
 			return getDebugNGClient();
 		}
@@ -197,7 +198,7 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 		{
 			for (IDebugClient c : customDebugClients.values())
 			{
-				if (c.getSolution() != null && RemoteDebugScriptEngine.isConnected(0)) return c;
+				if (c.getSolution() != null && isDebuggerConnected()) return c;
 			}
 		}
 		return null;
@@ -249,7 +250,7 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 			};
 			if (serviceProvider == getDebugHeadlessClient() || serviceProvider == getDebugAuthenticator())
 			{
-				ApplicationServerRegistry.get().getExecutor().execute(new Runnable()
+				getApplicationServer().getExecutor().execute(new Runnable()
 				{
 					public void run()
 					{
@@ -360,7 +361,7 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 		// find the correct debug client using the providers extension point
 		IDebugClientPovider<T> provider;
 
-		IExtensionRegistry reg = Platform.getExtensionRegistry();
+		IExtensionRegistry reg = getExtensionRegistry();
 		IExtensionPoint ep = reg.getExtensionPoint(DEBUG_CLIENT_PROVIDER_EXTENSION_POINT_ID);
 		IExtension[] extensions = ep.getExtensions();
 
@@ -412,7 +413,7 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 	private <T extends IDebugClient> T createDebugClient(final IDebugClientPovider<T> debugClientprovider)
 	{
 		// wait for application server to start up.
-		ApplicationServerRegistry.get();
+		getApplicationServer();
 		final IDebugClient[] client = new IDebugClient[1];
 		try
 		{
@@ -422,7 +423,7 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 				{
 					try
 					{
-						synchronized (ApplicationServerRegistry.get())
+						synchronized (getApplicationServer())
 						{
 							if (client[0] == null)
 							{
@@ -487,7 +488,7 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 			currentSolution.getReferencedModulesRecursive(modules);
 			if (modules.containsKey(preferedSolution))
 			{
-				solutionMetaData = (SolutionMetaData)ApplicationServerRegistry.get().getLocalRepository().getRootObjectMetaData(preferedSolution,
+				solutionMetaData = (SolutionMetaData)getApplicationServer().getLocalRepository().getRootObjectMetaData(preferedSolution,
 					IRepository.SOLUTIONS);
 			}
 		}
@@ -510,7 +511,7 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 		{
 			debugAuthenticator.shutDown(true);
 		}
-		RootObjectMetaData rootObjectMetaData = ApplicationServerRegistry.get().getLocalRepository().getRootObjectMetaData(authenticatorName,
+		RootObjectMetaData rootObjectMetaData = getApplicationServer().getLocalRepository().getRootObjectMetaData(authenticatorName,
 			IRepository.SOLUTIONS);
 		debugAuthenticator = new DebugAuthenticator(method, objects, (SolutionMetaData)rootObjectMetaData)
 		{
@@ -531,14 +532,39 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 		return false;
 	}
 
+	IApplicationServerSingleton getApplicationServer()
+	{
+		return ApplicationServerRegistry.get();
+	}
+
+	boolean isDebuggerConnected()
+	{
+		return RemoteDebugScriptEngine.isConnected(0);
+	}
+
+	IExtensionRegistry getExtensionRegistry()
+	{
+		return Platform.getExtensionRegistry();
+	}
+
+	void flushValueListOf(IApplication application, ValueList valueList)
+	{
+		ComponentFactory.flushValueList(application, valueList);
+	}
+
+	void flushCachedItemsOf(IApplication application)
+	{
+		ComponentFactory.flushCachedItems(application);
+	}
+
 	public void flushValueList(ValueList valueList)
 	{
-		if (debugNGClient != null) ComponentFactory.flushValueList(debugNGClient, valueList);
-		if (debugHeadlessClient != null) ComponentFactory.flushValueList(debugHeadlessClient, valueList);
-		if (debugAuthenticator != null) ComponentFactory.flushValueList(debugAuthenticator, valueList);
+		if (debugNGClient != null) flushValueListOf(debugNGClient, valueList);
+		if (debugHeadlessClient != null) flushValueListOf(debugHeadlessClient, valueList);
+		if (debugAuthenticator != null) flushValueListOf(debugAuthenticator, valueList);
 		for (IDebugClient c : customDebugClients.values())
 		{
-			ComponentFactory.flushValueList(c, valueList);
+			flushValueListOf(c, valueList);
 		}
 	}
 
@@ -546,12 +572,12 @@ public class DebugClientHandler implements IDebugClientHandler, IDesignerCallbac
 	{
 		// styles were added/removed; refresh all styles
 		// TODO really refresh all styles (not just flush cache)
-		if (debugNGClient != null) ComponentFactory.flushCachedItems(debugNGClient);
-		if (debugHeadlessClient != null) ComponentFactory.flushCachedItems(debugHeadlessClient);
-		if (debugAuthenticator != null) ComponentFactory.flushCachedItems(debugAuthenticator);
+		if (debugNGClient != null) flushCachedItemsOf(debugNGClient);
+		if (debugHeadlessClient != null) flushCachedItemsOf(debugHeadlessClient);
+		if (debugAuthenticator != null) flushCachedItemsOf(debugAuthenticator);
 		for (IDebugClient c : customDebugClients.values())
 		{
-			ComponentFactory.flushCachedItems(c);
+			flushCachedItemsOf(c);
 		}
 	}
 

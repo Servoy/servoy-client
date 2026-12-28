@@ -2,14 +2,15 @@ package com.servoy.j2db.debug;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,9 +18,9 @@ import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.Function;
+import org.mozilla.javascript.JavaMembers;
 import org.mozilla.javascript.RhinoException;
 import org.mozilla.javascript.Scriptable;
 
@@ -173,11 +174,17 @@ class RemoteDebugScriptEngineTest {
 	@Test
 	void destroyWithoutDebuggerStillDestroysTheBaseEngine() {
 		Scriptable toplevel = engine.getToplevelScope();
+		Context cx = Context.enter();
+		try {
+			JavaMembers cached = ScriptObjectRegistry.getJavaMembers(java.util.ArrayList.class, toplevel);
+			assertSame(cached, ScriptObjectRegistry.getJavaMembers(java.util.ArrayList.class, toplevel));
 
-		try (MockedStatic<ScriptObjectRegistry> registry = mockStatic(ScriptObjectRegistry.class)) {
 			engine.destroy();
 
-			registry.verify(() -> ScriptObjectRegistry.removeEntryFromCache(toplevel));
+			assertNotSame(cached, ScriptObjectRegistry.getJavaMembers(java.util.ArrayList.class, toplevel),
+				"destroy of the base engine removes the cache entries of its scope");
+		} finally {
+			Context.exit();
 		}
 	}
 
@@ -186,19 +193,23 @@ class RemoteDebugScriptEngineTest {
 		IDebugClient debugClient = mock(IDebugClient.class);
 		IPluginManager pluginManager = mock(IPluginManager.class);
 		when(debugClient.getPluginManager()).thenReturn(pluginManager);
+		when(debugClient.getClientID()).thenReturn("debug-client");
 		IApplication plainApplication = mock(IApplication.class);
+		when(plainApplication.getClientID()).thenReturn("plain-client");
 
-		try (MockedStatic<J2DBGlobals> globals = mockStatic(J2DBGlobals.class)) {
-			globals.when(J2DBGlobals::getServiceProvider).thenReturn(plainApplication);
+		try {
+			J2DBGlobals.setServiceProvider(plainApplication);
 			Context.enter();
 			Context.exit();
 			verify(plainApplication, never()).getPluginManager();
 
-			globals.when(J2DBGlobals::getServiceProvider).thenReturn(debugClient);
+			J2DBGlobals.setServiceProvider(debugClient);
 			Context.enter();
 			Context.exit();
 			verify(debugClient).getPluginManager();
 			assertTrue(Context.getCurrentContext() == null);
+		} finally {
+			J2DBGlobals.setServiceProvider(null);
 		}
 		verify(debugClient, never()).isEventDispatchThread();
 		verify(debugClient, never()).reportError(anyString(), any());

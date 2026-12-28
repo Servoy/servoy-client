@@ -454,14 +454,6 @@ public class SessionClient extends AbstractApplication implements ISessionClient
 		return new HeadlessFormManager(this, new DummyMainContainer(this));
 	}
 
-	/**
-	 * The application server service this client connects to.
-	 */
-	IApplicationServer lookupApplicationServer()
-	{
-		return ApplicationServerRegistry.getService(IApplicationServer.class);
-	}
-
 	//overridden ssl-rmi seems not to work localy
 	@Override
 	protected boolean startApplicationServerConnection()

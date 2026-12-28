@@ -91,12 +91,12 @@ class SessionClientTest {
 		}
 
 		@Override
-		IApplicationServerSingleton getApplicationServerSingleton() {
+		protected IApplicationServerSingleton getApplicationServerSingleton() {
 			return singleton;
 		}
 
 		@Override
-		IApplicationServer lookupApplicationServer() {
+		protected IApplicationServer lookupApplicationServer() {
 			if (lookupFailure != null) throw lookupFailure;
 			return server;
 		}

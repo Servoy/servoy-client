@@ -747,7 +747,7 @@ public class NGClient extends AbstractApplication
 	{
 		try
 		{
-			applicationServer = ApplicationServerRegistry.getService(IApplicationServer.class);
+			applicationServer = lookupApplicationServer();
 			return true;
 		}
 		catch (Exception ex)
@@ -1417,7 +1417,7 @@ public class NGClient extends AbstractApplication
 		try
 		{
 			registered = super.registerClient(uc);
-			ApplicationServerRegistry.get().setServerProcess(getClientID());
+			getApplicationServerSingleton().setServerProcess(getClientID());
 		}
 		catch (final ApplicationException e)
 		{

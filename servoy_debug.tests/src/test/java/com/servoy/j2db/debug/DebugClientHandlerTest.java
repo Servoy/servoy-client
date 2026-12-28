@@ -12,11 +12,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -25,20 +25,17 @@ import org.eclipse.core.runtime.IConfigurationElement;
 import org.eclipse.core.runtime.IExtension;
 import org.eclipse.core.runtime.IExtensionPoint;
 import org.eclipse.core.runtime.IExtensionRegistry;
-import org.eclipse.core.runtime.Platform;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import org.mozilla.javascript.Scriptable;
 
 import com.servoy.j2db.DebugClientType;
 import com.servoy.j2db.FlattenedSolution;
+import com.servoy.j2db.IApplication;
 import com.servoy.j2db.IDebugClient;
 import com.servoy.j2db.IDesignerCallback;
 import com.servoy.j2db.IFormController;
 import com.servoy.j2db.IFormManagerInternal;
-import com.servoy.j2db.component.ComponentFactory;
 import com.servoy.j2db.dataprocessing.FoundSetManager;
 import com.servoy.j2db.debug.extensions.IDebugClientPovider;
 import com.servoy.j2db.persistence.Form;
@@ -49,7 +46,6 @@ import com.servoy.j2db.persistence.ValueList;
 import com.servoy.j2db.scripting.IExecutingEnviroment;
 import com.servoy.j2db.scripting.ScopesScope;
 import com.servoy.j2db.scripting.SolutionScope;
-import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.util.IDeveloperURLStreamHandler;
 
@@ -67,6 +63,24 @@ class DebugClientHandlerTest {
 	private static final class Handler extends DebugClientHandler {
 		IDebugClient created;
 		int createCalls;
+		boolean debuggerConnected;
+		final List<IApplication> flushedValueLists = new ArrayList<>();
+		final List<IApplication> flushedItems = new ArrayList<>();
+
+		@Override
+		boolean isDebuggerConnected() {
+			return debuggerConnected;
+		}
+
+		@Override
+		void flushValueListOf(IApplication application, ValueList valueList) {
+			flushedValueLists.add(application);
+		}
+
+		@Override
+		void flushCachedItemsOf(IApplication application) {
+			flushedItems.add(application);
+		}
 
 		@Override
 		@SuppressWarnings("unchecked")
@@ -189,13 +203,11 @@ class DebugClientHandlerTest {
 	@Test
 	void debugReadyClientIsOnlyReturnedWhenDebuggerIsConnected() {
 		handler.getDebugClient(type);
-		try (MockedStatic<RemoteDebugScriptEngine> engine = mockStatic(RemoteDebugScriptEngine.class)) {
-			engine.when(() -> RemoteDebugScriptEngine.isConnected(0)).thenReturn(false);
-			assertNull(handler.getDebugReadyClient());
+		handler.debuggerConnected = false;
+		assertNull(handler.getDebugReadyClient());
 
-			engine.when(() -> RemoteDebugScriptEngine.isConnected(0)).thenReturn(true);
-			assertSame(client, handler.getDebugReadyClient());
-		}
+		handler.debuggerConnected = true;
+		assertSame(client, handler.getDebugReadyClient());
 	}
 
 	@Test
@@ -206,10 +218,8 @@ class DebugClientHandlerTest {
 		when(client.getScriptEngine()).thenReturn(scriptEngine);
 		when(scriptEngine.getScopesScope()).thenReturn(scopes);
 
-		try (MockedStatic<RemoteDebugScriptEngine> engine = mockStatic(RemoteDebugScriptEngine.class)) {
-			engine.when(() -> RemoteDebugScriptEngine.isConnected(0)).thenReturn(true);
-			handler.executeMethod(mock(Solution.class), "scopes.globals", "doIt");
-		}
+		handler.debuggerConnected = true;
+		handler.executeMethod(mock(Solution.class), "scopes.globals", "doIt");
 
 		verify(scopes).executeGlobalFunction("scopes.globals", "doIt", null, false, false);
 	}
@@ -224,10 +234,8 @@ class DebugClientHandlerTest {
 		org.mockito.Mockito.doReturn(formManager).when(client).getFormManager();
 		when(formManager.leaseFormPanel("customers")).thenReturn(controller);
 
-		try (MockedStatic<RemoteDebugScriptEngine> engine = mockStatic(RemoteDebugScriptEngine.class)) {
-			engine.when(() -> RemoteDebugScriptEngine.isConnected(0)).thenReturn(true);
-			handler.executeMethod(form, null, "onShow");
-		}
+		handler.debuggerConnected = true;
+		handler.executeMethod(form, null, "onShow");
 
 		verify(controller).initForJSUsage();
 		verify(controller).executeOnLoadMethod();
@@ -244,10 +252,8 @@ class DebugClientHandlerTest {
 		doThrow(new IllegalStateException("boom")).when(scopes).executeGlobalFunction(any(), any(), any(), anyBoolean(),
 				anyBoolean());
 
-		try (MockedStatic<RemoteDebugScriptEngine> engine = mockStatic(RemoteDebugScriptEngine.class)) {
-			engine.when(() -> RemoteDebugScriptEngine.isConnected(0)).thenReturn(true);
-			handler.executeMethod(mock(Solution.class), "s", "m");
-		}
+		handler.debuggerConnected = true;
+		handler.executeMethod(mock(Solution.class), "s", "m");
 
 		verify(scopes).executeGlobalFunction("s", "m", null, false, false);
 	}
@@ -255,10 +261,8 @@ class DebugClientHandlerTest {
 	@Test
 	void executeMethodWithoutConnectedDebuggerDoesNothing() {
 		handler.getDebugClient(type);
-		try (MockedStatic<RemoteDebugScriptEngine> engine = mockStatic(RemoteDebugScriptEngine.class)) {
-			engine.when(() -> RemoteDebugScriptEngine.isConnected(0)).thenReturn(false);
-			handler.executeMethod(mock(Solution.class), "s", "m");
-		}
+		handler.debuggerConnected = false;
+		handler.executeMethod(mock(Solution.class), "s", "m");
 
 		verify(client, never()).invokeLater(any(Runnable.class));
 	}
@@ -296,13 +300,11 @@ class DebugClientHandlerTest {
 		handler.getDebugClient(type);
 		ValueList valueList = mock(ValueList.class);
 
-		try (MockedStatic<ComponentFactory> factory = mockStatic(ComponentFactory.class)) {
-			handler.flushValueList(valueList);
-			handler.reloadAllStyles();
+		handler.flushValueList(valueList);
+		handler.reloadAllStyles();
 
-			factory.verify(() -> ComponentFactory.flushValueList(client, valueList));
-			factory.verify(() -> ComponentFactory.flushCachedItems(client));
-		}
+		assertEquals(List.of(client), handler.flushedValueLists);
+		assertEquals(List.of(client), handler.flushedItems);
 	}
 
 	@Test
@@ -375,29 +377,30 @@ class DebugClientHandlerTest {
 		}
 	}
 
-	private MockedStatic<Platform> platform;
-	private MockedStatic<ApplicationServerRegistry> registry;
+	private IExtensionRegistry extensionRegistry;
 
-	@AfterEach
-	void tearDown() {
-		if (platform != null)
-			platform.close();
-		if (registry != null)
-			registry.close();
+	private DebugClientHandler realHandler() {
+		return new DebugClientHandler() {
+			@Override
+			IExtensionRegistry getExtensionRegistry() {
+				return extensionRegistry;
+			}
+
+			@Override
+			IApplicationServerSingleton getApplicationServer() {
+				return mock(IApplicationServerSingleton.class);
+			}
+		};
 	}
 
 	private void mockExtensions(IConfigurationElement... elements) {
-		IExtensionRegistry extensionRegistry = mock(IExtensionRegistry.class);
+		extensionRegistry = mock(IExtensionRegistry.class);
 		IExtensionPoint point = mock(IExtensionPoint.class);
 		IExtension extension = mock(IExtension.class);
 		when(extensionRegistry.getExtensionPoint(DebugClientHandler.DEBUG_CLIENT_PROVIDER_EXTENSION_POINT_ID))
 				.thenReturn(point);
 		when(point.getExtensions()).thenReturn(new IExtension[] { extension });
 		when(extension.getConfigurationElements()).thenReturn(elements);
-		platform = mockStatic(Platform.class);
-		platform.when(Platform::getExtensionRegistry).thenReturn(extensionRegistry);
-		registry = mockStatic(ApplicationServerRegistry.class);
-		registry.when(ApplicationServerRegistry::get).thenReturn(mock(IApplicationServerSingleton.class));
 	}
 
 	private static IConfigurationElement element(String typeId, Object provider) throws CoreException {
@@ -409,7 +412,7 @@ class DebugClientHandlerTest {
 
 	@Test
 	void clientIsCreatedByMatchingExtensionProvider() throws Exception {
-		DebugClientHandler real = new DebugClientHandler();
+		DebugClientHandler real = realHandler();
 		real.flagModelInitialised();
 		ProviderHolder.provided = client(true);
 		ProviderHolder.calls.set(0);
@@ -424,7 +427,7 @@ class DebugClientHandlerTest {
 
 	@Test
 	void providerThatFailsToInstantiateGivesNoClient() throws Exception {
-		DebugClientHandler real = new DebugClientHandler();
+		DebugClientHandler real = realHandler();
 		IConfigurationElement failing = mock(IConfigurationElement.class);
 		when(failing.getAttribute(DebugClientHandler.SUPPORTED_DEBUG_CLIENT_TYPE_ID)).thenReturn("jsunit");
 		doThrow(mock(CoreException.class)).when(failing).createExecutableExtension("class");
@@ -435,7 +438,7 @@ class DebugClientHandlerTest {
 
 	@Test
 	void noMatchingExtensionGivesNoClient() throws Exception {
-		DebugClientHandler real = new DebugClientHandler();
+		DebugClientHandler real = realHandler();
 		mockExtensions(element("other", new TestProvider()));
 
 		assertNull(real.getDebugClient(type));

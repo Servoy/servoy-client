@@ -9,7 +9,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -21,7 +20,6 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import org.mozilla.javascript.BeanProperty;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.JavaMembers;
@@ -31,9 +29,7 @@ import org.mozilla.javascript.debug.DebugFrame;
 import org.mozilla.javascript.debug.DebuggableScript;
 
 import com.servoy.j2db.IServiceProvider;
-import com.servoy.j2db.J2DBGlobals;
 import com.servoy.j2db.persistence.Solution;
-import com.servoy.j2db.scripting.ScriptObjectRegistry;
 import com.servoy.j2db.scripting.annotations.AnnotationManagerReflection;
 import com.servoy.j2db.scripting.annotations.JSReadonlyProperty;
 import com.servoy.j2db.server.shared.PerformanceData;
@@ -43,13 +39,31 @@ class ServoyDebuggerTest {
 	private final List<IProfileListener> listeners = new ArrayList<>();
 	private ServoyDebugger debugger;
 	private ByteArrayOutputStream wire;
+	private IServiceProvider client;
+	private JavaMembers javaMembers;
+	private AnnotationManagerReflection annotationManager;
 
 	@BeforeEach
 	void setUp() throws Exception {
 		Socket socket = mock(Socket.class);
 		wire = new ByteArrayOutputStream();
 		when(socket.getOutputStream()).thenReturn(wire);
-		debugger = new ServoyDebugger(socket, "file.js", "session", mock(Context.class), listeners);
+		debugger = new ServoyDebugger(socket, "file.js", "session", mock(Context.class), listeners) {
+			@Override
+			IServiceProvider getServiceProvider() {
+				return client;
+			}
+
+			@Override
+			JavaMembers getJavaMembers(Class<?> clss) {
+				return javaMembers;
+			}
+
+			@Override
+			AnnotationManagerReflection getAnnotationManager() {
+				return annotationManager;
+			}
+		};
 	}
 
 	@AfterEach
@@ -116,10 +130,8 @@ class ServoyDebuggerTest {
 	@Test
 	void getFrameGivesProfilingFrameWhenListenersPresent() {
 		listeners.add(profiles::add);
-		try (MockedStatic<J2DBGlobals> globals = mockStatic(J2DBGlobals.class)) {
-			DebugFrame frame = debugger.getFrame(mock(Context.class), mock(DebuggableScript.class));
-			assertInstanceOf(ServoyDebugFrame.class, frame);
-		}
+		DebugFrame frame = debugger.getFrame(mock(Context.class), mock(DebuggableScript.class));
+		assertInstanceOf(ServoyDebugFrame.class, frame);
 	}
 
 	@Test
@@ -130,45 +142,35 @@ class ServoyDebuggerTest {
 		when(performance.startAction(anyString(), anyLong(), anyInt(), anyString(), anyString()))
 				.thenReturn(Long.valueOf(7));
 		debugger.performanceData = performance;
-		IServiceProvider client = mock(IServiceProvider.class);
+		client = mock(IServiceProvider.class);
 		Solution solution = mock(Solution.class);
 		when(solution.getName()).thenReturn("sol");
 		when(client.getSolution()).thenReturn(solution);
 		when(client.getClientID()).thenReturn("client-1");
 
-		try (MockedStatic<J2DBGlobals> globals = mockStatic(J2DBGlobals.class)) {
-			globals.when(J2DBGlobals::getServiceProvider).thenReturn(client);
-			DebugFrame frame = debugger.getFrame(mock(Context.class), script);
-			assertTrue(!(frame instanceof ServoyDebugFrame));
+		DebugFrame frame = debugger.getFrame(mock(Context.class), script);
+		assertTrue(!(frame instanceof ServoyDebugFrame));
 
-			frame.onEnter(mock(Context.class), null, null, new Object[0]);
-			verify(performance).startAction(org.mockito.ArgumentMatchers.startsWith("scope.js"), anyLong(), anyInt(),
-					eq("client-1"), eq("sol"));
-			frame.onExit(mock(Context.class), false, null);
-			verify(performance).endAction(Long.valueOf(7), "client-1");
-		}
+		frame.onEnter(mock(Context.class), null, null, new Object[0]);
+		verify(performance).startAction(org.mockito.ArgumentMatchers.startsWith("scope.js"), anyLong(), anyInt(),
+				eq("client-1"), eq("sol"));
+		frame.onExit(mock(Context.class), false, null);
+		verify(performance).endAction(Long.valueOf(7), "client-1");
 	}
 
 	@Test
 	void readonlyPropertyShowsDebuggerRepresentationInsteadOfCallingGetter() {
 		Wrapper wrapper = mock(Wrapper.class, org.mockito.Mockito.withSettings().extraInterfaces(Scriptable.class));
 		when(wrapper.unwrap()).thenReturn("wrapped");
-		JavaMembers members = mock(JavaMembers.class);
+		javaMembers = mock(JavaMembers.class);
 		BeanProperty property = mock(BeanProperty.class);
-		when(members.getField("prop", false)).thenReturn(property);
+		when(javaMembers.getField("prop", false)).thenReturn(property);
 		JSReadonlyProperty annotation = mock(JSReadonlyProperty.class);
 		when(annotation.debuggerRepresentation()).thenReturn("<lazy>");
-		AnnotationManagerReflection annotations = mock(AnnotationManagerReflection.class);
-		when(annotations.getAnnotation(any(), eq(String.class), eq(JSReadonlyProperty.class))).thenReturn(annotation);
+		annotationManager = mock(AnnotationManagerReflection.class);
+		when(annotationManager.getAnnotation(any(), eq(String.class), eq(JSReadonlyProperty.class))).thenReturn(annotation);
 
-		try (MockedStatic<ScriptObjectRegistry> registry = mockStatic(ScriptObjectRegistry.class);
-				MockedStatic<AnnotationManagerReflection> manager = mockStatic(AnnotationManagerReflection.class)) {
-			registry.when(() -> ScriptObjectRegistry.getJavaMembers(String.class, null)).thenReturn(members);
-			manager.when(AnnotationManagerReflection::getInstance).thenReturn(annotations);
-
-			assertEquals("<lazy>",
-					debugger.getDebuggerPropertyValue((Scriptable) wrapper, "prop", (Scriptable) wrapper));
-		}
+		assertEquals("<lazy>", debugger.getDebuggerPropertyValue((Scriptable) wrapper, "prop", (Scriptable) wrapper));
 	}
 
 	private static int anyInt() {
@@ -186,15 +188,13 @@ class ServoyDebuggerTest {
 		when(innerScript.getSourceName()).thenReturn("inner.js");
 		Context cx = mock(Context.class);
 
-		try (MockedStatic<J2DBGlobals> globals = mockStatic(J2DBGlobals.class)) {
-			DebugFrame outer = debugger.getFrame(cx, outerScript);
-			outer.onEnter(cx, null, null, new Object[0]);
-			DebugFrame inner = debugger.getFrame(cx, innerScript);
-			inner.onEnter(cx, null, null, new Object[0]);
-			inner.onExit(cx, false, null);
-			assertTrue(profiles.isEmpty(), "the tree is only reported when the outermost frame exits");
-			outer.onExit(cx, false, null);
-		}
+		DebugFrame outer = debugger.getFrame(cx, outerScript);
+		outer.onEnter(cx, null, null, new Object[0]);
+		DebugFrame inner = debugger.getFrame(cx, innerScript);
+		inner.onEnter(cx, null, null, new Object[0]);
+		inner.onExit(cx, false, null);
+		assertTrue(profiles.isEmpty(), "the tree is only reported when the outermost frame exits");
+		outer.onExit(cx, false, null);
 
 		assertEquals(1, profiles.size());
 		ProfileData root = profiles.get(0);

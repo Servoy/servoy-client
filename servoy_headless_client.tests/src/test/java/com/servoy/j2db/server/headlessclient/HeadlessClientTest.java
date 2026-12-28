@@ -61,12 +61,12 @@ class HeadlessClientTest {
 	private HeadlessClient newClient() throws Exception {
 		return new HeadlessClient(null, "u", "p", null, null, "sol") {
 			@Override
-			IApplicationServerSingleton getApplicationServerSingleton() {
+			protected IApplicationServerSingleton getApplicationServerSingleton() {
 				return singleton;
 			}
 
 			@Override
-			IApplicationServer lookupApplicationServer() {
+			protected IApplicationServer lookupApplicationServer() {
 				return server;
 			}
 		};

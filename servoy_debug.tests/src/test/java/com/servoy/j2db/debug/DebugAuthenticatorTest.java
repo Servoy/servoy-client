@@ -4,20 +4,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 
 import com.servoy.j2db.persistence.SolutionMetaData;
-import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServer;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 
 class DebugAuthenticatorTest {
 	@Test
 	void authenticatorOnlyLoadsAuthenticatorSolutions() throws Exception {
-		try (MockedStatic<ApplicationServerRegistry> registry = ApplicationServerMocks
-				.open(mock(IApplicationServer.class))) {
-			DebugAuthenticator authenticator = new DebugAuthenticator("login", new Object[] { "user" }, null);
+		ApplicationServerMocks servers = new ApplicationServerMocks(mock(IApplicationServer.class));
+		DebugAuthenticator authenticator = new DebugAuthenticator("login", new Object[] { "user" }, null) {
+			@Override
+			protected IApplicationServerSingleton getApplicationServerSingleton() {
+				return servers.singleton;
+			}
 
-			assertEquals(SolutionMetaData.AUTHENTICATOR, authenticator.getSolutionTypeFilter());
-		}
+			@Override
+			protected IApplicationServer lookupApplicationServer() {
+				return servers.server;
+			}
+		};
+
+		assertEquals(SolutionMetaData.AUTHENTICATOR, authenticator.getSolutionTypeFilter());
 	}
 }

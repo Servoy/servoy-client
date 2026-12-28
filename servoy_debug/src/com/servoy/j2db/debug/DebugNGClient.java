@@ -26,6 +26,7 @@ import org.eclipse.dltk.rhino.dbgp.DBGPDebugger;
 import org.eclipse.dltk.rhino.dbgp.DBGPStackManager;
 import org.sablo.specification.WebObjectApiFunctionDefinition;
 import org.sablo.specification.WebObjectSpecification;
+import org.sablo.specification.SpecProviderState;
 import org.sablo.specification.WebServiceSpecProvider;
 import org.sablo.websocket.CurrentWindow;
 import org.sablo.websocket.IWindow;
@@ -118,11 +119,51 @@ public class DebugNGClient extends NGClient implements IDebugNGClient
 		return new DebugNGFormMananger(this);
 	}
 
+	/**
+	 * Seam: creates the script engine. A test overrides it, because the real engine needs a connected debugger.
+	 */
+	RemoteDebugScriptEngine newRemoteScriptEngine()
+	{
+		return new RemoteDebugScriptEngine(this);
+	}
+
+	/**
+	 * Seam: reads the global (static) service specs of sablo. A test overrides it to give its own specs.
+	 */
+	SpecProviderState getServiceSpecProviderState()
+	{
+		return WebServiceSpecProvider.getSpecProviderState();
+	}
+
+	/**
+	 * Seam: writes to the debugger console (static DebugUtils call). A test overrides it to check the messages.
+	 */
+	void stdoutToDebugger(IExecutingEnviroment engine, Object message)
+	{
+		DebugUtils.stdoutToDebugger(engine, message);
+	}
+
+	/**
+	 * Seam: writes an error line to the debugger console (static DebugUtils call). A test overrides it to check the messages.
+	 */
+	void stderrToDebugger(IExecutingEnviroment engine, Object message)
+	{
+		DebugUtils.stderrToDebugger(engine, message);
+	}
+
+	/**
+	 * Seam: reports an error with detail to the debugger (static DebugUtils call). A test overrides it to check the messages.
+	 */
+	void errorToDebugger(IExecutingEnviroment engine, String message, Object detail)
+	{
+		DebugUtils.errorToDebugger(engine, message, detail);
+	}
+
 	@Override
 	protected IExecutingEnviroment createScriptEngine()
 	{
-		RemoteDebugScriptEngine engine = new RemoteDebugScriptEngine(this);
-		WebObjectSpecification[] serviceSpecifications = WebServiceSpecProvider.getSpecProviderState().getAllWebObjectSpecifications();
+		RemoteDebugScriptEngine engine = newRemoteScriptEngine();
+		WebObjectSpecification[] serviceSpecifications = getServiceSpecProviderState().getAllWebObjectSpecifications();
 		PluginScope scope = (PluginScope)engine.getSolutionScope().get("plugins", engine.getSolutionScope());
 		scope.setLocked(false);
 		for (WebObjectSpecification serviceSpecification : serviceSpecifications)
@@ -146,13 +187,13 @@ public class DebugNGClient extends NGClient implements IDebugNGClient
 	{
 		if (level == ILogLevel.WARNING || level == ILogLevel.ERROR || level == ILogLevel.FATAL)
 		{
-			Runnable runable = () -> DebugUtils.errorToDebugger(getScriptEngine(), msg == null ? null : msg.toString(), null);
+			Runnable runable = () -> errorToDebugger(getScriptEngine(), msg == null ? null : msg.toString(), null);
 			if (isEventDispatchThread()) runable.run();
 			else invokeLater(runable);
 		}
 		else
 		{
-			DebugUtils.stdoutToDebugger(getScriptEngine(), msg);
+			stdoutToDebugger(getScriptEngine(), msg);
 		}
 	}
 
@@ -209,7 +250,7 @@ public class DebugNGClient extends NGClient implements IDebugNGClient
 	{
 		if (Boolean.valueOf(settings.getProperty(Settings.DISABLE_SERVER_LOG_FORWARDING_TO_DEBUG_CLIENT_CONSOLE, "false")).booleanValue())
 		{
-			DebugUtils.stdoutToDebugger(getScriptEngine(), "INFO: " + s);
+			stdoutToDebugger(getScriptEngine(), "INFO: " + s);
 		}
 		super.reportJSInfo(s);
 	}
@@ -394,7 +435,7 @@ public class DebugNGClient extends NGClient implements IDebugNGClient
 	{
 		if (Boolean.valueOf(settings.getProperty(Settings.DISABLE_SERVER_LOG_FORWARDING_TO_DEBUG_CLIENT_CONSOLE, "false")).booleanValue())
 		{
-			Runnable runable = () -> DebugUtils.errorToDebugger(getScriptEngine(), message, detail);
+			Runnable runable = () -> errorToDebugger(getScriptEngine(), message, detail);
 			if (isEventDispatchThread()) runable.run();
 			else invokeLater(runable);
 		}
@@ -407,11 +448,11 @@ public class DebugNGClient extends NGClient implements IDebugNGClient
 		{
 			// don't call getScriptEngine() just return it if it is created, if not then no logging is not a problem,
 			// ngclient is not fully loaded
-			DebugUtils.stdoutToDebugger(scriptEngine, messsage);
+			stdoutToDebugger(scriptEngine, messsage);
 		}
 		else
 		{
-			DebugUtils.stderrToDebugger(scriptEngine, messsage);
+			stderrToDebugger(scriptEngine, messsage);
 		}
 	}
 }

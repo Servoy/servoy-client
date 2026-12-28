@@ -138,13 +138,28 @@ public class ServoyDebugger extends DBGPDebugger
 		this.profilelisteners = profilelisteners;
 	}
 
+	IServiceProvider getServiceProvider()
+	{
+		return J2DBGlobals.getServiceProvider();
+	}
+
+	JavaMembers getJavaMembers(Class< ? > clss)
+	{
+		return ScriptObjectRegistry.getJavaMembers(clss, null);
+	}
+
+	AnnotationManagerReflection getAnnotationManager()
+	{
+		return AnnotationManagerReflection.getInstance();
+	}
+
 	/**
 	 * @see org.eclipse.dltk.rhino.dbgp.DBGPDebugger#getFrame(org.mozilla.javascript.Context, org.mozilla.javascript.debug.DebuggableScript)
 	 */
 	@Override
 	public DebugFrame getFrame(Context cx, DebuggableScript fnOrScript)
 	{
-		final IServiceProvider client = J2DBGlobals.getServiceProvider();
+		final IServiceProvider client = getServiceProvider();
 		if (profilelisteners.size() > 0)
 		{
 			ProfileInfo info = profileInfo.get();
@@ -157,7 +172,7 @@ public class ServoyDebugger extends DBGPDebugger
 			@Override
 			public Object eval(String value)
 			{
-				if (client != null && J2DBGlobals.getServiceProvider() == null)
+				if (client != null && getServiceProvider() == null)
 				{
 					J2DBGlobals.setServiceProvider(client);
 				}
@@ -188,7 +203,7 @@ public class ServoyDebugger extends DBGPDebugger
 
 					if (sourceName != null)
 					{
-						final IServiceProvider application = J2DBGlobals.getServiceProvider();
+						final IServiceProvider application = getServiceProvider();
 						pfId = performanceData.startAction(sourceName, System.currentTimeMillis(), IDataServer.METHOD_CALL, application.getClientID(),
 							application.getSolution().getName());
 					}
@@ -202,7 +217,7 @@ public class ServoyDebugger extends DBGPDebugger
 				super.onExit(cx, byThrow, resultOrException);
 				if (pfId != null)
 				{
-					performanceData.endAction(pfId, J2DBGlobals.getServiceProvider().getClientID());
+					performanceData.endAction(pfId, getServiceProvider().getClientID());
 					pfId = null;
 				}
 			}
@@ -247,13 +262,13 @@ public class ServoyDebugger extends DBGPDebugger
 		if (prototype instanceof Wrapper wrapper)
 		{
 			Class< ? > clss = wrapper.unwrap().getClass();
-			JavaMembers javaMembers = ScriptObjectRegistry.getJavaMembers(clss, null);
+			JavaMembers javaMembers = getJavaMembers(clss);
 			if (javaMembers != null)
 			{
 				Object field = javaMembers.getField(id, false);
 				if (field instanceof BeanProperty beanProperty)
 				{
-					AnnotationManagerReflection annotationManager = AnnotationManagerReflection.getInstance();
+					AnnotationManagerReflection annotationManager = getAnnotationManager();
 					JSReadonlyProperty annotation = annotationManager.getAnnotation(beanProperty.getGetter(), clss, JSReadonlyProperty.class);
 					if (annotation != null)
 					{

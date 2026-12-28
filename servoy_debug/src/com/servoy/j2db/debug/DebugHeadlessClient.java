@@ -220,10 +220,30 @@ public class DebugHeadlessClient extends HeadlessClient implements IDebugHeadles
 		return changed;
 	}
 
+	RemoteDebugScriptEngine newRemoteScriptEngine()
+	{
+		return new RemoteDebugScriptEngine(this);
+	}
+
+	Set<IFormController>[] getScopesAndFormsToReload(List<IPersist> changes)
+	{
+		return DebugUtils.getScopesAndFormsToReload(this, changes);
+	}
+
+	void writeStdoutToDebugger(Object message)
+	{
+		DebugUtils.stdoutToDebugger(getScriptEngine(), message);
+	}
+
+	void writeStderrToDebugger(Object message)
+	{
+		DebugUtils.stderrToDebugger(getScriptEngine(), message);
+	}
+
 	private void performRefresh(List<IPersist> changes)
 	{
 
-		Set<IFormController>[] scopesAndFormsToReload = DebugUtils.getScopesAndFormsToReload(this, changes);
+		Set<IFormController>[] scopesAndFormsToReload = getScopesAndFormsToReload(changes);
 
 		refreshI18NMessages(true);
 		for (IFormController controller : scopesAndFormsToReload[0])
@@ -262,7 +282,7 @@ public class DebugHeadlessClient extends HeadlessClient implements IDebugHeadles
 	@Override
 	protected IExecutingEnviroment createScriptEngine()
 	{
-		RemoteDebugScriptEngine engine = new RemoteDebugScriptEngine(this);
+		RemoteDebugScriptEngine engine = newRemoteScriptEngine();
 
 		if (designerCallBack != null)
 		{
@@ -422,11 +442,11 @@ public class DebugHeadlessClient extends HeadlessClient implements IDebugHeadles
 	{
 		if (!errorLevel)
 		{
-			DebugUtils.stdoutToDebugger(getScriptEngine(), messsage);
+			writeStdoutToDebugger(messsage);
 		}
 		else
 		{
-			DebugUtils.stderrToDebugger(getScriptEngine(), messsage);
+			writeStderrToDebugger(messsage);
 		}
 	}
 

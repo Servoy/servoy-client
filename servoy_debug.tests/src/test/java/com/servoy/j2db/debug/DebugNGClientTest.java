@@ -9,8 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockConstruction;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -18,15 +16,16 @@ import static org.mockito.Mockito.when;
 
 import java.util.Collections;
 
+import java.util.ArrayList;
+
+import java.util.List;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedConstruction;
-import org.mockito.MockedStatic;
 import org.sablo.eventthread.IEventDispatcher;
 import org.sablo.specification.SpecProviderState;
 import org.sablo.specification.WebObjectSpecification;
-import org.sablo.specification.WebServiceSpecProvider;
 
 import com.servoy.j2db.IDesignerCallback;
 import com.servoy.j2db.dataprocessing.IClientHost;
@@ -39,7 +38,6 @@ import com.servoy.j2db.scripting.IExecutingEnviroment;
 import com.servoy.j2db.scripting.PluginScope;
 import com.servoy.j2db.scripting.SolutionScope;
 import com.servoy.j2db.server.ngclient.NGClientWebsocketSession;
-import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IApplicationServerAccess;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
@@ -48,7 +46,11 @@ import com.servoy.j2db.util.ILogLevel;
 import com.servoy.j2db.util.Settings;
 
 class DebugNGClientTest {
-	private MockedStatic<ApplicationServerRegistry> registry;
+	private IApplicationServerSingleton singleton;
+	private RemoteDebugScriptEngine remoteEngine;
+	private SpecProviderState serviceSpecs;
+	private final List<String> stdout = new ArrayList<>();
+	private final List<String> stderr = new ArrayList<>();
 	private NGClientWebsocketSession session;
 	private IDesignerCallback designerCallback;
 	private DebugNGClient client;
@@ -59,7 +61,7 @@ class DebugNGClientTest {
 	void setUp() throws Exception {
 		session = mock(NGClientWebsocketSession.class);
 		designerCallback = mock(IDesignerCallback.class);
-		IApplicationServerSingleton server = mock(IApplicationServerSingleton.class);
+		singleton = mock(IApplicationServerSingleton.class);
 		applicationServer = mock(IApplicationServer.class);
 		dispatcher = mock(IEventDispatcher.class);
 		when(session.getEventDispatcher(false)).thenReturn(dispatcher);
@@ -70,12 +72,38 @@ class DebugNGClientTest {
 				.thenReturn(new Object[] { "client-1", Integer.valueOf(IClientManager.REGISTER_OK) });
 		IPluginManagerInternal pluginManager = mock(IPluginManagerInternal.class);
 		when(pluginManager.createEfficientCopy(any())).thenReturn(pluginManager);
-		when(server.getPluginManager()).thenReturn(pluginManager);
-		registry = mockStatic(ApplicationServerRegistry.class);
-		registry.when(ApplicationServerRegistry::get).thenReturn(server);
-		registry.when(() -> ApplicationServerRegistry.getService(IApplicationServer.class))
-				.thenReturn(applicationServer);
-		client = new DebugNGClient(session, designerCallback);
+		when(singleton.getPluginManager()).thenReturn(pluginManager);
+		client = new DebugNGClient(session, designerCallback) {
+			@Override
+			protected IApplicationServerSingleton getApplicationServerSingleton() {
+				return DebugNGClientTest.this.singleton;
+			}
+
+			@Override
+			protected IApplicationServer lookupApplicationServer() {
+				return DebugNGClientTest.this.applicationServer;
+			}
+
+			@Override
+			RemoteDebugScriptEngine newRemoteScriptEngine() {
+				return remoteEngine;
+			}
+
+			@Override
+			SpecProviderState getServiceSpecProviderState() {
+				return serviceSpecs;
+			}
+
+			@Override
+			void stdoutToDebugger(IExecutingEnviroment engine, Object message) {
+				stdout.add(String.valueOf(message));
+			}
+
+			@Override
+			void stderrToDebugger(IExecutingEnviroment engine, Object message) {
+				stderr.add(String.valueOf(message));
+			}
+		};
 	}
 
 	@AfterEach
@@ -83,7 +111,6 @@ class DebugNGClientTest {
 		// the settings are shared by all clients of the JVM: do not leak the forwarding
 		// flag into other tests
 		client.getSettings().remove(Settings.DISABLE_SERVER_LOG_FORWARDING_TO_DEBUG_CLIENT_CONSOLE);
-		registry.close();
 	}
 
 	@Test
@@ -129,13 +156,11 @@ class DebugNGClientTest {
 
 	@Test
 	void reportToDebuggerRoutesByLevelWithoutScriptEngine() {
-		try (MockedStatic<DebugUtils> utils = mockStatic(DebugUtils.class)) {
-			client.reportToDebugger("info", false);
-			client.reportToDebugger("error", true);
+		client.reportToDebugger("info", false);
+		client.reportToDebugger("error", true);
 
-			utils.verify(() -> DebugUtils.stdoutToDebugger(null, "info"));
-			utils.verify(() -> DebugUtils.stderrToDebugger(null, "error"));
-		}
+		assertEquals(List.of("info"), stdout);
+		assertEquals(List.of("error"), stderr);
 	}
 
 	@Test
@@ -193,23 +218,19 @@ class DebugNGClientTest {
 		SolutionScope solutionScope = mock(SolutionScope.class);
 		PluginScope pluginScope = mock(PluginScope.class);
 		when(solutionScope.get(eq("plugins"), any())).thenReturn(pluginScope);
-		SpecProviderState state = mock(SpecProviderState.class);
+		serviceSpecs = mock(SpecProviderState.class);
 		WebObjectSpecification noApi = mock(WebObjectSpecification.class);
 		when(noApi.getApiFunctions()).thenReturn(Collections.emptyMap());
 		when(noApi.getAllPropertiesNames()).thenReturn(Collections.emptySet());
-		when(state.getAllWebObjectSpecifications()).thenReturn(new WebObjectSpecification[] { noApi });
+		when(serviceSpecs.getAllWebObjectSpecifications()).thenReturn(new WebObjectSpecification[] { noApi });
+		remoteEngine = mock(RemoteDebugScriptEngine.class);
+		when(remoteEngine.getSolutionScope()).thenReturn(solutionScope);
 
-		try (MockedStatic<WebServiceSpecProvider> specs = mockStatic(WebServiceSpecProvider.class);
-				MockedConstruction<RemoteDebugScriptEngine> engines = mockConstruction(RemoteDebugScriptEngine.class,
-						(engine, ctx) -> when(engine.getSolutionScope()).thenReturn(solutionScope))) {
-			specs.when(WebServiceSpecProvider::getSpecProviderState).thenReturn(state);
+		IExecutingEnviroment engine = client.createScriptEngine();
 
-			IExecutingEnviroment engine = client.createScriptEngine();
-
-			assertSame(engines.constructed().get(0), engine);
-			verify(pluginScope).setLocked(false);
-			verify(pluginScope).setLocked(true);
-			verify(designerCallback).addScriptObjects(client, solutionScope);
-		}
+		assertSame(remoteEngine, engine);
+		verify(pluginScope).setLocked(false);
+		verify(pluginScope).setLocked(true);
+		verify(designerCallback).addScriptObjects(client, solutionScope);
 	}
 }
