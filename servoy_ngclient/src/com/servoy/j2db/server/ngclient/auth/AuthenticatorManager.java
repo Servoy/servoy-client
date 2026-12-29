@@ -40,6 +40,7 @@ import com.servoy.j2db.server.ngclient.StatelessLoginHandler;
 import com.servoy.j2db.server.ngclient.auth.OAuthUtils.OAuthParameters;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServer;
+import com.servoy.j2db.util.LogUtils;
 import com.servoy.j2db.util.Utils;
 
 import jakarta.servlet.ServletException;
@@ -125,7 +126,11 @@ public class AuthenticatorManager extends AbstractAuthenticatorManager
 				authenticator.getName());
 			return false;
 		}
-		log.info("Calling authenticator {} for solution {}, with parameters {}", authenticator.getName(), mainSolution.getName(), json);
+		if (log.isInfoEnabled())
+		{
+			log.info("Calling authenticator {} for solution {}, with parameter keys {}", authenticator.getName(), mainSolution.getName(),
+				json.keySet().stream().map(key -> LogUtils.sanitizeForLog(key, 100)).toList());
+		}
 		addCustomParameters(request, json);
 		Credentials credentials = new Credentials(null, authenticator.getName(), null, json.toString());
 		IApplicationServer applicationServer = ApplicationServerRegistry.getService(IApplicationServer.class);

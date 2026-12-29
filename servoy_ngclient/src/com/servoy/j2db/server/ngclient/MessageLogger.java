@@ -22,6 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.servoy.j2db.dataprocessing.ClientInfo;
+import com.servoy.j2db.util.LogUtils;
 
 import jakarta.websocket.Session;
 
@@ -59,7 +60,7 @@ public class MessageLogger implements IMessageLogger
 			ClientInfo clientInfo = client.getClientInfo();
 			if (clientInfo != null)
 			{
-				sb.append(clientInfo.getUserName() != null ? clientInfo.getUserName() : "<no-user>");
+				sb.append(clientInfo.getUserName() != null ? LogUtils.sanitizeForLog(clientInfo.getUserName(), 100) : "<no-user>");
 			}
 			else
 			{
@@ -79,19 +80,19 @@ public class MessageLogger implements IMessageLogger
 	@Override
 	public void messageSend(String message)
 	{
-		logMessage("S|" + (message.length() > 400 ? message.substring(0, 400) : message));
+		logMessage("S|" + LogUtils.sanitizeForLog(message, 400));
 	}
 
 	@Override
 	public void messageReceived(String message)
 	{
-		logMessage("R|" + message);
+		logMessage("R|" + LogUtils.sanitizeForLog(message, 400));
 	}
 
 	@Override
 	public void endPointStarted(Session websocketSession)
 	{
-		logMessage("Websocket started with parameters: " + websocketSession.getRequestParameterMap());
+		logMessage("Websocket started with parameter names: " + LogUtils.sanitizeForLog(String.valueOf(websocketSession.getRequestParameterMap().keySet())));
 	}
 
 	@Override
