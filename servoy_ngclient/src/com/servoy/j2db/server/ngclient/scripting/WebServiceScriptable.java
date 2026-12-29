@@ -95,7 +95,7 @@ public class WebServiceScriptable implements Scriptable
 				}
 			}
 			Debugger debugger = null;
-			int lvl = context.getOptimizationLevel();
+			boolean interpretedMode = context.isInterpretedMode();
 			Script script;
 			try
 			{
@@ -108,7 +108,7 @@ public class WebServiceScriptable implements Scriptable
 						if (debugger != null)
 						{
 
-							context.setOptimizationLevel(9);
+							context.setInterpretedMode(false);
 							context.setDebugger(null, null);
 						}
 					}
@@ -118,7 +118,14 @@ public class WebServiceScriptable implements Scriptable
 						// then the debugger is not attached because it is not the event thread. make sure that
 						// code optimization level is disabled.
 						context.setGeneratingDebug(true);
-						context.setOptimizationLevel(-1);
+						context.setInterpretedMode(true);
+					}
+					else
+					{
+						// a debugger is attached to this context but it is not the real debugger (that one is handled above), for example the ProfilingDebugger
+						// that is attached when the performance registry is enabled, in a debug client that was started from a browser.
+						// Rhino can only give a debugger the debug info of interpreted code, in compiled mode compileString fails with 'NOT SUPPORTED'.
+						context.setInterpretedMode(true);
 					}
 				}
 				else
@@ -126,7 +133,7 @@ public class WebServiceScriptable implements Scriptable
 					// in none debug client, don't compile to a java file (classloading problems)
 					// but also don't generate debug info
 					context.setGeneratingDebug(false);
-					context.setOptimizationLevel(-1);
+					context.setInterpretedMode(true);
 				}
 				context.setGeneratingSource(false);
 				script = context.compileString(Utils.getURLContent(serverScript), name, 1, null);
@@ -136,7 +143,7 @@ public class WebServiceScriptable implements Scriptable
 				if (debugger != null)
 				{
 					context.setDebugger(debugger, null);
-					context.setOptimizationLevel(lvl);
+					context.setInterpretedMode(interpretedMode);
 				}
 			}
 			pair = new Pair<Script, Long>(script, Long.valueOf(lastModified));
