@@ -178,7 +178,7 @@ public class StatelessLoginHandler
 		if (!verified)
 		{
 			String ip = request.getRemoteAddr();
-			log.atWarn().log(() -> "Authentication failed for user '" + username + "' from " + ip);
+			log.atWarn().log(() -> "Authentication failed for user '" + LogUtils.sanitizeForLog(username, 100) + "' from " + ip);
 			result.setAuthenticated(false);
 			if (result.getToken() != null && !result.getToken().startsWith("<"))
 			{
@@ -208,7 +208,7 @@ public class StatelessLoginHandler
 		if (!verified)
 		{
 			String ip = request.getRemoteAddr();
-			log.atWarn().log(() -> "Authentication failed for user '" + username + "' from " + ip);
+			log.atWarn().log(() -> "Authentication failed for user '" + LogUtils.sanitizeForLog(username, 100) + "' from " + ip);
 			result.setAuthenticated(false);
 			if (result.getToken() != null && !result.getToken().startsWith("<"))
 			{
