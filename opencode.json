@@ -1,37 +1,47 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "eclipse-ide": {
-      "type": "remote",
-      "url": "http://localhost:8085/mcp/eclipse-ide"
-    },
-    "time": {
-      "type": "remote",
-      "url": "http://localhost:8085/mcp/time"
-    },
-    "memory": {
-      "type": "remote",
-      "url": "http://localhost:8085/mcp/memory"
-    },
-    "eclipse-coder": {
-      "type": "remote",
-      "url": "http://localhost:8085/mcp/eclipse-coder"
-    },
-    "eclipse-runner": {
-      "type": "remote",
-      "url": "http://localhost:8085/mcp/eclipse-runner"
-    },
-    "eclipse-context": {
-      "type": "remote",
-      "url": "http://localhost:8085/mcp/eclipse-context"
-    },
-    "eclipse-git": {
-      "type": "remote",
-      "url": "http://localhost:8085/mcp/eclipse-git"
-    },
-    "eclipse-pde": {
-      "type": "remote",
-      "url": "http://localhost:8085/mcp/eclipse-pde"
+    "servers": {
+      "eclipse-coder": {
+        "type": "remote",
+        "url": "http://localhost:8085/mcp/eclipse-coder",
+        "disabled": false
+      },
+      "eclipse-context": {
+        "type": "remote",
+        "url": "http://localhost:8085/mcp/eclipse-context",
+        "disabled": false
+      },
+      "eclipse-git": {
+        "type": "remote",
+        "url": "http://localhost:8085/mcp/eclipse-git",
+        "disabled": false
+      },
+      "eclipse-ide": {
+        "type": "remote",
+        "url": "http://localhost:8085/mcp/eclipse-ide",
+        "disabled": false
+      },
+      "eclipse-pde": {
+        "type": "remote",
+        "url": "http://localhost:8085/mcp/eclipse-pde",
+        "disabled": false
+      },
+      "eclipse-runner": {
+        "type": "remote",
+        "url": "http://localhost:8085/mcp/eclipse-runner",
+        "disabled": false
+      },
+      "memory": {
+        "type": "remote",
+        "url": "http://localhost:8085/mcp/memory",
+        "disabled": false
+      },
+      "time": {
+        "type": "remote",
+        "url": "http://localhost:8085/mcp/time",
+        "disabled": false
+      }
     }
   }
 }
