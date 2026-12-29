@@ -67,6 +67,7 @@ import com.servoy.j2db.server.ngclient.auth.OAuthUtils.OAuthParameters;
 import com.servoy.j2db.server.ngclient.auth.StatelessLoginUtils;
 import com.servoy.j2db.server.ngclient.auth.SvyID;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.util.LogUtils;
 import com.servoy.j2db.util.Pair;
 import com.servoy.j2db.util.Settings;
 import com.servoy.j2db.util.Utils;
@@ -214,7 +215,12 @@ public class StatelessLoginHandler
 		}
 		Cookie cookie = first.get();
 		boolean match = fieldToken.equals(cookie.getValue());
-		if (!match) log.warn("CSRF token mismatch, cookie: " + cookie.getValue() + " field: " + fieldToken);
+		if (!match)
+		{
+			// only the first characters, so the full values (which would defeat the check) never end up in the log
+			log.warn("CSRF token mismatch, cookie starts with '{}', field starts with '{}'", LogUtils.sanitizeForLog(cookie.getValue(), 4),
+				LogUtils.sanitizeForLog(fieldToken, 4));
+		}
 		return match;
 	}
 
