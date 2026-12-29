@@ -63,6 +63,7 @@ import com.servoy.j2db.server.ngclient.auth.OAuthUtils.OAuthParameters;
 import com.servoy.j2db.server.ngclient.auth.StatelessLoginUtils;
 import com.servoy.j2db.server.ngclient.auth.SvyID;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.util.LogUtils;
 import com.servoy.j2db.util.Pair;
 import com.servoy.j2db.util.Settings;
 import com.servoy.j2db.util.Utils;
@@ -227,7 +228,8 @@ public class StatelessLoginHandler
 	private static void checkPermissions(String username, String password, boolean remember, SvyID oldToken, LoginResult result,
 		Solution solution, HttpServletRequest request) throws ServletException
 	{
-		log.atInfo().log(() -> "Checking permissions for user " + username + " with authenticator " + solution.getAuthenticator().name());
+		log.atInfo()
+			.log(() -> "Checking permissions for user " + LogUtils.sanitizeForLog(username, 100) + " with authenticator " + solution.getAuthenticator().name());
 		boolean verified = false;
 		if (StatelessLoginUtils.checkCSRFToken(request))
 		{
