@@ -23,6 +23,8 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.servoy.j2db.util.LogUtils;
+
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -91,7 +93,12 @@ public class StatelessLoginUtils
 		}
 		Cookie cookie = first.get();
 		boolean match = fieldToken.equals(cookie.getValue());
-		if (!match) log.atWarn().log(() -> "CSRF token mismatch, cookie: " + cookie.getValue() + " field: " + fieldToken);
+		if (!match)
+		{
+			// only the first characters, so the full values (which would defeat the check) never end up in the log
+			log.warn("CSRF token mismatch, cookie starts with '{}', field starts with '{}'", LogUtils.sanitizeForLog(cookie.getValue(), 4),
+				LogUtils.sanitizeForLog(fieldToken, 4));
+		}
 		return match;
 	}
 }
