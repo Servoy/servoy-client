@@ -28,7 +28,6 @@ import org.sablo.specification.WebServiceSpecProvider;
 import org.sablo.util.HTTPUtils;
 
 import jakarta.servlet.ServletException;
-import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -40,7 +39,6 @@ import jakarta.servlet.http.HttpServletResponse;
  * generates the /js/servoy-components.js file that has the servoy components module declared with all the webcomponents modules
  *
  */
-@WebServlet("/js/servoy-components.js")
 public class ComponentsModuleGenerator extends HttpServlet
 {
 

@@ -1,7 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <web-fragment xmlns="https://jakarta.ee/xml/ns/jakartaee"
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
               xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee
                                   https://jakarta.ee/xml/ns/jakartaee/web-fragment_6_0.xsd"
-              version="6.0">
-	<name>servoy_ngclient</name> 
+              version="6.0" metadata-complete="true">
+	<name>servoy_ngclient</name>
+
+	<!-- The ngclient servlets and filters that the WAR and the Servoy Developer share (the Developer reads this file through
+	     org.apache.tomcat.bundlesprovider). The WAR-only ones are in the WAR web.xml. -->
+
+	<filter>
+		<filter-name>com.servoy.j2db.server.ngclient.NGClientEntryFilter</filter-name>
+		<filter-class>com.servoy.j2db.server.ngclient.NGClientEntryFilter</filter-class>
+	</filter>
+	<filter-mapping>
+		<filter-name>com.servoy.j2db.server.ngclient.NGClientEntryFilter</filter-name>
+		<url-pattern>/solutions/*</url-pattern>
+		<url-pattern>/spec/*</url-pattern>
+		<dispatcher>REQUEST</dispatcher>
+		<dispatcher>FORWARD</dispatcher>
+	</filter-mapping>
+
+	<filter>
+		<filter-name>com.servoy.j2db.server.ngclient.SelectNGSolutionFilter</filter-name>
+		<filter-class>com.servoy.j2db.server.ngclient.SelectNGSolutionFilter</filter-class>
+	</filter>
+	<filter-mapping>
+		<filter-name>com.servoy.j2db.server.ngclient.SelectNGSolutionFilter</filter-name>
+		<url-pattern>/servoy-ngclient/solutions.js</url-pattern>
+		<url-pattern>/servoy-ngclient</url-pattern>
+		<dispatcher>REQUEST</dispatcher>
+		<dispatcher>FORWARD</dispatcher>
+	</filter-mapping>
+
+	<servlet>
+		<servlet-name>com.servoy.j2db.server.ngclient.TusServlet</servlet-name>
+		<servlet-class>com.servoy.j2db.server.ngclient.TusServlet</servlet-class>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>com.servoy.j2db.server.ngclient.TusServlet</servlet-name>
+		<url-pattern>/tus/*</url-pattern>
+	</servlet-mapping>
+
+	<servlet>
+		<servlet-name>com.servoy.j2db.server.ngclient.ComponentsModuleGenerator</servlet-name>
+		<servlet-class>com.servoy.j2db.server.ngclient.ComponentsModuleGenerator</servlet-class>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>com.servoy.j2db.server.ngclient.ComponentsModuleGenerator</servlet-name>
+		<url-pattern>/js/servoy-components.js</url-pattern>
+	</servlet-mapping>
+
+	<servlet>
+		<servlet-name>com.servoy.j2db.server.ngclient.ClientFunctionsServlet</servlet-name>
+		<servlet-class>com.servoy.j2db.server.ngclient.ClientFunctionsServlet</servlet-class>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>com.servoy.j2db.server.ngclient.ClientFunctionsServlet</servlet-name>
+		<url-pattern>/clientfunctions.js</url-pattern>
+	</servlet-mapping>
 </web-fragment>

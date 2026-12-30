@@ -41,7 +41,6 @@ import com.servoy.j2db.util.Utils;
 
 import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import me.desair.tus.server.TusFileUploadService;
@@ -53,7 +52,6 @@ import me.desair.tus.server.upload.UploadInfo;
  * @since 2021.12
  */
 @SuppressWarnings("nls")
-@WebServlet("/tus/*")
 public class TusServlet extends AbstractMediaResourceServlet
 {
 	private TusFileUploadService tusFileUploadService = null;

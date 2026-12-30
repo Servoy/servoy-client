@@ -27,7 +27,6 @@ import org.sablo.websocket.IWebsocketSession;
 import org.sablo.websocket.WebsocketSessionManager;
 
 import jakarta.servlet.ServletException;
-import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,7 +37,6 @@ import jakarta.servlet.http.HttpSession;
  * @since 2021.03
  */
 @SuppressWarnings("nls")
-@WebServlet("/clientfunctions.js")
 public class ClientFunctionsServlet extends HttpServlet
 {
 	@Override

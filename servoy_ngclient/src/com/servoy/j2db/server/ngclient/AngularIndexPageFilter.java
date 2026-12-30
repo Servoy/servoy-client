@@ -32,7 +32,6 @@ import com.servoy.j2db.server.ngclient.auth.OAuthHandler;
 import com.servoy.j2db.server.ngclient.auth.StatelessLoginUtils;
 import com.servoy.j2db.util.Debug;
 
-import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
@@ -40,7 +39,6 @@ import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
-import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -51,7 +49,6 @@ import jakarta.servlet.http.HttpSession;
  *
  */
 @SuppressWarnings("nls")
-@WebFilter(urlPatterns = { "/solution/*" }, dispatcherTypes = { DispatcherType.REQUEST, DispatcherType.FORWARD })
 public class AngularIndexPageFilter implements Filter
 {
 	public static final String SOLUTIONS_PATH = "solution/";
@@ -145,7 +142,7 @@ public class AngularIndexPageFilter implements Filter
 			throw new ServletException(e);
 		}
 		initLoginHandler(filterConfig.getServletContext());
-//		if (indexPage == null) throw new ServletException("Couldn't read 'WEB-INF/angular-index.html' from the context to get the angular index page");
+		//		if (indexPage == null) throw new ServletException("Couldn't read 'WEB-INF/angular-index.html' from the context to get the angular index page");
 	}
 
 	@Override
@@ -258,11 +255,11 @@ public class AngularIndexPageFilter implements Filter
 			{
 				return;
 			}
-//			else if (requestURI.toLowerCase().endsWith("/startup.js"))
-//			{
-//				AngularIndexPageWriter.writeStartupJs(request, (HttpServletResponse)servletResponse, solutionName);
-//				return;
-//			}
+			//			else if (requestURI.toLowerCase().endsWith("/startup.js"))
+			//			{
+			//				AngularIndexPageWriter.writeStartupJs(request, (HttpServletResponse)servletResponse, solutionName);
+			//				return;
+			//			}
 			else if (handleDeeplink(request, (HttpServletResponse)servletResponse))
 			{
 				return;

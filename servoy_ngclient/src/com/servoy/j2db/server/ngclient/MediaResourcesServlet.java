@@ -67,7 +67,6 @@ import com.servoy.j2db.util.Utils;
 import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletOutputStream;
-import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -89,7 +88,6 @@ import jakarta.servlet.http.HttpServletResponse;
  * @author jcompagner
  */
 @SuppressWarnings("nls")
-@WebServlet("/resources/*")
 public class MediaResourcesServlet extends AbstractMediaResourceServlet
 {
 	/**

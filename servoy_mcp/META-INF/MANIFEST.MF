@@ -6,8 +6,7 @@ Bundle-Version: 2027.3.0.qualifier
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Require-Bundle: servoy_shared,
  servoy_headless_client,
- org.apache.commons.commons-pool2,
- org.apache.tomcat;bundle-version="11.0.25"
+ org.apache.commons.commons-pool2
 Bundle-ClassPath: .
 Export-Package: com.servoy.mcp
 Bundle-Vendor: Servoy
@@ -19,7 +18,6 @@ Import-Package: com.fasterxml.jackson.databind,
  io.modelcontextprotocol.server.transport;version="[2.0.0,3.0.0)",
  io.modelcontextprotocol.spec;version="[2.0.0,3.0.0)",
  jakarta.servlet;version="[6.1.0,8.0.0)",
- jakarta.servlet.annotation;version="[6.1.0,8.0.0)",
  jakarta.servlet.http;version="[6.1.0,8.0.0)",
  org.slf4j;version="2.0.17"
 Automatic-Module-Name: servoy_mcp

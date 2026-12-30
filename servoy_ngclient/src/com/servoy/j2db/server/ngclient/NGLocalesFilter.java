@@ -25,13 +25,11 @@ import org.apache.commons.io.IOUtils;
 
 import com.servoy.j2db.util.MimeTypes;
 
-import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
-import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
@@ -40,7 +38,6 @@ import jakarta.servlet.http.HttpServletRequest;
  *
  */
 @SuppressWarnings("nls")
-@WebFilter(urlPatterns = { "/locales/*" }, dispatcherTypes = { DispatcherType.REQUEST, DispatcherType.FORWARD })
 public class NGLocalesFilter implements Filter
 {
 	@Override
