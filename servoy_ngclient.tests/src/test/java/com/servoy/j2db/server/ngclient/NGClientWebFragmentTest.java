@@ -204,7 +204,7 @@ class NGClientWebFragmentTest
 	}
 
 	@ParameterizedTest
-	@ValueSource(classes = { MediaResourcesServlet.class, AngularIndexPageFilter.class, NGLocalesFilter.class, NGCachingFilter.class })
+	@ValueSource(classes = { MediaResourcesServlet.class, AngularIndexPageFilter.class, NGLocalesFilter.class })
 	void theWarOnlyClassesAreNotInTheFragment(Class< ? > warOnly)
 	{
 		// the Developer replaces or does not use these; they are registered in the WAR web.xml template
@@ -213,7 +213,7 @@ class NGClientWebFragmentTest
 	}
 
 	@ParameterizedTest
-	@ValueSource(classes = { TusServlet.class, ComponentsModuleGenerator.class, ClientFunctionsServlet.class, MediaResourcesServlet.class, NGClientEntryFilter.class, SelectNGSolutionFilter.class, AngularIndexPageFilter.class, NGLocalesFilter.class, NGCachingFilter.class })
+	@ValueSource(classes = { TusServlet.class, ComponentsModuleGenerator.class, ClientFunctionsServlet.class, MediaResourcesServlet.class, NGClientEntryFilter.class, SelectNGSolutionFilter.class, AngularIndexPageFilter.class, NGLocalesFilter.class })
 	void noNgclientServletOrFilterCarriesADeadAnnotation(Class< ? > type)
 	{
 		assertAll(() -> assertNull(type.getAnnotation(WebServlet.class), type + " still has @WebServlet"),

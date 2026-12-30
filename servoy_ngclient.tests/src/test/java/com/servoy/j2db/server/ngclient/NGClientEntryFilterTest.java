@@ -24,30 +24,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 
 import org.json.JSONObject;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.sablo.specification.WebComponentSpecProvider;
-import org.sablo.specification.WebServiceSpecProvider;
-import org.sablo.websocket.WebsocketSessionManager;
 
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.ChangeHandler;
@@ -365,29 +356,6 @@ class NGClientEntryFilterTest
 			filter.doFilter(request, response, chain);
 
 			verify(response).sendRedirect("/solution/mySol/index.html?a=b");
-		}
-
-		@Test
-		void groupIdIsAppendedToTheContributionUrls(@TempDir Path dir) throws Exception
-		{
-			File groupId = dir.resolve("groupid.properties").toFile();
-			Files.writeString(groupId.toPath(), "groupid=G1");
-			when(servletContext.getResource("/js/servoy.js")).thenReturn(dir.toUri().toURL());
-			when(servletContext.getResource("/WEB-INF/groupid.properties")).thenReturn(groupId.toURI().toURL());
-
-			filter.init(filterConfig);
-
-			List<String> css = filter.filterCSSContributions(List.of("my.css"));
-			List<String> js = filter.filterJSContributions(List.of("my.js"));
-
-			assertAll(
-				() -> verify(servletContext).setAttribute(NGClientEntryFilter.SVYGRP, "G1"),
-				() -> assertEquals("wro/" + NGClientEntryFilter.SERVOY_CSS_THIRDPARTY_SVYGRP + "G1.css", css.get(0)),
-				() -> assertEquals("wro/" + NGClientEntryFilter.SERVOY_CSS_CONTRIBUTIONS_SVYGRP + "G1.css", css.get(css.size() - 1)),
-				() -> assertEquals("wro/" + NGClientEntryFilter.SERVOY_THIRDPARTY_SVYGRP + "G1.js", js.get(0)),
-				() -> assertTrue(js.contains("sablo/js/websocket.js?svy_gid=G1"), js.toString()),
-				() -> assertEquals("wro/" + NGClientEntryFilter.SERVOY_CONTRIBUTIONS_SVYGRP + "G1.js", js.get(js.size() - 1)),
-				() -> assertFalse(css.contains("my.css"), "the grouped contributions replace the given ones"));
 		}
 	}
 

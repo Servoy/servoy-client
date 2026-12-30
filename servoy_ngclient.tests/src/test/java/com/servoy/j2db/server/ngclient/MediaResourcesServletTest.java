@@ -270,7 +270,7 @@ class MediaResourcesServletTest
 			assertAll(
 				() -> verify(response).setContentType("text/plain"),
 				() -> verify(response).setContentLength(data.length),
-				() -> verify(response).addHeader("Cache-Control", "public, max-age=" + NGCachingFilter.ONE_YEAR_MAX_AGE),
+				() -> verify(response).addHeader("Cache-Control", "public, max-age=" + MediaResourcesServlet.ONE_YEAR_MAX_AGE),
 				() -> assertTrue(disposition.getValue().startsWith("attachment; filename=\"folder/hello.txt\""), disposition.getValue()),
 				() -> assertArrayEquals(data, output.bytes.toByteArray()),
 				() -> verify(response, never()).sendError(anyInt()));

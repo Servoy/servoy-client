@@ -12,9 +12,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
-import java.net.MalformedURLException;
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -30,7 +27,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 import org.json.JSONObject;
 import org.sablo.IContributionEntryFilter;
-import org.sablo.IndexPageEnhancer;
 import org.sablo.WebEntry;
 import org.sablo.specification.WebComponentSpecProvider;
 import org.sablo.util.HTTPUtils;
@@ -76,12 +72,6 @@ public class NGClientEntryFilter extends WebEntry
 {
 	private static final Pattern MAIN_JS_PATTERN = Pattern.compile("^.*/(main/[^/]*.js)$");
 	public static final String SERVOY_CSS = "css/servoy.css";
-	public static final String SVYGRP = "svygrp";
-	public static final String SERVOY_CONTRIBUTIONS_SVYGRP = "servoy_contributions_svygrp";
-	public static final String SERVOY_APP_SVYGRP = "servoy_app_svygrp";
-	public static final String SERVOY_THIRDPARTY_SVYGRP = "servoy_thirdparty_svygrp";
-	public static final String SERVOY_CSS_CONTRIBUTIONS_SVYGRP = "servoy_css_contributions_svygrp";
-	public static final String SERVOY_CSS_THIRDPARTY_SVYGRP = "servoy_css_thirdparty_svygrp";
 	public static final String SOLUTIONS_PATH = "/solutions/";
 	public static final String FORMS_PATH = "/forms/";
 	public static final String WAR_SERVOY_ADMIN_PATH = "/servoy-admin/";
@@ -139,7 +129,6 @@ public class NGClientEntryFilter extends WebEntry
 	private String[] locations;
 	private String[] services;
 
-	private String group_id;
 	private boolean ng1Exported = true;
 
 	private final JSTemplateGenerator jsTemplateGenerator = new JSTemplateGenerator();
@@ -217,36 +206,6 @@ public class NGClientEntryFilter extends WebEntry
 			}
 
 			Types.getTypesInstance().registerTypes();
-
-			if (ng1Exported && getAsBoolean(Settings.getInstance().getProperty("servoy.ngclient.enableWebResourceOptimizer", "true")))
-			{
-				try
-				{
-					URL url = fc.getServletContext().getResource("/WEB-INF/groupid.properties");
-					if (url != null)
-					{
-						try (InputStream is = url.openStream())
-						{
-							Properties properties = new Properties();
-							properties.load(is);
-							group_id = properties.getProperty("groupid");
-							fc.getServletContext().setAttribute(SVYGRP, group_id);
-						}
-						catch (Exception e)
-						{
-							Debug.error("Exception during init groupid.properties reading", e);
-						}
-					}
-					else
-					{
-						Debug.warn("Cannot use the optimized resources, the groupid.properties file was not found.");
-					}
-				}
-				catch (MalformedURLException e)
-				{
-					Debug.error(e);
-				}
-			}
 
 			initWebEntry(fc);
 		}
@@ -768,81 +727,22 @@ public class NGClientEntryFilter extends WebEntry
 		return super.getIndexPageResource(request);
 	}
 
-	private Collection<String> appendGroupIdRequestParamToUrls(Collection<String> urls)
-	{
-		if (group_id != null)
-		{
-			ArrayList<String> groupIdRequestParamUrls = new ArrayList<>();
-			String rp = "svy_gid=" + group_id;
-			for (String url : urls)
-			{
-				try
-				{
-					URI uri = new URI(url);
-					String newQuery = uri.getQuery();
-					if (newQuery == null)
-					{
-						newQuery = rp;
-					}
-					else
-					{
-						newQuery += "&" + rp;
-					}
-					URI newUri = new URI(uri.getScheme(), uri.getAuthority(), uri.getPath(), newQuery, uri.getFragment());
-					groupIdRequestParamUrls.add(newUri.toString());
-				}
-				catch (URISyntaxException e)
-				{
-					Debug.error("Error appending svy_gid request param to " + url, e);
-				}
-			}
-			return groupIdRequestParamUrls;
-		}
-		return urls;
-	}
-
 	@Override
 	public List<String> filterCSSContributions(List<String> cssContributions)
 	{
-		ArrayList<String> allIndexCSS;
-		if (getAsBoolean(Settings.getInstance().getProperty("servoy.ngclient.enableWebResourceOptimizer", "true")) && group_id != null)
-		{
-			allIndexCSS = new ArrayList<String>();
-			allIndexCSS.add("wro/" + SERVOY_CSS_THIRDPARTY_SVYGRP + group_id + ".css");
-			//get all css contributions which do not support grouping
-			allIndexCSS.addAll(appendGroupIdRequestParamToUrls((Collection<String>)IndexPageEnhancer.getAllContributions(Boolean.FALSE, this)[0]));
-			allIndexCSS.add("wro/" + SERVOY_CSS_CONTRIBUTIONS_SVYGRP + group_id + ".css");
-		}
-		else
-		{
-			allIndexCSS = new ArrayList<String>(appendGroupIdRequestParamToUrls(asList(INDEX_3RD_PARTY_CSS)));
-			allIndexCSS.addAll(appendGroupIdRequestParamToUrls(cssContributions));
-		}
+		ArrayList<String> allIndexCSS = new ArrayList<String>(asList(INDEX_3RD_PARTY_CSS));
+		allIndexCSS.addAll(cssContributions);
 		return allIndexCSS;
 	}
 
 	@Override
 	public List<String> filterJSContributions(List<String> jsContributions)
 	{
-		ArrayList<String> allIndexJS;
-		if (getAsBoolean(Settings.getInstance().getProperty("servoy.ngclient.enableWebResourceOptimizer", "true")) && group_id != null)
-		{
-			allIndexJS = new ArrayList<String>();
-			allIndexJS.add("wro/" + SERVOY_THIRDPARTY_SVYGRP + group_id + ".js");
-			allIndexJS.addAll(appendGroupIdRequestParamToUrls(asList(INDEX_SABLO_JS)));
-			allIndexJS.add("wro/" + SERVOY_APP_SVYGRP + group_id + ".js");
-			//get all contributions which do not support grouping
-			allIndexJS.addAll(appendGroupIdRequestParamToUrls((Collection<String>)IndexPageEnhancer.getAllContributions(Boolean.FALSE, this)[1]));
-			allIndexJS.add("wro/" + SERVOY_CONTRIBUTIONS_SVYGRP + group_id + ".js");
-		}
-		else
-		{
-			allIndexJS = new ArrayList<String>(appendGroupIdRequestParamToUrls(asList(INDEX_3RD_PARTY_JS)));
-			if (System.getProperty("use.jquery.migrate", "false").equals("true")) allIndexJS.addAll(appendGroupIdRequestParamToUrls(asList(JQUERY_MIGRATE)));
-			allIndexJS.addAll(appendGroupIdRequestParamToUrls(asList(INDEX_SABLO_JS)));
-			allIndexJS.addAll(appendGroupIdRequestParamToUrls(asList(INDEX_SERVOY_JS)));
-			allIndexJS.addAll(appendGroupIdRequestParamToUrls(jsContributions));
-		}
+		ArrayList<String> allIndexJS = new ArrayList<String>(asList(INDEX_3RD_PARTY_JS));
+		if (System.getProperty("use.jquery.migrate", "false").equals("true")) allIndexJS.add(JQUERY_MIGRATE);
+		allIndexJS.addAll(asList(INDEX_SABLO_JS));
+		allIndexJS.addAll(asList(INDEX_SERVOY_JS));
+		allIndexJS.addAll(jsContributions);
 		if (getApplicationServerSingleton().isDeveloperStartup()) allIndexJS.add("js/debug.js");
 		return allIndexJS;
 	}

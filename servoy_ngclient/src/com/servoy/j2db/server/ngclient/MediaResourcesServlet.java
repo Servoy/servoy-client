@@ -97,6 +97,7 @@ public class MediaResourcesServlet extends AbstractMediaResourceServlet
 
 	public static final String FLATTENED_SOLUTION_ACCESS = "fs";
 	public static final String DYNAMIC_DATA_ACCESS = "dynamic";
+	public static final int ONE_YEAR_MAX_AGE = 60 * 60 * 24 * 30 * 12;
 
 	private static File tempDir;
 
@@ -309,7 +310,7 @@ public class MediaResourcesServlet extends AbstractMediaResourceServlet
 		{
 			if (param != null && Long.parseLong(param, 16) > 0)
 			{
-				response.addHeader("Cache-Control", "public, max-age=" + NGCachingFilter.ONE_YEAR_MAX_AGE);
+				response.addHeader("Cache-Control", "public, max-age=" + ONE_YEAR_MAX_AGE);
 			}
 		}
 		catch (Exception e)
