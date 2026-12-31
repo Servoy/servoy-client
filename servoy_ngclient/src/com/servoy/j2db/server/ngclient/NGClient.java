@@ -736,7 +736,6 @@ public class NGClient extends AbstractApplication
 			}
 			catch (ExecutionException e)
 			{
-				e.getCause().printStackTrace();
 				Debug.error(e.getCause());
 			}
 		}

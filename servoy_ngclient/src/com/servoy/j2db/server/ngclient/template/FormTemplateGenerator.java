@@ -71,7 +71,8 @@ public class FormTemplateGenerator
 		cfg.setTemplateLoader(new ClassTemplateLoader(getClass(), "templates"));
 		cfg.setObjectWrapper(new FormTemplateObjectWrapper(context, useControllerProvider, design, true));
 		cfg.setDefaultEncoding("UTF-8");
-		cfg.setTemplateExceptionHandler(TemplateExceptionHandler.HTML_DEBUG_HANDLER);
+		// RETHROW: the debug handler writes the template error (template name, expression, java stack trace) into the output, which goes to the browser; generate() logs the error instead
+		cfg.setTemplateExceptionHandler(TemplateExceptionHandler.RETHROW_HANDLER);
 		cfg.setIncompatibleImprovements(new Version(2, 3, 20));
 	}
 
