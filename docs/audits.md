@@ -32,11 +32,22 @@ Our own list of what the automated code audit (GitHub repo `Servoy/servoy-client
 | CWE | Where | What | Notes |
 |---|---|---|---|
 | CWE-295 | `MSSQLTemplate` (two URL patterns, lines 29 and 38) | The default URL has `encrypt=true;trustServerCertificate=true`: TLS is on, but any server certificate is accepted, so a man-in-the-middle can read credentials and data. | Only a template default, administrators can change it. Setting it to `false` breaks installations that use a self-signed database certificate. |
-| CWE-922 | `servoy_app.ts` login with "remember" (lines 1180-1181, 1612-1613), `NGClient.executeMethod("login")` | With `remember`, the server returns the password encrypted with `SecuritySupport.encrypt`, and the browser stores it in `localStorage` as `servoy_password`. Because `SecuritySupport` is obscurity only (see above), anyone with the Servoy jar can decrypt it, and the stored value can also be replayed to log in (`encrypted: true`). An XSS flaw or access to the browser profile exposes it. | Only when the solution uses the legacy login form and the user ticks remember. Product decision: replace by the stateless login token. |
+
+## Legacy AngularJS client: not maintained, not used in production
+
+`servoy_ngclient/war/js` (the AngularJS client: `servoy_app.ts`, `servoyWindowManager.ts`, `servoytooltip.ts`, `jquery-ui.js`, `servoy_app.js`) and the build dependencies in `servoy_ngclient/package.json` are kept only as an easy way for developers to migrate. Customers do not run this code in production, it is a local developer-only thing. We do not plan to upgrade it. Findings in these files are dismissed without a code change, and new findings in them need no triage beyond a look at whether the file really is under `war/js`.
+
+| CWE | Where | Why it is not acted on |
+|---|---|---|
+| CWE-1395 | `jquery-ui.js` (1.12.1, datepicker XSS fixed in 1.13.0) | Legacy client, no upgrade planned. |
+| CWE-95 | `eval` in `servoy_app.ts` (lines 371 and 541) and `servoyWindowManager.ts` (line 843) | Legacy client. Not checked where the evaluated property paths and controller code come from. |
+| CWE-79 | `innerHTML` in `servoytooltip.ts` (line 139) and `servoy_app.ts` (`showInfoPanel`, line 1595) | Legacy client. |
+| CWE-922 | `servoy_app.ts` login with "remember" (`servoy_username` and `servoy_password` in `localStorage`, lines 1180-1181 and 1612-1613) | Legacy client. With `remember` the server returns the password encrypted with `SecuritySupport.encrypt`, which is obscurity only (see above), so the stored value is reversible and can be replayed (`encrypted: true`). The server side is `NGClient.executeMethod("login")`. Not checked: whether anything other than this legacy client calls that method. If a supported client does, this is a real finding again. |
+| CWE-1104 | `package.json` (`karma-ie-launcher`) | Test and build dependency of the legacy client. |
 
 ## Not yet checked
 
-The first run also lists these unconfirmed candidates. They were not read yet: CWE-327 `Settings`, CWE-1395 `jquery-ui.js`, CWE-95 and CWE-79 in `servoy_app.ts`, `servoyWindowManager.ts` and `servoytooltip.ts`, CWE-1104 `package.json` (`karma-ie-launcher`), and the low severity CWE-209, CWE-532, CWE-778, CWE-348 items.
+The first run also lists these unconfirmed candidates. They were not read yet: CWE-327 `Settings`, and the low severity CWE-209, CWE-532, CWE-778, CWE-348 items.
 
 ## Fixed in code
 
