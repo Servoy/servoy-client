@@ -115,6 +115,10 @@ public class HCUtils
 	 *
 	 * @return modified absolute url
 	 */
+	private static final java.util.regex.Pattern VALID_FORWARDED_HOST = java.util.regex.Pattern
+		.compile("^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\\[[0-9A-Fa-f:.]+\\])(?::[0-9]{1,5})?$");
+	private static final java.util.regex.Pattern VALID_FORWARDED_SCHEME = java.util.regex.Pattern.compile("^(?i:https?)$");
+
 	public static String replaceForwardedHost(String absoluteUrl, HttpServletRequest request)
 	{
 		// headers X-Forwarded-XXX
@@ -154,6 +158,11 @@ public class HCUtils
 		{
 			forwardedScheme = forwardedScheme.split(",")[0].trim();
 		}
+
+		// The headers are only as trustworthy as the proxy in front of this server, but whatever they hold must at least be a host[:port] and http(s),
+		// so a value can not add a path, user info or another scheme to the url that is built here.
+		if (forwardedHost != null && !VALID_FORWARDED_HOST.matcher(forwardedHost).matches()) forwardedHost = null;
+		if (forwardedScheme != null && !VALID_FORWARDED_SCHEME.matcher(forwardedScheme).matches()) forwardedScheme = null;
 
 		String url = absoluteUrl;
 

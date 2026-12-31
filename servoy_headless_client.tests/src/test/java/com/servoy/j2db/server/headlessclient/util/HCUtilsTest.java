@@ -164,6 +164,44 @@ public class HCUtilsTest
 	}
 
 	@Test
+	public void shouldIgnoreForwardedHostWithPathUserInfoOrScheme()
+	{
+		Mockito.when(request.getHeader("Host")).thenReturn("localhost:8080");
+		Mockito.when(request.getScheme()).thenReturn("http");
+
+		for (String bad : new String[] { "evil.com/path", "user@evil.com", "evil.com\r\nX: 1", "http://evil.com", "evil.com:port", "ev il.com", "" })
+		{
+			Mockito.when(request.getHeader("X-Forwarded-Host")).thenReturn(bad);
+			assertEquals("http://localhost:8080/test", HCUtils.replaceForwardedHost("http://localhost:8080/test", request), bad);
+		}
+	}
+
+	@Test
+	public void shouldIgnoreForwardedSchemeThatIsNotHttp()
+	{
+		Mockito.when(request.getHeader("Host")).thenReturn("localhost:8080");
+		Mockito.when(request.getScheme()).thenReturn("http");
+
+		for (String bad : new String[] { "javascript", "ftp", "https://evil.com" })
+		{
+			Mockito.when(request.getHeader("X-Forwarded-Proto")).thenReturn(bad);
+			assertEquals("http://localhost:8080/test", HCUtils.replaceForwardedHost("http://localhost:8080/test", request), bad);
+		}
+	}
+
+	@Test
+	public void shouldAcceptHostWithPortAndIpv6()
+	{
+		Mockito.when(request.getHeader("Host")).thenReturn("localhost:8080");
+		Mockito.when(request.getScheme()).thenReturn("http");
+
+		Mockito.when(request.getHeader("X-Forwarded-Host")).thenReturn("www.servoy.com:8443");
+		assertEquals("http://www.servoy.com:8443/test", HCUtils.replaceForwardedHost("http://localhost:8080/test", request));
+		Mockito.when(request.getHeader("X-Forwarded-Host")).thenReturn("[::1]:8443");
+		assertEquals("http://[::1]:8443/test", HCUtils.replaceForwardedHost("http://localhost:8080/test", request));
+	}
+
+	@Test
 	public void shouldReplaceXForwardedHost()
 	{
 		Mockito.when(request.getHeader("Host")).thenReturn("localhost:8080");

@@ -23,6 +23,7 @@ Our own list of what the automated code audit (GitHub repo `Servoy/servoy-client
 | CWE-614 | `AbstractAuthenticatorManager.writeSecuredHtmlResponse` (`csrf_token` cookie) | The cookie is `HttpOnly` and `Secure` follows `request.isSecure()`. Behind a TLS-terminating proxy that does not forward the scheme, `isSecure()` is false: that is a deployment setting (forwarded-header handling), not a code flaw. | none |
 | CWE-639 | `FoundsetReferencePropertyType.fromJSON` (`findFoundset(refID)`) | `getFoundSetManager()` belongs to the one client of this session, and `findFoundset` only searches that client's own foundsets (`getAllFoundsetsStream`). A user cannot reach another user's foundset. Within one client the same lookup is used by `RecordPropertyType` and `FoundsetTreeTypeSabloValue`. The remaining effect is that a client can reference a foundset of its own session that no component sent it, which is the same power it has in solution code. | none |
 | CWE-915 | `SessionClient.setDataProviderValues` (every request parameter name is a dataprovider id) | Public API of `ISessionBean`, for the JSP or servlet pages of the integrator, who chooses which request goes in. Nothing in this repository calls it with a request: only the delegate `DebugHeadlessClient` and tests do. An allow-list would change what existing integrations can post. Whoever passes a request of an unauthenticated user to it is responsible for that. | Javadoc of `ISessionBean.setDataProviderValues` |
+| CWE-1188 | `DeveloperPreferences.DUMMY_AUTHENTICATION_DEFAULT = true` (`developer.useDummyAuth`) | Only used by Servoy Developer (`servoy_debug`), never by a deployed server or WAR, and it keeps local development login-free. The risk is a Developer whose embedded Tomcat is reachable from an untrusted network, which is a setup problem. Not checked: whether the Developer binds its Tomcat to loopback only. | Comment at the constant |
 | CWE-798 | `Jenkinsfile`, `GenericTrigger` `tokenCredentialId: 'gwt-token-servoy-client'` | A reference to a Jenkins credential id, not the secret. | none |
 | CWE-88 | `Jenkinsfile`, `sh '... mvn ... $goals'` | `goals` is a job parameter. Only users who may start the job with parameters can set it, and a Maven goal list is what the parameter is for. Not shell injection: the value is expanded as arguments by the shell. | none |
 
@@ -35,7 +36,7 @@ Our own list of what the automated code audit (GitHub repo `Servoy/servoy-client
 
 ## Not yet checked
 
-The first run also lists these unconfirmed candidates. They were not read yet: CWE-1188 `DeveloperPreferences`, CWE-644 `HCUtils`, CWE-327 `Settings`, CWE-1395 `jquery-ui.js`, CWE-95 and CWE-79 in `servoy_app.ts`, `servoyWindowManager.ts` and `servoytooltip.ts`, CWE-1104 `package.json` (`karma-ie-launcher`), and the low severity CWE-209, CWE-532, CWE-778, CWE-348 items.
+The first run also lists these unconfirmed candidates. They were not read yet: CWE-327 `Settings`, CWE-1395 `jquery-ui.js`, CWE-95 and CWE-79 in `servoy_app.ts`, `servoyWindowManager.ts` and `servoytooltip.ts`, CWE-1104 `package.json` (`karma-ie-launcher`), and the low severity CWE-209, CWE-532, CWE-778, CWE-348 items.
 
 ## Fixed in code
 
@@ -49,3 +50,4 @@ The first run also lists these unconfirmed candidates. They were not read yet: C
 | CWE-476 | `JSForm.setNamedFoundSetAsGlobalRelation`: the error message was built with a wrong operator precedence, so `relation.getName()` ran on a null relation. The message is now parenthesised. |
 | CWE-476 | `MediaResourcesServlet.sendFlattenedSolutionBasedMedia`: returns false after a `RepositoryException` instead of using the null `fs` in `findAndSendMediaData` and `finally`. |
 | CWE-20 | `TusServlet.service`: the client number out of the request path goes through `getClientNumber`, which returns an invalid marker for a short or non-numeric path instead of throwing. Test: `TusServletClientNumberTest`. |
+| CWE-644 | `HCUtils.replaceForwardedHost`: the host of `X-Forwarded-Host` or `Forwarded` and the scheme of `X-Forwarded-Proto` or `Forwarded` are validated (host[:port] or [ipv6][:port]; http or https), anything else is ignored, so a header value can not add a path, user info, a line break or another scheme to the url. The headers are still trusted when they pass: which proxy may set them is the deployment's job. Tests in `HCUtilsTest`. |
