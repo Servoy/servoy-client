@@ -161,43 +161,15 @@ After making any code modifications or creating files using the Eclipse MCP tool
 
 ---
 
-## 5. Known Design Decisions — Do Not Change
+## 5. Code audit findings
 
-### SecuritySupport: DESede with hardcoded passphrase (`background.gif`)
+The GitHub repository `Servoy/servoy-client-audit` runs a "Code Audit" that reports security findings. Before you triage a finding or change code because of one, read
+**`docs/audits.md`**: it lists the findings we already checked and decided are false positives or by design (with the reason and where the comment in the code is),
+the ones that are real but open, and the ones we fixed. The former "Known Design Decisions" of this file (`SecuritySupport`, `OAuthHandler` redirect, refresh token in the JWT, rate limiting) are in that file.
 
-`servoy_shared/src/com/servoy/j2db/util/SecuritySupport.java` loads a DESede key from a JCEKS keystore embedded in the JAR as `background.gif`, using the hardcoded passphrase `"passphrase"`.
-
-**This is intentional obfuscation, not a security vulnerability. Do not attempt to fix it.**
-
-- Its only purpose is to prevent passwords from appearing in plain text inside `servoy.properties`. It is not designed to be cryptographically strong — the fact that the key is recoverable from the JAR is a known and accepted trade-off.
-- The passphrase cannot be externalised: `servoy.properties` must be decrypted at startup before any external key source is reachable, so there is nowhere else to put a decryption key.
-- Replacing the algorithm or key would silently break every existing customer deployment. All `servoy.properties` files that contain encrypted passwords would fail to decrypt with no migration path short of asking every customer to re-enter all credentials.
-- Automated security scanners will flag `SecuritySupport.java` and `background.gif`. Those findings are accepted and should be suppressed/dismissed, not actioned.
-
-### OAuthHandler: `sendRedirect(loginFailedUrl)` is NOT an open redirect
-
-`OAuthHandler.handleLoginFailed()` calls `resp.sendRedirect(loginFailedUrl)` without an explicit origin check. Scanners flag this as an open redirect. **It is a false positive.** `loginFailedUrl` is read from `auth.optString("login_failed_url")` where `auth` is a `JSONObject` retrieved from a server-side `PassiveExpiringMap` that was populated from the developer-defined solution custom properties (`solution.getCustomProperties()`). The `state`/`nonce` OAuth callback parameter is only a random UUID lookup key for that server-side cache — user-supplied request data cannot inject values into the cache. Do not add origin-check validation here based on scanner findings.
-
-### Refresh token embedded in Servoy JWT: intentional stateless design trade-off
-
-`SvyTokenBuilder.withRefreshToken()` embeds the OAuth provider refresh token as a plain JWT claim (`refresh_token`). Because JWT payloads are Base64-encoded (not encrypted), any holder of the Servoy ID token can decode and read the refresh token.
-
-**This is an intentional architectural trade-off, not a bug to fix in application code.**
-
-- The Servoy stateless login design stores all session state inside the signed JWT so the server remains fully stateless. Adding server-side refresh-token storage (the textbook fix) would require a shared, persistent, cluster-aware store (Redis, database table) that Servoy does not control and cannot assume is present in all deployments.
-- An in-process `PassiveExpiringMap` is not suitable: refresh tokens from OAuth providers can live for days or weeks; a JVM-local map is lost on restart and invisible to other cluster nodes.
-- The additional risk over a stolen access token is that the attacker can silently renew the session after the 2-hour JWT expiry. The mitigations are infrastructure-layer: HTTPS (mandatory — prevents network interception), a strong Content Security Policy (prevents XSS reading localStorage), and short-lived access tokens.
-- Do not add server-side refresh-token storage to `SvyTokenBuilder`, `OAuthHandler`, or `CloudStatelessAccessManager` without first providing a cluster-safe, persistent backing store. Do not remove the `refresh_token` claim without a tested replacement for the refresh and revoke flows that depend on it.
-
-### Rate limiting: application-layer throttling is an infrastructure concern
-
-Servoy does not implement in-process rate limiting or exponential-backoff delays on authentication endpoints. This is intentional:
-
-- In-memory per-IP or per-user counters break in clustered deployments — each JVM node only sees its own traffic share.
-- The correct layer is the infrastructure in front of Servoy: nginx/Apache `limit_req`, a WAF, or a cloud load-balancer rule.
-- Failed authentication attempts are logged at WARN level via the `stateless.login` logger, including username and source IP (never the password). SIEM or log-aggregators should tail this stream for alerting and blocking.
-
-Do not add in-process `Thread.sleep()` or in-memory attempt counters to `StatelessLoginHandler`, `DefaultLoginManager`, or `OAuthHandler` to address scanner findings about brute-force exposure.
+- Match a finding by CWE, class and method, not by line number: findings are carried over from earlier runs and the line numbers are often stale.
+- Do not "fix" a by-design item without reading the entry in `docs/audits.md` and the comment at that place in the code.
+- When you triage a new finding, add it to `docs/audits.md` (false positive, by design, real, or fixed) and, for a by-design item, put a short comment in the code that says why.
 
 ---
 
