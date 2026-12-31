@@ -34,7 +34,7 @@ Our own list of what the automated code audit (GitHub repo `Servoy/servoy-client
 
 ## Not yet checked
 
-The first run also lists these unconfirmed candidates. They were not read yet: CWE-1188 `DeveloperPreferences`, CWE-915 `SessionClient`, CWE-644 `HCUtils`, CWE-476 `MediaResourcesServlet` and `JSForm`, CWE-697 `FormManager`, CWE-327 `Settings`, CWE-74 `MultipartFormDataBodyPublisher`, CWE-1395 `jquery-ui.js`, CWE-95 and CWE-79 in `servoy_app.ts`, `servoyWindowManager.ts` and `servoytooltip.ts`, CWE-1104 `package.json` (`karma-ie-launcher`), and the low severity CWE-209, CWE-532, CWE-778, CWE-348, CWE-20 items.
+The first run also lists these unconfirmed candidates. They were not read yet: CWE-1188 `DeveloperPreferences`, CWE-915 `SessionClient`, CWE-644 `HCUtils`, CWE-327 `Settings`, CWE-1395 `jquery-ui.js`, CWE-95 and CWE-79 in `servoy_app.ts`, `servoyWindowManager.ts` and `servoytooltip.ts`, CWE-1104 `package.json` (`karma-ie-launcher`), and the low severity CWE-209, CWE-532, CWE-778, CWE-348 items.
 
 ## Fixed in code
 
@@ -43,3 +43,8 @@ The first run also lists these unconfirmed candidates. They were not read yet: C
 | CWE-611 | `XMLUtils.createXMLReader`: hardened against XXE (see above). |
 | CWE-601 | `CloudStatelessAccessManager.writeResponse`: the redirect after a cloud login goes through `isLocalRedirect`. A target on another host, a `//host` or backslash url, another scheme, or a line break falls back to `<context>/index.html` and logs a WARN. Test: `CloudStatelessAccessManagerRedirectTest`. |
 | CWE-116 | `McpServlet.respond`: the error body is written with Jackson, so quotes, backslashes and control characters in the solution name are escaped. Test: `McpServletRespondTest` (runs in Eclipse only with `junitVersion: "5"`). |
+| CWE-74 | `MultipartFormDataBodyPublisher.escape`: the old `replaceAll("\"", "\\\"")` replaced a quote with a quote and left CR/LF alone. Quote, CR and LF are now percent encoded (`%22`, `%0D`, `%0A`) as browsers do, for the name, file name and content type. Test: `MultipartFormDataHeaderEscapeTest`. |
+| CWE-697 | `FormManager.showFormInMainPanel`: the login form check compared names with `!=`, now `equals`. |
+| CWE-476 | `JSForm.setNamedFoundSetAsGlobalRelation`: the error message was built with a wrong operator precedence, so `relation.getName()` ran on a null relation. The message is now parenthesised. |
+| CWE-476 | `MediaResourcesServlet.sendFlattenedSolutionBasedMedia`: returns false after a `RepositoryException` instead of using the null `fs` in `findAndSendMediaData` and `finally`. |
+| CWE-20 | `TusServlet.service`: the client number out of the request path goes through `getClientNumber`, which returns an invalid marker for a short or non-numeric path instead of throwing. Test: `TusServletClientNumberTest`. |
