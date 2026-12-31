@@ -65,6 +65,7 @@ import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.Solution.AUTHENTICATOR_TYPE;
 import com.servoy.j2db.server.ngclient.AngularIndexPageWriter;
 import com.servoy.j2db.server.ngclient.StatelessLoginHandler;
+import com.servoy.j2db.util.LogUtils;
 import com.servoy.j2db.util.Pair;
 import com.servoy.j2db.util.Utils;
 
@@ -548,7 +549,13 @@ public class CloudStatelessAccessManager extends AbstractAuthenticatorManager im
 				if (!showLogin.getLeft().booleanValue() && showLogin.getRight() != null)
 				{
 					request.getSession().setAttribute(StatelessLoginHandler.ID_TOKEN, showLogin.getRight());
-					response.sendRedirect(initialURL != null ? StringEscapeUtils.unescapeHtml4(initialURL) : request.getContextPath() + "/index.html");
+					String redirectTarget = initialURL != null ? StringEscapeUtils.unescapeHtml4(initialURL) : null;
+					if (redirectTarget == null || !isLocalRedirect(request, redirectTarget))
+					{
+						if (redirectTarget != null) log.warn("Ignoring redirect target that is not on this host: " + LogUtils.sanitizeForLog(redirectTarget, 200));
+						redirectTarget = request.getContextPath() + "/index.html";
+					}
+					response.sendRedirect(redirectTarget);
 					return;
 				}
 				else
@@ -582,6 +589,28 @@ public class CloudStatelessAccessManager extends AbstractAuthenticatorManager im
 			writeHTML(request, response, initialURL, html);
 		}
 
+	}
+
+	/**
+	 * True when the redirect target stays on this server: a path on this host, or an absolute url with the host of this request.
+	 * Anything else (another host, a protocol-relative "//host" url, a backslash trick, another scheme) is refused so the login cannot be used as an open redirect.
+	 */
+	static boolean isLocalRedirect(HttpServletRequest request, String target)
+	{
+		if (target == null || target.isEmpty()) return false;
+		if (target.indexOf('\\') >= 0 || target.indexOf('\r') >= 0 || target.indexOf('\n') >= 0) return false;
+		if (target.startsWith("//")) return false;
+		if (target.startsWith("/")) return true;
+		try
+		{
+			URI uri = new URI(target);
+			if (uri.getScheme() == null && uri.getHost() == null) return true; // relative path
+			return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme())) && request.getServerName().equalsIgnoreCase(uri.getHost());
+		}
+		catch (java.net.URISyntaxException e)
+		{
+			return false;
+		}
 	}
 
 	private static void writeHTML(HttpServletRequest request, HttpServletResponse response, String initialURL, String htmlToWrite)
