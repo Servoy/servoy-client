@@ -22,6 +22,7 @@ Our own list of what the automated code audit (GitHub repo `Servoy/servoy-client
 | CWE-1385 | `NGClientEndpoint` (`@ServerEndpoint`, no origin check in the class) | False positive. The endpoint uses `GetHttpSessionConfigurator` (in the sablo project), whose `checkOrigin` compares the `Origin` host with the `Host` header by default and rejects an unparsable origin. It is only off when the origin check is set to the disable value. | none |
 | CWE-614 | `AbstractAuthenticatorManager.writeSecuredHtmlResponse` (`csrf_token` cookie) | The cookie is `HttpOnly` and `Secure` follows `request.isSecure()`. Behind a TLS-terminating proxy that does not forward the scheme, `isSecure()` is false: that is a deployment setting (forwarded-header handling), not a code flaw. | none |
 | CWE-639 | `FoundsetReferencePropertyType.fromJSON` (`findFoundset(refID)`) | `getFoundSetManager()` belongs to the one client of this session, and `findFoundset` only searches that client's own foundsets (`getAllFoundsetsStream`). A user cannot reach another user's foundset. Within one client the same lookup is used by `RecordPropertyType` and `FoundsetTreeTypeSabloValue`. The remaining effect is that a client can reference a foundset of its own session that no component sent it, which is the same power it has in solution code. | none |
+| CWE-915 | `SessionClient.setDataProviderValues` (every request parameter name is a dataprovider id) | Public API of `ISessionBean`, for the JSP or servlet pages of the integrator, who chooses which request goes in. Nothing in this repository calls it with a request: only the delegate `DebugHeadlessClient` and tests do. An allow-list would change what existing integrations can post. Whoever passes a request of an unauthenticated user to it is responsible for that. | Javadoc of `ISessionBean.setDataProviderValues` |
 | CWE-798 | `Jenkinsfile`, `GenericTrigger` `tokenCredentialId: 'gwt-token-servoy-client'` | A reference to a Jenkins credential id, not the secret. | none |
 | CWE-88 | `Jenkinsfile`, `sh '... mvn ... $goals'` | `goals` is a job parameter. Only users who may start the job with parameters can set it, and a Maven goal list is what the parameter is for. Not shell injection: the value is expanded as arguments by the shell. | none |
 
@@ -34,7 +35,7 @@ Our own list of what the automated code audit (GitHub repo `Servoy/servoy-client
 
 ## Not yet checked
 
-The first run also lists these unconfirmed candidates. They were not read yet: CWE-1188 `DeveloperPreferences`, CWE-915 `SessionClient`, CWE-644 `HCUtils`, CWE-327 `Settings`, CWE-1395 `jquery-ui.js`, CWE-95 and CWE-79 in `servoy_app.ts`, `servoyWindowManager.ts` and `servoytooltip.ts`, CWE-1104 `package.json` (`karma-ie-launcher`), and the low severity CWE-209, CWE-532, CWE-778, CWE-348 items.
+The first run also lists these unconfirmed candidates. They were not read yet: CWE-1188 `DeveloperPreferences`, CWE-644 `HCUtils`, CWE-327 `Settings`, CWE-1395 `jquery-ui.js`, CWE-95 and CWE-79 in `servoy_app.ts`, `servoyWindowManager.ts` and `servoytooltip.ts`, CWE-1104 `package.json` (`karma-ie-launcher`), and the low severity CWE-209, CWE-532, CWE-778, CWE-348 items.
 
 ## Fixed in code
 

@@ -56,6 +56,9 @@ public interface ISessionBean extends IHeadlessClient, HttpSessionBindingListene
 
 	/**
 	 * Set all request parameters as dataprovider values, if the names match.
+	 * <p>
+	 * Every parameter name of the request is tried as a dataprovider, there is no allow-list: this is meant for pages of the integrator that decide
+	 * which request goes in. Do not call it with a request of an unauthenticated user, or with a form or scope that holds data that user may not change.
 	 *
 	 * @param contextName This is the form name or null if the method is a global method.
 	 * @param request_data the page request object
