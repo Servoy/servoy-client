@@ -22,12 +22,17 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javax.xml.XMLConstants;
+
 import org.jabsorb.JSONSerializer;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
+import org.xml.sax.SAXNotRecognizedException;
+import org.xml.sax.SAXNotSupportedException;
 import org.xml.sax.XMLReader;
 import org.xml.sax.helpers.XMLReaderFactory;
 
@@ -293,15 +298,42 @@ public class XMLUtils
 		Debug.error("[XML " + type + "] " + e.getPublicId() + "(" + e.getLineNumber() + ", " + e.getColumnNumber() + "): " + e.getMessage()); //$NON-NLS-1$//$NON-NLS-2$//$NON-NLS-3$//$NON-NLS-4$ //$NON-NLS-5$
 	}
 
+	/**
+	 * Creates a SAX reader that is hardened against XXE: it never reads external entities or external DTDs, so a crafted file (for example a .servoy archive from an
+	 * untrusted source) cannot make the parser read local files or fetch urls.
+	 * <p>
+	 * A DOCTYPE with an internal DTD is still allowed (and validated when the caller turns validation on), because the xml exporter writes its files that way.
+	 * That is why http://apache.org/xml/features/disallow-doctype-decl is NOT used here.
+	 */
 	public static XMLReader createXMLReader() throws RepositoryException
 	{
 		try
 		{
-			return XMLReaderFactory.createXMLReader();
+			XMLReader reader = XMLReaderFactory.createXMLReader();
+			setFeatureIfSupported(reader, XMLConstants.FEATURE_SECURE_PROCESSING, true);
+			setFeatureIfSupported(reader, "http://xml.org/sax/features/external-general-entities", false); //$NON-NLS-1$
+			setFeatureIfSupported(reader, "http://xml.org/sax/features/external-parameter-entities", false); //$NON-NLS-1$
+			setFeatureIfSupported(reader, "http://apache.org/xml/features/nonvalidating/load-external-dtd", false); //$NON-NLS-1$
+			// second layer: if a parser still asks for something outside the document, give it an empty document
+			reader.setEntityResolver( (publicId, systemId) -> new InputSource(new java.io.StringReader(""))); //$NON-NLS-1$
+			return reader;
 		}
 		catch (Exception e)
 		{
 			throw new RepositoryException(e);
+		}
+	}
+
+	private static void setFeatureIfSupported(XMLReader reader, String feature, boolean value)
+	{
+		try
+		{
+			reader.setFeature(feature, value);
+		}
+		catch (SAXNotRecognizedException | SAXNotSupportedException e)
+		{
+			// another parser implementation (OSGi) may not know this feature, the entity resolver is still a barrier
+			Debug.error("XML parser " + reader.getClass().getName() + " does not support feature " + feature + ": " + e.getMessage()); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 		}
 	}
 

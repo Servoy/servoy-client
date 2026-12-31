@@ -26,17 +26,27 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Types;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
+import org.xml.sax.XMLReader;
+import org.xml.sax.helpers.DefaultHandler;
 
 import com.servoy.j2db.query.ColumnType;
 
@@ -170,6 +180,183 @@ class XMLUtilsTest
 	void createXMLReader() throws Exception
 	{
 		assertNotNull(XMLUtils.createXMLReader());
+	}
+
+	/**
+	 * Parses the xml with a reader from {@link XMLUtils#createXMLReader()} and returns the character data and the names of the elements that were seen.
+	 */
+	private static String parseText(String xml, boolean validate) throws Exception
+	{
+		XMLReader reader = XMLUtils.createXMLReader();
+		if (validate) reader.setFeature("http://xml.org/sax/features/validation", true);
+		StringBuilder text = new StringBuilder();
+		reader.setContentHandler(new DefaultHandler()
+		{
+			@Override
+			public void startElement(String uri, String localName, String qName, org.xml.sax.Attributes attributes)
+			{
+				text.append('<').append(qName).append('>');
+			}
+
+			@Override
+			public void characters(char[] ch, int start, int length)
+			{
+				text.append(ch, start, length);
+			}
+		});
+		// same as the import engines: validation errors are fatal
+		reader.setErrorHandler(new DefaultHandler()
+		{
+			@Override
+			public void error(org.xml.sax.SAXParseException e) throws SAXException
+			{
+				throw e;
+			}
+		});
+		reader.parse(new InputSource(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))));
+		return text.toString();
+	}
+
+	@Test
+	void externalGeneralEntityIsNotResolved(@TempDir Path dir) throws Exception
+	{
+		Path secret = dir.resolve("secret.txt");
+		Files.writeString(secret, "TOP-SECRET-CONTENT");
+		String xml = "<?xml version=\"1.0\"?>\n<!DOCTYPE root [ <!ENTITY xxe SYSTEM \"" + secret.toUri() + "\"> ]>\n<root>[&xxe;]</root>";
+
+		String text = null;
+		try
+		{
+			text = parseText(xml, false);
+		}
+		catch (SAXException e)
+		{
+			// rejecting the document is fine, resolving the entity is not
+		}
+		if (text != null)
+		{
+			assertTrue(text.contains("<root>"), text);
+			assertTrue(!text.contains("TOP-SECRET-CONTENT"), "the content of the external file was read: " + text);
+		}
+	}
+
+	/**
+	 * Parses the xml (PORT is replaced by a free local port) while a listener on that port records whether anything connected. The listener closes every
+	 * connection at once, so a parser that does connect fails fast instead of waiting for an answer.
+	 */
+	private static boolean parseAndCheckForConnection(String xmlWithPortPlaceholder) throws Exception
+	{
+		AtomicBoolean connected = new AtomicBoolean();
+		try (ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress()))
+		{
+			Thread listener = new Thread(() -> {
+				try
+				{
+					while (true)
+					{
+						server.accept().close();
+						connected.set(true);
+					}
+				}
+				catch (IOException e)
+				{
+					// server socket closed, done
+				}
+			}, "XMLUtilsTest listener");
+			listener.setDaemon(true);
+			listener.start();
+			try
+			{
+				parseText(xmlWithPortPlaceholder.replace("PORT", Integer.toString(server.getLocalPort())), false);
+			}
+			catch (SAXException | IOException e)
+			{
+				// failing is fine, connecting is not
+			}
+			// give a connection that was just made time to be accepted
+			Thread.sleep(200);
+		}
+		return connected.get();
+	}
+
+	@Test
+	void externalEntityUrlIsNotFetched() throws Exception
+	{
+		assertTrue(!parseAndCheckForConnection(
+			"<?xml version=\"1.0\"?>\n<!DOCTYPE root [ <!ENTITY xxe SYSTEM \"http://127.0.0.1:PORT/entity\"> ]>\n<root>&xxe;</root>"),
+			"the parser connected to the url of the external entity");
+	}
+
+	@Test
+	void externalDtdIsNotLoaded(@TempDir Path dir) throws Exception
+	{
+		Path dtd = dir.resolve("evil.dtd");
+		Files.writeString(dtd, "<!ENTITY fromdtd \"DTD-WAS-LOADED\">");
+		String xml = "<?xml version=\"1.0\"?>\n<!DOCTYPE root SYSTEM \"" + dtd.toUri() + "\">\n<root>[&fromdtd;]</root>";
+
+		String text = null;
+		try
+		{
+			text = parseText(xml, false);
+		}
+		catch (SAXException e)
+		{
+			// rejecting the document is fine, loading the dtd is not
+		}
+		if (text != null)
+		{
+			assertTrue(!text.contains("DTD-WAS-LOADED"), "the external dtd was loaded: " + text);
+		}
+	}
+
+	@Test
+	void externalDtdUrlIsNotFetched() throws Exception
+	{
+		assertTrue(!parseAndCheckForConnection("<?xml version=\"1.0\"?>\n<!DOCTYPE root SYSTEM \"http://127.0.0.1:PORT/evil.dtd\">\n<root/>"),
+			"the parser connected to the url of the external dtd");
+	}
+
+	@Test
+	void internalDtdOfAnExportStillValidates() throws Exception
+	{
+		// same shape as XMLExporter.VERSION_DTD
+		String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + "<!DOCTYPE version_info [\n" +
+			"  <!ELEMENT version_info (xml_version, repository_version, servoy_version, servoy_build, timestamp)>\n" + "  <!ELEMENT xml_version (#PCDATA)>\n" +
+			"  <!ELEMENT repository_version (#PCDATA)>\n" + "  <!ELEMENT servoy_version (#PCDATA)>\n" + "  <!ELEMENT servoy_build (#PCDATA)>\n" +
+			"  <!ELEMENT timestamp (#PCDATA)>\n" + "]>\n" +
+			"<version_info><xml_version>5</xml_version><repository_version>60</repository_version><servoy_version>2026.3</servoy_version>" +
+			"<servoy_build>1</servoy_build><timestamp>123</timestamp></version_info>";
+
+		assertEquals("<version_info><xml_version>5<repository_version>60<servoy_version>2026.3<servoy_build>1<timestamp>123", parseText(xml, true));
+	}
+
+	@Test
+	void internalDtdStillRejectsAnInvalidDocument() throws Exception
+	{
+		String xml = "<?xml version=\"1.0\"?>\n<!DOCTYPE version_info [\n  <!ELEMENT version_info (xml_version)>\n  <!ELEMENT xml_version (#PCDATA)>\n]>\n" +
+			"<version_info><unknown/></version_info>";
+		assertThrows(SAXException.class, () -> parseText(xml, true), "validation must still be active");
+	}
+
+	@Test
+	void internalEntitiesStillWork() throws Exception
+	{
+		assertEquals("<root>hello world", parseText("<?xml version=\"1.0\"?>\n<!DOCTYPE root [ <!ENTITY a \"hello world\"> ]>\n<root>&a;</root>", false));
+	}
+
+	@Test
+	void entityExpansionIsLimited() throws Exception
+	{
+		StringBuilder xml = new StringBuilder("<?xml version=\"1.0\"?>\n<!DOCTYPE lolz [\n <!ENTITY lol \"lol\">\n");
+		String ten = "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;";
+		for (int i = 1; i <= 9; i++)
+		{
+			String previous = i == 1 ? ten : ten.replace("lol", "lol" + (i - 1));
+			xml.append(" <!ENTITY lol").append(i).append(" \"").append(previous).append("\">\n");
+		}
+		xml.append("]>\n<lolz>&lol9;</lolz>");
+		// lol9 would expand to 10^9 times 'lol'
+		assertThrows(SAXException.class, () -> parseText(xml.toString(), false));
 	}
 
 	// ---------------------------------------------------------------- stripXMLComment
