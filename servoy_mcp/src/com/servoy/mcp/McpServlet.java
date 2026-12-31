@@ -39,6 +39,8 @@ import jakarta.servlet.http.HttpServletResponse;
 @SuppressWarnings("nls")
 public class McpServlet extends HttpServlet
 {
+	private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER = new com.fasterxml.jackson.databind.ObjectMapper();
+
 	@Override
 	protected void service(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException
 	{
@@ -96,11 +98,12 @@ public class McpServlet extends HttpServlet
 		return solutionName.length() == 0 ? null : solutionName;
 	}
 
-	private static void respond(HttpServletResponse response, int status, String message) throws IOException
+	static void respond(HttpServletResponse response, int status, String message) throws IOException
 	{
 		response.setStatus(status);
 		response.setContentType("application/json");
 		response.setCharacterEncoding("UTF-8");
-		response.getWriter().write("{\"error\":\"" + message.replace("\"", "'") + "\"}");
+		// the message can contain the solution name from the url, so let a JSON library do the escaping
+		response.getWriter().write(MAPPER.writeValueAsString(java.util.Map.of("error", message)));
 	}
 }
