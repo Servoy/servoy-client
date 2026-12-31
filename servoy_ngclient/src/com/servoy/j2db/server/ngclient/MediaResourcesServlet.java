@@ -255,6 +255,7 @@ public class MediaResourcesServlet extends AbstractMediaResourceServlet
 		catch (RepositoryException e)
 		{
 			Debug.error(e);
+			return false; // fs is still null here, there is nothing to send and nothing to close
 		}
 		try
 		{

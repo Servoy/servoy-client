@@ -530,7 +530,7 @@ public abstract class FormManager extends BasicFormManager implements PropertyCh
 	public FormController showFormInMainPanel(final String formName, final IMainContainer container, final String title, final boolean closeAll,
 		final String dialogName)
 	{
-		if (loginForm != null && loginForm.getName() != formName)
+		if (loginForm != null && !loginForm.getName().equals(formName))
 		{
 			return null;//not allowed to leave here...or show anything else than login form
 		}

@@ -339,9 +339,13 @@ class MultipartFormDataChannel implements ReadableByteChannel
 		}
 	}
 
+	/**
+	 * Escapes a value for a quoted multipart header parameter the way browsers do (WHATWG HTML spec): a double quote and the line breaks become
+	 * percent encoded, so a name, file name or content type can neither end the quoted value nor start a new header line or part.
+	 */
 	static String escape(String s)
 	{
-		return s.replaceAll("\"", "\\\"");
+		return s.replace("\"", "%22").replace("\r", "%0D").replace("\n", "%0A");
 	}
 
 	String currentHeaders()

@@ -131,11 +131,12 @@ public class TusServlet extends AbstractMediaResourceServlet
 				AbstractMediaResourceServlet.FILE_CLEANING_TRACKER.track(file, file, new TusFileDeleteStategy(fileItem));
 
 				String path = req.getPathInfo();
+				if (path == null) path = "";
 				if (path.startsWith("/")) path = path.substring(1);
 				String[] paths = path.split("/");
 
-				int clientnr = paths[1].length() == 0 ? -1 : Integer.parseInt(paths[1]);
-				final INGClientWebsocketSession wsSession = getSession(req, clientnr);
+				int clientnr = getClientNumber(paths);
+				final INGClientWebsocketSession wsSession = clientnr == INVALID_CLIENT_NUMBER ? null : getSession(req, clientnr);
 				if (wsSession != null)
 				{
 					paths[paths.length - 1] = null; // clear out the tus id that is the last path entry (so it is not confused with the row id)
@@ -156,6 +157,26 @@ public class TusServlet extends AbstractMediaResourceServlet
 			catch (IOException e)
 			{
 			}
+		}
+	}
+
+	static final int INVALID_CLIENT_NUMBER = Integer.MIN_VALUE;
+
+	/**
+	 * The client number out of the path of the upload request (second segment, empty means -1), or {@link #INVALID_CLIENT_NUMBER} when the path has
+	 * no such segment or it is not a number. The path comes from the request, so it must not throw.
+	 */
+	static int getClientNumber(String[] paths)
+	{
+		if (paths == null || paths.length < 2) return INVALID_CLIENT_NUMBER;
+		if (paths[1].length() == 0) return -1;
+		try
+		{
+			return Integer.parseInt(paths[1]);
+		}
+		catch (NumberFormatException e)
+		{
+			return INVALID_CLIENT_NUMBER;
 		}
 	}
 

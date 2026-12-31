@@ -2092,7 +2092,7 @@ public class JSForm extends JSBaseContainer<Form> implements IJSScriptParent<For
 		if (relation == null || !relation.isGlobal())
 		{
 			throw new RuntimeException(
-				"relation " + relation != null ? relation.getName() : "<null>" + " not found or invalid; namedFoundset only supports global relations");
+				"relation " + (relation != null ? relation.getName() : "<null>") + " not found or invalid; namedFoundset only supports global relations");
 		}
 		else
 		{
