@@ -52,62 +52,11 @@ This Git repository contains **7 core projects/plugins** forming the Servoy runt
 
 ---
 
-## 2. Prioritize Eclipse MCP Tools Over Standard Tools
+## 2. Eclipse MCP Tools
 
-Since this workspace is a complex, multi-project Eclipse environment, **always prioritize Eclipse-specific MCP/PDE tools** over standard, general-purpose command-line or filesystem tools. This ensures that the Eclipse index, builder, and classpath are kept in sync.
+Eclipse MCP tool rules (Code Mode via `execute`, studying Java with the JDT tools, `eclipse-coder` for writes, compile and quick-fix loop, `eclipse-git` usage, build/log/console, running tests, navigation): `servoy-eclipse/opencode_instructions/eclipse-tools.md`, loaded via `/install-skills`; read it if it is not in your instructions. What follows is specific to this repo.
 
-### ⚠️ Everything runs through Code Mode — READ THIS FIRST
-
-The Eclipse MCP servers (`eclipse-coder`, `eclipse-ide`, `eclipse-git`, `eclipse-pde`, `eclipse-runner`, `eclipse-context`) and the other MCP tools (`memory`, `time`, `atlassian`) are exposed **only through Code Mode**. There is **no direct top-level tool** for any of them.
-
-- To call any Eclipse/MCP tool you MUST write JavaScript inside the **`execute`** tool and call the tool by its exact catalog `path`, using bracket notation:
-  - `await tools["eclipse-coder"].replaceString({ ... })`
-  - `await tools["eclipse-ide"].getCompilationErrors({ ... })`
-  - `await tools["eclipse-git"].gitStatus({ ... })`
-- **NEVER** call these as if they were plain tools (e.g. `eclipse-coder_replaceString`, `eclipse-ide_getCompilationErrors`, or `tools.eclipse_ide.getCompilationErrors`). Those names do **not** exist in Code Mode; the call fails with *"No tool named ... is currently available."* When that happens, **do not fall back to the built-in `edit`/`write`** — fix the call by wrapping it in `execute` with the bracket form instead.
-- The Code Mode catalog is **partial**. If a tool is not shown, find it with `search(...)` **inside** an `execute` script (it is synchronous — call it without `await`), then call it by the returned `path`. Do not guess tool names.
-- Throughout the rest of this document, whenever a tool is written as `eclipse-coder_replaceString` or `eclipse-ide_getCompilationErrors`, read it as shorthand for `tools["eclipse-coder"].replaceString(...)` / `tools["eclipse-ide"].getCompilationErrors(...)` called via `execute`.
-- **The only tools called directly (not through Code Mode):** the built-in `read`, `grep`, `glob`, and `shell`. Use them only for the narrow cases below. Everything else goes through `execute`.
-
-### File operations — MANDATORY
-
-**Every file inside an Eclipse workspace project MUST be edited through the `eclipse-coder` tools**, never the built-in `edit`/`write`. The built-in tools write straight to disk behind Eclipse's back, so the open editor, the JDT model, incremental compilation, and local-history undo drift out of sync. This is a hard rule.
-
-- **File Reading:** `tools["eclipse-ide"].readProjectResource` (plus `getSource`, `getFilteredSource`, `getMethodSource`, `getClassOutline`) instead of the generic `read` tool.
-- **File Writing & Creating:** `tools["eclipse-coder"].createFile` or `tools["eclipse-coder"].replaceFileContent` instead of the generic `write` tool.
-- **File Editing:** `tools["eclipse-coder"].applyPatch`, `insertIntoFile`, `replaceString`, `applyTextEdits`, or `deleteLinesInFile` instead of the generic `edit` tool.
-- **File / Class Searching:** `tools["eclipse-ide"].fileSearch`, `fileSearchRegExp`, `findFiles`, `findReferences` instead of generic `grep` / `glob` (use those only for non-code files or when Eclipse search returns nothing).
-- **Git Operations:** `tools["eclipse-git"]` (`gitStatus`, `gitDiff`, `gitAdd`, `gitRemove` (stage a deletion), `gitCommit`, `gitLog`, `gitShow`, `gitReadFile`, branch/stash/tag ops, etc.) instead of shell `git`.
-- **Testing:** `tools["eclipse-ide"].runJUnitTests` (use `findTestClasses` to discover them) or `tools["eclipse-pde"].runJUnitPluginTests` over generic shell test commands. `listTestRuns` and `getTestRunResults` (`runId` or `file`) re-read the results of earlier runs without re-running. `findTestNGTests`/`runTestNGTests` exist but this repo uses JUnit 6 only.
-- **Edit safety parameters (`eclipse-coder`):** `replaceString`, `applyPatch`, `applyTextEdits`, `insertIntoFile`, `deleteLinesInFile`, `replaceFileContent` and `normalizeLineDelimiters` accept `preview` (show the result without writing it) and `expectedModificationStamp` (the edit is rejected if the file changed since you read it, so it will not overwrite a concurrent edit by the user or another tool). `applyPatch` also accepts `showDialog`. When `oldString` of `replaceString` occurs more than once, narrow it with `startLine`/`endLine` or pick a match with `occurrence`/`occurrenceIndex`.
-- **Editor / project state:** `getCurrentlyOpenedFile`, `getEditorSelection`, `openFile` (open a file at a line/column), `listProjects`, `openProject`, `closeProject`, `deleteProject` (destructive: ask first).
-
-### Build, problems and logs (`eclipse-ide`)
-
-- **Build:** `buildWorkspace` (`buildKind`, optional `refreshBeforeBuild`) builds the workspace and reports problems; `cleanProjects` cleans and rebuilds the named projects.
-- **Only the new problems:** call `markProblems` before your change, then `getCompilationErrors` with `sinceMark: true` to see just the problems introduced since the mark.
-- **Eclipse error log:** `getErrorLogStatus`, `markErrorLog` then `getErrorLog` with `sinceMark: true` (`severity`, `includeStack` filter), `clearErrorLog`. Mark before launching or testing, then read the log to catch exceptions the Developer logged.
-- **Console:** `getConsoleOutput` (`consoleName`, `maxLines`, `includeAllConsoles`) reads console output of launched applications and Maven builds.
-- **Export:** `exportJar` (`projectNames`, `outputPath`) exports projects to a jar.
-
-The built-in `edit`/`write` are acceptable **only** for files that are NOT inside any Eclipse project — repo-root docs (`AGENTS.md`, `README.md`), CI YAML, `opencode.json`, shell scripts. When in doubt, use `eclipse-coder`.
-
-> **Long-running operations:** builds, tests, launches and refactors run asynchronously. Every Eclipse server exposes `listOperations`, `getOperationStatus`, and `cancelOperation`. When a tool returns an `operationId`, poll `tools["<server>"].getOperationStatus({ operationId })` (via `execute`) until it finishes.
-
-### Refactoring
-- **Use `tools["eclipse-coder"].refactorRenameJavaType`** to rename classes, interfaces, enums, or records — this updates all references across the workspace.
-- **Use `tools["eclipse-coder"].refactorRenamePackage`** to rename packages — updates all package declarations and references.
-- **Use `tools["eclipse-coder"].refactorMoveJavaType`** to move types between packages.
-- **Use `tools["eclipse-coder"].refactorRenameJavaElement`** to rename methods, fields, and local variables. If you must do it by hand, run `tools["eclipse-ide"].findReferences` first to find every usage, then apply the rename consistently. Prefer Eclipse refactor tools over manual find-and-replace.
-
-### Navigation & Discovery Tools
-
-For quick codebase orientation and type/method lookup, use the JDT-powered search tools (all via `execute`):
-
-- **`tools["eclipse-ide"].searchTypes`** — Fuzzy type search via JDT SearchEngine. Supports wildcards (`*Payment*`), CamelCase (`PS` → `PaymentService`), prefix, and package-qualified patterns. Equivalent to Eclipse's Open Type (Ctrl+Shift+T). Use this instead of grep/glob when looking for a class by partial name.
-- **`tools["eclipse-ide"].searchMethods`** — Method name search with the same pattern support, plus optional declaring type filter. Use when you need to find where a method is defined without knowing the full class name.
-- **`tools["eclipse-ide"].getPackageSummary`** — Returns each type's name, kind, Javadoc first sentence, method/field counts, and interfaces for a package — a table-of-contents in one call. Use to quickly understand what a package contains.
-- **`tools["eclipse-ide"].getWorkspaceOverview`** — High-level architectural map of projects → packages → type names for immediate orientation. Use as the first step when exploring an unfamiliar part of the codebase.
+- `findTestNGTests`/`runTestNGTests` exist but this repo uses JUnit 6 only.
 
 ---
 
@@ -152,12 +101,7 @@ To maintain clarity and transparency about the origin of codebase changes, any G
 
 ## 4. Post-Modification Compilation & Quick-Fix Loop
 
-After making any code modifications or creating files using the Eclipse MCP tools, you must execute a self-verification compile loop:
-
-1. **Check for errors:** Call `tools["eclipse-ide"].getCompilationErrors(...)` (via `execute`) immediately to check the build state. Pair it with an earlier `markProblems` and `sinceMark: true` to isolate your own errors.
-2. **Review quick fixes:** If any compilation errors are introduced or identified, look at the returned quick fixes list.
-3. **Apply quick fixes:** If a quick fix is applicable and safe, immediately apply it using `tools["eclipse-ide"].executeQuickFix` by passing the corresponding `markerId` and `proposalIndex`.
-4. **Re-check:** Verify compilation again to ensure the workspace is clean.
+After making any code modifications, run the compile and quick-fix loop from the shared Eclipse MCP rules (see section 2).
 
 ---
 
